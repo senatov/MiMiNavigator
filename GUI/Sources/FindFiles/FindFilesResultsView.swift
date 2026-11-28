@@ -21,7 +21,6 @@ struct FindFilesResultsView: View {
     @State private var fitRevision = 0
     @State private var sortOrder = [KeyPathComparator(\FindFilesResult.fileName)]
     @State private var cachedSorted: [FindFilesResult] = []
-    @State private var lastResultCount: Int = 0
     @State private var userHasSelected: Bool = false // stops auto-scroll when user clicks
     @State private var sortTask: Task<Void, Never>?
     @State private var columnCustomization: TableColumnCustomization<FindFilesResult>
@@ -81,7 +80,6 @@ struct FindFilesResultsView: View {
         .onAppear { rebuildSort() }
         .onChange(of: viewModel.results.count) {
             scheduleSort()
-            lastResultCount = viewModel.results.count
             if viewModel.searchState == .searching && !userHasSelected,
                let last = cachedSorted.last
             {
@@ -116,8 +114,6 @@ struct FindFilesResultsView: View {
 
     private func rebuildSort() {
         cachedSorted = viewModel.results.sorted(using: sortOrder)
-        fittedWidths = FindFilesResultsSizing.measure(cachedSorted)
-        fitRevision += 1
     }
 
     private func scheduleSort() {
@@ -135,6 +131,12 @@ struct FindFilesResultsView: View {
             rebuildSort()
             sortTask = nil
         }
+    }
+
+    // MARK: - Fit Results Columns
+    private func fitColumns() {
+        fittedWidths = FindFilesResultsSizing.measure(viewModel.results)
+        fitRevision += 1
     }
 
     // MARK: - Empty State
@@ -166,7 +168,7 @@ struct FindFilesResultsView: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer()
-            DownToolbarButtonView(title: "Autofit", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right", iconTint: .blue) { fitRevision += 1 }
+            DownToolbarButtonView(title: "Autofit", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right", iconTint: .blue) { fitColumns() }
             Menu {
                 columnToggle("Name", id: "name")
                 columnToggle("Location", id: "path")
@@ -217,7 +219,7 @@ struct FindFilesResultsView: View {
 
             TableColumn("Location", value: \.filePath) { result in
                 rowCell(result) {
-                    Text(displayedLocation(for: result))
+                    Text(FindFilesResultsSizing.displayedLocation(for: result))
                     .font(Self.rowFont)
                     .foregroundStyle(
                         result.isPasswordProtected
@@ -227,7 +229,7 @@ struct FindFilesResultsView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay { FindFilesResultOverflow(result: result, text: displayedLocation(for: result), selected: viewModel.selectedResultIDs.contains(result.id), isName: false) }
+                    .overlay { FindFilesResultOverflow(result: result, text: FindFilesResultsSizing.displayedLocation(for: result), selected: viewModel.selectedResultIDs.contains(result.id), isName: false) }
                     .help(
                         result.isPasswordProtected
                             ? "? Password protected archive"
@@ -297,7 +299,6 @@ struct FindFilesResultsView: View {
             }
         }
         .tableStyle(.inset(alternatesRowBackgrounds: true))
-        .fileTableColumnDividerStyle()
         .background(
             FindFilesResultsTableStyle(
                 fittedWidths: fittedWidths,
@@ -361,15 +362,6 @@ struct FindFilesResultsView: View {
     }
 
     // MARK: - Helpers
-
-    private func displayedLocation(for result: FindFilesResult) -> String {
-        let parentPath = result.fileURL.isFileURL
-            ? (result.filePath as NSString).deletingLastPathComponent
-            : result.fileURL.deletingLastPathComponent().absoluteString
-        guard result.isInsideArchive else { return parentPath }
-        let archiveName = (result.archivePath as NSString?)?.lastPathComponent ?? "archive"
-        return "\u{1F4E6} [\(archiveName)] \(parentPath)"
-    }
 
     private static func formatSize(_ bytes: Int64) -> String {
         bytes == 0 ? "0 bytes" : sizeFormatter.string(fromByteCount: bytes)

@@ -323,7 +323,8 @@ struct FindFilesWindowContent: View {
                 }
                 .font(DesignTokens.Typography.caption)
 
-                FindFilesCriteriaHeader(criteria: viewModel.activeCriteriaSummary)
+                FindFilesCriteriaHeader(criteria: viewModel.searchState == .idle
+                    ? viewModel.activeCriteriaSummary : viewModel.submittedCriteriaSummary)
                 Spacer()
                 if viewModel.stats.filesScanned > 0 {
                     HStack(spacing: 6) {
@@ -369,7 +370,8 @@ struct FindFilesWindowContent: View {
             VStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.large)
-                    .scaleEffect(1.5)
+                    .scaleEffect(3)
+                    .frame(width: 96, height: 96)
                 Text("\(viewModel.results.count) found")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)

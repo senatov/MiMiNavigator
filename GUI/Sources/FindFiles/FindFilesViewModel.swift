@@ -65,6 +65,7 @@ final class FindFilesViewModel {
 
     /// Header info saved alongside results so Export can show query context
     var lastSearchSummary: String = ""
+    var submittedCriteriaSummary: [String] = []
 
     // MARK: - Archive Password Dialog
     var showPasswordDialog: Bool {
@@ -100,6 +101,7 @@ final class FindFilesViewModel {
     func startSearch() {
         guard searchState != .searching else { return }
         searchGeneration = UUID()
+        searchState = .idle
         MemoryDiagnostics.shared.checkpoint("search.before")
         normalizeContentSearchSettings()
         let settings = activeSearchSettings
@@ -141,6 +143,7 @@ final class FindFilesViewModel {
             SearchHistoryManager.shared.add(settings.searchText, for: .searchText)
         }
         savePreferences()
+        submittedCriteriaSummary = activeCriteriaSummary
         searchState = .searching
         // Build search summary for export header
         var summaryParts: [String] = []
@@ -196,15 +199,10 @@ final class FindFilesViewModel {
         }
         isRemoteSearchRunning = false
 
-        // Start async search — detached task keeps stream consumption off MainActor.
         let engine = self.engine
-
-        // Start high-frequency stats polling for live currentPath display
+        let generation = searchGeneration
         startStatsPolling()
-
-        searchTask = Task.detached { [weak self] in
-            guard let self else { return }
-
+        searchTask = Task { @MainActor [weak self] in
             let stream = await engine.search(
                 criteria: criteria,
                 passwordCallback: { @concurrent [weak self] archiveName in
@@ -212,59 +210,26 @@ final class FindFilesViewModel {
                     return await self.requestArchivePassword(archiveName: archiveName)
                 }
             )
-
-            var batch: [FindFilesResult] = []
-            batch.reserveCapacity(50)
-            var receivedCount = 0
-            var lastFlush = Date()
             for await result in stream {
-                guard !Task.isCancelled else { break }
-                batch.append(result)
-                receivedCount += 1
-                if receivedCount >= criteria.resultLimit {
+                guard !Task.isCancelled, let self, self.searchGeneration == generation else { return }
+                self.results.append(result)
+                if self.results.count >= criteria.resultLimit {
                     await engine.reachResultLimit()
                     break
                 }
-                if batch.count >= 50 || Date().timeIntervalSince(lastFlush) >= 0.15 {
-                    let chunk = batch
-                    batch.removeAll(keepingCapacity: true)
-                    lastFlush = Date()
-                    let currentStats = await engine.getStats()
-                    await MainActor.run { [weak self] in
-                        guard let self else { return }
-                        self.results.append(contentsOf: chunk)
-                        self.stats = currentStats
-                    }
-                }
             }
-
-            // Final flush — append any remaining results
-            let remaining = batch
             let finalStats = await engine.getStats()
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                if !remaining.isEmpty {
-                    self.results.append(contentsOf: remaining)
-                }
-                self.stats = finalStats
-                // Stop stats polling
-                self.stopStatsPolling()
-                // Only update state if not already cancelled by user action
-                if self.searchState != .cancelled {
-                    if Task.isCancelled {
-                        self.searchState = .cancelled
-                    } else {
-                        self.searchState = .completed
-                        if self.results.count <= 10_000 {
-                            self.saveResults()
-                        } else {
-                            log.info("[FindFiles] Skipped automatic JSON save for \(self.results.count) results")
-                        }
-                    }
-                }
-                MemoryDiagnostics.shared.checkpoint("search.after")
-                log.info("[FindFiles] Search finished: \(self.results.count) results, \(self.stats.formattedElapsed)")
+            guard !Task.isCancelled, let self, self.searchGeneration == generation else { return }
+            self.stats = finalStats
+            self.stopStatsPolling()
+            self.searchState = .completed
+            if self.results.count <= 10_000 {
+                self.saveResults()
+            } else {
+                log.info("[FindFiles] Skipped automatic JSON save for \(self.results.count) results")
             }
+            MemoryDiagnostics.shared.checkpoint("search.after")
+            log.info("[FindFiles] Search finished: \(self.results.count) results, \(self.stats.formattedElapsed)")
         }
     }
 
@@ -366,6 +331,7 @@ final class FindFilesViewModel {
                 guard let self, self.searchState == .searching else { break }
                 let currentStats = self.isRemoteSearchRunning
                     ? await self.remoteEngine.getStats() : await engine.getStats()
+                guard !Task.isCancelled else { break }
                 self.stats = currentStats
                 try? await Task.sleep(for: .milliseconds(150))
             }

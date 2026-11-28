@@ -33,6 +33,7 @@ struct FindFilesResultsTableStyle: NSViewRepresentable {
         view.rowHeight = rowHeight
         view.evenRowColor = NSColor(theme.zebraActiveEven)
         view.oddRowColor = NSColor(theme.zebraActiveOdd)
+        view.dividerColor = NSColor(theme.columnDividerColor)
         view.tableBackgroundColor = NSColor(theme.warmWhite)
         view.applyWhenReady()
     }
@@ -43,7 +44,6 @@ final class FindFilesResultsTableProbe: NSView {
     var fittedWidths: [String: CGFloat] = [:]
     var fitRevision = 0
     private var lastFitRevision = -1
-    private var lastFitWidth: CGFloat = 0
     private var lastColumns: [String] = []
     var activeFill: NSColor = .clear
     var inactiveFill: NSColor = .clear
@@ -53,6 +53,7 @@ final class FindFilesResultsTableProbe: NSView {
     var rowHeight: CGFloat = 22
     var evenRowColor: NSColor = .clear
     var oddRowColor: NSColor = .clear
+    var dividerColor: NSColor = .separatorColor
     var tableBackgroundColor: NSColor = .controlBackgroundColor
     private weak var observedTable: NSTableView?
 
@@ -90,6 +91,8 @@ final class FindFilesResultsTableProbe: NSView {
         tableView.tableColumns.forEach {
             $0.headerCell.font = NSFont.systemFont(ofSize: 11.5, weight: .regular)
         }
+        tableView.gridStyleMask = .solidVerticalGridLineMask
+        tableView.gridColor = dividerColor
         tableView.selectionHighlightStyle = .none
         updateVisibleRows(in: tableView)
         return true
@@ -98,6 +101,7 @@ final class FindFilesResultsTableProbe: NSView {
     private func observe(_ tableView: NSTableView) {
         NotificationCenter.default.removeObserver(self)
         observedTable = tableView
+        lastFitRevision = -1
         tableView.enclosingScrollView?.contentView.postsBoundsChangedNotifications = true
         let center = NotificationCenter.default
         if let clipView = tableView.enclosingScrollView?.contentView {
@@ -138,12 +142,10 @@ final class FindFilesResultsTableProbe: NSView {
 
     // MARK: - Fit Columns
     private func fitColumnsIfNeeded(in table: NSTableView) {
-        let width = table.enclosingScrollView?.contentSize.width ?? table.bounds.width
         let columns = table.tableColumns.filter { !$0.isHidden }.map { $0.identifier.rawValue }
-        guard width > 0, !fittedWidths.isEmpty,
-            lastFitRevision != fitRevision || abs(lastFitWidth - width) > 1 || lastColumns != columns else { return }
+        guard !fittedWidths.isEmpty,
+            lastFitRevision != fitRevision || lastColumns != columns else { return }
         lastFitRevision = fitRevision
-        lastFitWidth = width
         lastColumns = columns
         FindFilesResultsColumnFit.apply(to: table, widths: fittedWidths)
     }

@@ -75,7 +75,7 @@ struct SearchHistoryComboBox: NSViewRepresentable {
 
         func controlTextDidChange(_ obj: Notification) {
             guard let comboBox = obj.object as? NSComboBox else { return }
-            parent.text = comboBox.stringValue
+            parent.text = (comboBox.currentEditor() as? NSTextView)?.string ?? comboBox.stringValue
         }
 
         func controlTextDidEndEditing(_ obj: Notification) {
@@ -94,7 +94,7 @@ struct SearchHistoryComboBox: NSViewRepresentable {
         // Handle Enter key
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-                parent.text = (control as? NSComboBox)?.stringValue ?? parent.text
+                parent.text = textView.string
                 parent.onSubmit?()
                 return true
             }

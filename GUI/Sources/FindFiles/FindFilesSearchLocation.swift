@@ -12,7 +12,7 @@ struct FindFilesSearchLocation: View {
                 text: $viewModel.searchDirectory,
                 historyKey: .searchDirectory,
                 placeholder: "Directory path",
-                completes: onSubmit == nil,
+                completes: false,
                 onSubmit: {
                     if let onSubmit { onSubmit() }
                     else { viewModel.startSearch() }
@@ -25,6 +25,7 @@ struct FindFilesSearchLocation: View {
             .buttonStyle(ThemedButtonStyle())
             .help("Choose a directory")
         }
+        .disabled(viewModel.searchState == .searching)
     }
     // MARK: - Choose Directory
     private func browseDirectory() {

@@ -58,6 +58,7 @@ extension FindFilesViewModel {
                 guard let payload = try await FindFilesResultStore.shared.load() else { return }
                 self?.results = payload.results
                 self?.lastSearchSummary = payload.summary
+                self?.submittedCriteriaSummary = payload.summary.components(separatedBy: " | ").filter { !$0.isEmpty }
                 self?.searchState = .completed
                 log.info("[FindFiles] Loaded \(payload.results.count) saved results")
             } catch {
