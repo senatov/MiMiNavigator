@@ -96,7 +96,7 @@ struct DirectoryTreeRow: View {
 
     // MARK: - Inline Rename Width
     private var inlineRenameWidth: CGFloat {
-        max(80, layout.nameWidth - CGFloat(depth) * 16 - 48)
+        max(0, layout.nameWidth - CGFloat(depth) * 16 - 48)
     }
 
     // MARK: - Commit Inline Rename

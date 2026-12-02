@@ -293,3 +293,22 @@ final class SFTPFileOperationsIntegrationTests: XCTestCase {
     }
 
 }
+
+// MARK: - Drag Transfer Choice Tests
+@MainActor
+final class DragTransferChoiceTests: XCTestCase {
+    // MARK: - Single Item Drop to Parent
+    func testSingleInternalDropAsksForCopyOrMove() {
+        let destination = URL(fileURLWithPath: "/private/tmp/transfer", isDirectory: true)
+        let source = destination.appendingPathComponent("child", isDirectory: true).appendingPathComponent("statement.csv")
+        let manager = DragDropManager()
+        manager.prepareTransfer(files: [CustomFile(path: source.path)], to: destination, from: .right)
+        XCTAssertTrue(manager.showConfirmationDialog)
+        XCTAssertEqual(manager.pendingOperation?.destinationPath, destination)
+        XCTAssertEqual(manager.pendingOperation?.sourceFiles.map(\.urlValue), [source])
+        XCTAssertNotNil(manager.takePendingOperation())
+        XCTAssertFalse(manager.showConfirmationDialog)
+        manager.prepareTransfer(files: [CustomFile(path: source.path)], to: source.deletingLastPathComponent(), from: .right)
+        XCTAssertNil(manager.pendingOperation)
+    }
+}

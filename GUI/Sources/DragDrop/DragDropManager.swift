@@ -152,12 +152,12 @@ final class DragDropManager {
         log.debug("[DnD] prepareTransfer: \(files.count) file(s) → \(destinationDisplayName(resolvedDestination))")
         InfoPopupController.hideAll(reason: "drag-drop-prepare", immediate: true)
         ProgressPanel.shared.hide()
+        showConfirmationDialog = sourcePanelSide != nil || FileOperationConfirmation.isRequired(for: files.count)
         pendingOperation = makePendingOperation(
             files: files,
             destination: resolvedDestination,
             sourcePanelSide: sourcePanelSide
         )
-        showConfirmationDialog = FileOperationConfirmation.isRequired(for: files.count)
     }
 
     // MARK: - Archive Root Destination
