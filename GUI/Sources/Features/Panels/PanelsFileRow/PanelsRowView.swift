@@ -57,6 +57,16 @@ struct PanelsRowView: View {
             )
             .frame(width: containerWidth, height: containerHeight)
         }
+        .overlay(alignment: .topLeading) {
+            Color.clear
+                .frame(width: NoticeHistoryButton.size, height: NoticeHistoryButton.size)
+                .anchorPreference(key: NoticeHistoryButtonAnchor.self, value: .center) { $0 }
+                .allowsHitTesting(false)
+                .position(
+                    x: leftPanelWidth + PanelDividerMetrics.hitAreaWidth / 2,
+                    y: NoticeHistoryButton.size / 2 - 3
+                )
+        }
     }
 
     // MARK: - Left Panel

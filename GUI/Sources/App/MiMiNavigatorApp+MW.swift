@@ -42,6 +42,14 @@ extension MiMiNavigatorApp {
             .background { MainWindowTitlebarChrome() }
             .glassEffect(.identity)
             .inAppNoticeHost(scope: .main)
+            .overlayPreferenceValue(NoticeHistoryButtonAnchor.self) { anchor in
+                if let anchor {
+                    GeometryReader { geometry in
+                        NoticeHistoryButton()
+                            .position(geometry[anchor])
+                    }
+                }
+            }
 
             // MARK: - Context Menu
             .contextMenuDialogs(coordinator: cntMenuCoord, appState: appState)

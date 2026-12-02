@@ -146,21 +146,20 @@ struct ResourceMonitorToolbarItem: View {
 
     // MARK: - Metric
     private func metric<Chart: View>(title: String, value: String, @ViewBuilder chart: () -> Chart) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 3) {
-                Text(title)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                Text(value)
+        chart()
+            .frame(width: 86, height: 32)
+            .overlay(alignment: .bottomLeading) {
+                Text("\(title) \(value)")
+                    .font(.system(size: 7, weight: .semibold))
                     .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .fixedSize()
+                    .padding(.horizontal, 2)
+                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 2))
+                    .padding(.leading, 3)
+                    .padding(.bottom, 2)
             }
-            .font(.system(size: 8, weight: .semibold, design: .monospaced))
-            .lineLimit(1)
-            .padding(.horizontal, 3)
-            chart()
-        }
-        .frame(width: 76, height: 29)
-        .modifier(ResourceChartFrameStyle())
+            .modifier(ResourceChartFrameStyle())
     }
 
     // MARK: - Configure Samplers
