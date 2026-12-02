@@ -109,11 +109,11 @@ struct ResourceMonitorCard<Chart: View>: View {
         HStack(spacing: compact ? 4 : 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: compact ? 8 : 9, weight: .semibold))
+                    .font(.system(size: compact ? 8 : 9))
                     .tracking(0.7)
                     .foregroundStyle(.secondary)
                 Text(value)
-                    .font(.system(size: compact ? 10 : 13, weight: .semibold))
+                    .font(.system(size: compact ? 10 : 11, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(tint)
             }
@@ -139,13 +139,38 @@ struct ResourceMonitorCard<Chart: View>: View {
         }
         .padding(.horizontal, compact ? 5 : 8)
         .padding(.vertical, 4)
-        .background(.background.opacity(0.78), in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(.primary.opacity(0.14), lineWidth: 0.5)
-        }
+        .background { ResourceMonitorCardSurface() }
         .help(helpText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(helpText)
+    }
+}
+
+
+// MARK: - Resource Monitor Card Surface
+private struct ResourceMonitorCardSurface: View {
+    @AppStorage("button.borderColor") private var borderHex = ""
+    @AppStorage("button.borderWidth") private var borderWidth = 0.5
+    @AppStorage("button.cornerRadius") private var cornerRadius = 6.0
+    @AppStorage("button.shadowColor") private var shadowHex = ""
+    @AppStorage("button.shadowRadius") private var shadowRadius = 1.0
+    @AppStorage("button.shadowY") private var shadowY = 1.5
+
+    // MARK: - Body
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        shape
+            .fill(
+                LinearGradient(
+                    colors: [Color(nsColor: .controlBackgroundColor), Color(nsColor: .windowBackgroundColor)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .shadow(color: (Color(hex: shadowHex) ?? .black).opacity(0.20), radius: shadowRadius + 1.25, y: shadowY + 0.5)
+            .overlay {
+                shape.strokeBorder((Color(hex: borderHex) ?? .black).opacity(0.34), lineWidth: borderWidth + 0.5)
+            }
+            .allowsHitTesting(false)
     }
 }
