@@ -31,23 +31,25 @@ struct DuoPanelBottomToolbarSection: View {
     var body: some View {
         let store = HotKeyStore.shared
         VStack(spacing: 0) {
-            HStack(spacing: Layout.toolbarButtonSpacing) {
-                commanderButton(title: L10n.Toolbar.rename, action: .renameFile, icon: "character.cursor.ibeam", tint: .orange, handler: onRename)
-                DownToolbarButtonView(
-                    title: L10n.Toolbar.tempBackup,
-                    shortcut: store.shortcutString(for: .backupFiles),
-                    systemImage: "zipper.page",
-                    iconTint: .blue,
-                    action: onBackup
-                )
-                commanderButton(title: L10n.Toolbar.edit, action: .editFile, icon: "pencil.line", tint: .indigo, handler: onEdit)
-                commanderButton(title: L10n.Toolbar.copy, action: .copyFile, icon: "doc.on.doc", tint: .blue, handler: onCopy)
-                commanderButton(
-                    title: L10n.Toolbar.move, action: .moveFile, icon: "square.and.arrow.down.on.square", tint: .teal, handler: onMove)
-                commanderButton(
-                    title: L10n.Toolbar.newFolder, action: .newFolder, icon: "folder.badge.plus", tint: .green, handler: onNewFolder)
-                commanderButton(title: L10n.Toolbar.delete, action: .deleteFile, icon: "trash", tint: .red, handler: onDelete)
-                commanderButton(title: L10n.Toolbar.exit, action: .exitApp, icon: "power", tint: .purple, handler: onExit)
+            BottomResourceMonitorLayout {
+                HStack(spacing: Layout.toolbarButtonSpacing) {
+                    commanderButton(title: L10n.Toolbar.rename, action: .renameFile, icon: "character.cursor.ibeam", tint: .orange, handler: onRename)
+                    DownToolbarButtonView(
+                        title: L10n.Toolbar.tempBackup,
+                        shortcut: store.shortcutString(for: .backupFiles),
+                        systemImage: "zipper.page",
+                        iconTint: .blue,
+                        action: onBackup
+                    )
+                    commanderButton(title: L10n.Toolbar.edit, action: .editFile, icon: "pencil.line", tint: .indigo, handler: onEdit)
+                    commanderButton(title: L10n.Toolbar.copy, action: .copyFile, icon: "doc.on.doc", tint: .blue, handler: onCopy)
+                    commanderButton(
+                        title: L10n.Toolbar.move, action: .moveFile, icon: "square.and.arrow.down.on.square", tint: .teal, handler: onMove)
+                    commanderButton(
+                        title: L10n.Toolbar.newFolder, action: .newFolder, icon: "folder.badge.plus", tint: .green, handler: onNewFolder)
+                    commanderButton(title: L10n.Toolbar.delete, action: .deleteFile, icon: "trash", tint: .red, handler: onDelete)
+                    commanderButton(title: L10n.Toolbar.exit, action: .exitApp, icon: "power", tint: .purple, handler: onExit)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Layout.toolbarHorizontalPadding)

@@ -19,7 +19,7 @@ struct MemoryGraphSample {
 // MARK: - Resource Monitor Model
 @MainActor
 @Observable
-private final class ResourceMonitorModel {
+final class ResourceMonitorModel {
     static let shared = ResourceMonitorModel()
     private(set) var memoryHistory: [MemoryGraphSample] = []
     private(set) var threadHistory: [Double] = []
@@ -72,7 +72,7 @@ private final class ResourceMonitorModel {
             footprint: Double(memory.footprintBytes) / 1_048_576,
             compressed: Double(compressedBytes) / 1_048_576
         )
-        memoryHistory = Array((memoryHistory + [sample]).suffix(24))
+        memoryHistory = Array((memoryHistory + [sample]).suffix(ResourceChartScale.capacity))
     }
 
     // MARK: - Sample Threads
@@ -80,7 +80,7 @@ private final class ResourceMonitorModel {
         let threadCount = MemoryDiagnostics.captureThreadCount()
         guard threadCount > 0 else { return }
         threadLabel = "\(threadCount)"
-        threadHistory = Array((threadHistory + [Double(threadCount)]).suffix(24))
+        threadHistory = Array((threadHistory + [Double(threadCount)]).suffix(ResourceChartScale.capacity))
     }
 
     // MARK: - Stop Samplers
@@ -94,79 +94,58 @@ private final class ResourceMonitorModel {
     }
 }
 
-// MARK: - Resource Monitor Toolbar Item
-struct ResourceMonitorToolbarItem: View {
-    let showMemory: Bool
-    let showThreads: Bool
-    let memoryInterval: TimeInterval
-    let threadsInterval: TimeInterval
-    @State private var model = ResourceMonitorModel.shared
-    @State private var store = ToolbarStore.shared
+// MARK: - Resource Monitor Card
+struct ResourceMonitorCard<Chart: View>: View {
+    let title: String
+    let value: String
+    let tint: Color
+    let helpText: String
+    let compact: Bool
+    let scale: ClosedRange<Double>
+    @ViewBuilder let chart: () -> Chart
 
     // MARK: - Body
     var body: some View {
-        HStack(spacing: 8) {
-            if showMemory {
-                metric(title: "MEMORY", value: model.memoryLabel) {
-                    MemoryResourceChart(samples: model.memoryHistory)
-                }
+        HStack(spacing: compact ? 4 : 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: compact ? 8 : 9, weight: .semibold))
+                    .tracking(0.7)
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.system(size: compact ? 10 : 13, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
             }
-            if showMemory && showThreads { Rectangle().fill(.primary.opacity(0.12)).frame(width: 1, height: 20) }
-            if showThreads {
-                metric(title: "THREADS", value: model.threadLabel) {
-                    ThreadResourceChart(values: model.threadHistory)
+            .fixedSize()
+            HStack(spacing: 4) {
+                chart()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: compact ? 25 : 34)
+                    .modifier(ResourceChartFrameStyle())
+                if !compact {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(scale.upperBound, format: .number.precision(.fractionLength(0)))
+                        Spacer(minLength: 0)
+                        Text(scale.lowerBound, format: .number.precision(.fractionLength(0)))
+                    }
+                    .font(.system(size: 8))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(height: 32)
                 }
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: TopToolbarMetrics.height)
-        .background { TopToolbarSurface() }
-        .fixedSize()
+        .padding(.horizontal, compact ? 5 : 8)
+        .padding(.vertical, 4)
+        .background(.background.opacity(0.78), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(.primary.opacity(0.14), lineWidth: 0.5)
+        }
         .help(helpText)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-        .onAppear { configureSamplers() }
-        .onChange(of: showMemory) { _, _ in configureSamplers() }
-        .onChange(of: showThreads) { _, _ in configureSamplers() }
-        .onChange(of: memoryInterval) { _, _ in configureSamplers() }
-        .onChange(of: threadsInterval) { _, _ in configureSamplers() }
-        .onChange(of: store.visibleIDs) { _, _ in configureSamplers() }
-        .onDisappear { configureSamplers() }
-    }
-
-    private var helpText: String {
-        if showMemory && showThreads { return "MiMiNavigator footprint \(model.memoryLabel), compressed \(model.compressedLabel); \(model.threadLabel) threads" }
-        return showMemory ? "MiMiNavigator footprint \(model.memoryLabel), compressed \(model.compressedLabel)" : "MiMiNavigator threads \(model.threadLabel)"
-    }
-
-    private var accessibilityText: String {
-        if showMemory && showThreads { return "Memory footprint \(model.memoryLabel), compressed \(model.compressedLabel), threads \(model.threadLabel)" }
-        return showMemory ? "Memory footprint \(model.memoryLabel), compressed \(model.compressedLabel)" : "Threads \(model.threadLabel)"
-    }
-
-    // MARK: - Metric
-    private func metric<Chart: View>(title: String, value: String, @ViewBuilder chart: () -> Chart) -> some View {
-        chart()
-            .frame(width: 86, height: 32)
-            .overlay(alignment: .bottomLeading) {
-                Text("\(title) \(value)")
-                    .font(.system(size: 7, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-                    .fixedSize()
-                    .padding(.horizontal, 2)
-                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 2))
-                    .padding(.leading, 3)
-                    .padding(.bottom, 2)
-            }
-            .modifier(ResourceChartFrameStyle())
-    }
-
-    // MARK: - Configure Samplers
-    private func configureSamplers() {
-        model.configure(
-            memoryInterval: store.visibleIDs.contains(.memory) ? memoryInterval : nil,
-            threadInterval: store.visibleIDs.contains(.threads) ? threadsInterval : nil
-        )
+        .accessibilityLabel(helpText)
     }
 }

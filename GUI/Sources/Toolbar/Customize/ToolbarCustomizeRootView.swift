@@ -36,8 +36,17 @@ struct ToolbarCustomizeRootView: View {
 
     // MARK: - Current Toolbar (D-n-D reorder zone)
     private var currentToolbarSection: some View {
-        sectionCard(title: "Current toolbar", caption: "Memory and Threads stay beside the centered build badge. Drag command buttons to reorder.") {
-            currentToolbarStrip
+        sectionCard(title: "Current toolbar", caption: "Drag command buttons to reorder. Memory and Threads appear at the edges of the bottom bar.") {
+            VStack(alignment: .leading, spacing: 6) {
+                currentToolbarStrip
+                if store.visibleIDs.contains(.memory) || store.visibleIDs.contains(.threads) {
+                    HStack(spacing: 4) {
+                        ForEach(store.customizableVisibleItems.filter(\.isStatusBadge)) { item in
+                            ToolbarCustChip(item: item, isInToolbar: true, isDragging: false)
+                        }
+                    }
+                }
+            }
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 14)
@@ -46,9 +55,6 @@ struct ToolbarCustomizeRootView: View {
     private var currentToolbarStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                ForEach(store.customizableVisibleItems.filter(\.isStatusBadge)) { item in
-                    ToolbarCustChip(item: item, isInToolbar: true, isDragging: false)
-                }
                 ToolbarCustChip(item: .buildInfo, isInToolbar: true, isDragging: false)
                 Rectangle().fill(.primary.opacity(0.12)).frame(width: 1, height: 44).padding(.horizontal, 8)
                 let items = store.customizableVisibleItems.filter { !$0.isStatusBadge }

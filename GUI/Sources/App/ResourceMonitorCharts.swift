@@ -34,15 +34,15 @@ struct ResourceChartScale {
 }
 
 // MARK: - Resource Chart Drawing
-private enum ResourceChartDrawing {
+enum ResourceChartDrawing {
     static let footprint = Color(#colorLiteral(red: 0.10, green: 0.52, blue: 0.78, alpha: 1))
     static let compressed = Color(#colorLiteral(red: 0.85, green: 0.55, blue: 0.16, alpha: 1))
-    static let threads = Color(#colorLiteral(red: 0.30, green: 0.46, blue: 0.75, alpha: 1))
+    static let threads = Color(#colorLiteral(red: 0.37, green: 0.35, blue: 0.86, alpha: 1))
 
     // MARK: - Grid
     static func grid(_ context: GraphicsContext, size: CGSize) {
         var path = Path()
-        for fraction in [CGFloat(1) / 3, CGFloat(2) / 3] {
+        for fraction in [CGFloat(0), 0.5, 1] {
             let y = 3 + (size.height - 6) * fraction
             path.move(to: CGPoint(x: 3, y: y))
             path.addLine(to: CGPoint(x: size.width - 3, y: y))
@@ -111,7 +111,7 @@ struct MemoryResourceChart: View {
                     context.fill(ResourceChartDrawing.area(upper: total, lower: active), with: .color(ResourceChartDrawing.compressed.opacity(0.34)))
                     context.stroke(ResourceChartDrawing.line(active), with: .color(ResourceChartDrawing.compressed), lineWidth: 0.7)
                 }
-                context.stroke(ResourceChartDrawing.line(total), with: .color(ResourceChartDrawing.footprint), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
+                context.stroke(ResourceChartDrawing.line(total), with: .color(ResourceChartDrawing.footprint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.footprint) }
         }
@@ -132,7 +132,7 @@ struct ThreadResourceChart: View {
             if values.count > 1 {
                 let baseline = points.map { CGPoint(x: $0.x, y: size.height - 3) }
                 context.fill(ResourceChartDrawing.area(upper: points, lower: baseline), with: .color(ResourceChartDrawing.threads.opacity(0.10)))
-                context.stroke(ResourceChartDrawing.line(points), with: .color(ResourceChartDrawing.threads), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
+                context.stroke(ResourceChartDrawing.line(points), with: .color(ResourceChartDrawing.threads), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             if let last = points.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.threads) }
         }

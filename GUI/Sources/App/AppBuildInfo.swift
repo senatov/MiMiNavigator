@@ -16,10 +16,11 @@ enum AppBuildInfo {
 
     // MARK: - Centered Toolbar Item
     @MainActor
-    static func toolBarItem() -> ToolbarItem<(), some View> {
+    static func toolBarItem() -> some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            BuildInfoToolbarCluster(buildStamp: versionString(), displayDate: releaseDateString())
+            toolbarBadge()
         }
+        .visibilityPriority(.high)
     }
 
     // MARK: - Toolbar Badge
@@ -63,33 +64,6 @@ enum AppBuildInfo {
             if !date.isEmpty { return date }
         }
         return String(versionString().prefix(10))
-    }
-}
-
-// MARK: - Build Info Toolbar Cluster
-private struct BuildInfoToolbarCluster: View {
-    let buildStamp: String
-    let displayDate: String
-    @State private var store = ToolbarStore.shared
-    @State private var prefs = UserPreferences.shared
-    private var showMemory: Bool { store.visibleIDs.contains(.memory) }
-    private var showThreads: Bool { store.visibleIDs.contains(.threads) }
-    private var memoryInterval: TimeInterval { prefs.snapshot.toolbarMemoryGraphInterval ?? 5 }
-    private var threadsInterval: TimeInterval { prefs.snapshot.toolbarThreadsGraphInterval ?? 10 }
-    // MARK: - Body
-    var body: some View {
-        HStack(spacing: 6) {
-            if showMemory || showThreads {
-                ResourceMonitorToolbarItem(
-                    showMemory: showMemory,
-                    showThreads: showThreads,
-                    memoryInterval: memoryInterval,
-                    threadsInterval: threadsInterval
-                )
-            }
-            DevBuildBadge(buildStamp: buildStamp, displayDate: displayDate)
-        }
-        .fixedSize()
     }
 }
 
