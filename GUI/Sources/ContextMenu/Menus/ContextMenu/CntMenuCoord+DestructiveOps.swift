@@ -128,7 +128,9 @@ extension CntMenuCoord {
         }
         appState.clearMarksAfterOperation(on: panel)
         await appState.refreshAndSelectAfterRemoval(removedFiles: files, on: panel)
-        FileOperationOutcomePresenter.success(.delete, itemCount: files.count, sourceURLs: files.map(\.urlValue))
+        FileOperationOutcomePresenter.success(.remoteDelete, itemCount: files.count, sourceURLs: files.compactMap {
+            AppState.remoteURL(for: $0.pathStr, relativeTo: panelURL)
+        })
     }
 
     private func panelContaining(files: [CustomFile], appState: AppState) -> FavPanelSide {
@@ -165,6 +167,11 @@ extension CntMenuCoord {
         }
 
         do {
+            let panelURL = appState.url(for: panel)
+            if panelURL.scheme?.lowercased() == "sftp" {
+                try await performSFTPRename(file: file, newName: newName, panel: panel, panelURL: panelURL, appState: appState)
+                return
+            }
             let oldURL = resolveSourceURL(file.urlValue)
             let newURL = try await fileOps.renameFile(oldURL, to: newName)
             let exists = FileManager.default.fileExists(atPath: newURL.path)

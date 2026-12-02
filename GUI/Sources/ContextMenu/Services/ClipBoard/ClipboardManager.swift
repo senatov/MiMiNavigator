@@ -73,6 +73,12 @@ final class ClipboardManager {
         pb.setString(text, forType: .string)
     }
 
+    // MARK: - Local Source for Remote Paste
+    func localTransferSource() -> (files: [CustomFile], operation: ClipboardOperation)? {
+        guard let source = resolvePasteSource(), source.files.allSatisfy(\.isFileURL) else { return nil }
+        return (source.files.map { CustomFile(path: $0.path) }, source.operation)
+    }
+
     // MARK: - Paste files to destination via FileOpsEngine (TC/Finder-style)
     func paste(to destination: URL) async -> Result<[URL], Error> {
         guard let pasteSource = resolvePasteSource() else {

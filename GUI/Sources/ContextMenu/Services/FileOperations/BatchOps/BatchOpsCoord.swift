@@ -154,9 +154,10 @@ final class BatchOpsCoord {
     func executeDelete(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState, inBackground: Bool = false, historyOnly: Bool = false) {
         hideTransientPopups("delete-execute")
         let source = appState.url(for: sourcePanel)
+        let isRemote = AppState.isRemotePath(source)
         Task {
-            await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, operation: .delete) {
-                if AppState.isRemotePath(source) {
+            await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, operation: isRemote ? .remoteDelete : .delete) {
+                if isRemote {
                     await performRemoteDelete(files: files, source: source, sourcePanel: sourcePanel, appState: appState)
                 } else {
                     await batchManager.deleteFiles(files, from: sourcePanel, appState: appState)

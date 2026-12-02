@@ -8,6 +8,7 @@
 
 
 import Citadel
+import FileModelKit
 import Foundation
 
 extension SFTPFileProvider {
@@ -36,15 +37,13 @@ extension SFTPFileProvider {
         let localURL = URL(fileURLWithPath: localPath)
         let sftp = try requireSFTPClient()
 
-        let isDirectory = (try? await sftp.listDirectory(atPath: normalizedRemotePath)) != nil
-
-        if isDirectory {
+        if let entries = try? await listDirectory(normalizedRemotePath) {
             guard recursive else {
                 throw RemoteProviderError.downloadFailed("Directory download requires recursive=true")
             }
 
             try await downloadDirectory(
-                at: normalizedRemotePath,
+                entries: entries,
                 to: localURL,
                 using: sftp
             )
@@ -57,32 +56,21 @@ extension SFTPFileProvider {
     // MARK: - Download helpers
 
     private func normalizedDownloadRemotePath(_ path: String) -> String {
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return remoteRootPath }
-        return trimmed.hasPrefix("/") ? trimmed : "/\(trimmed)"
+        guard !path.isEmpty else { return remoteRootPath }
+        return path.hasPrefix("/") ? path : "/\(path)"
     }
 
-    private func downloadDirectory(at remotePath: String, to localURL: URL, using sftp: SFTPClient) async throws {
-        try FileManager.default.createDirectory(
-            at: localURL,
-            withIntermediateDirectories: true
-        )
-
-        let entries = try await sftp.listDirectory(atPath: remotePath)
-
+    // MARK: - Download Listed Directory
+    private func downloadDirectory(entries: [RemoteFileItem], to localURL: URL, using sftp: SFTPClient) async throws {
+        try FileManager.default.createDirectory(at: localURL, withIntermediateDirectories: true)
         for entry in entries {
-            guard let component = entry.components.first else { continue }
-            let name = component.filename
-            guard name != ".", name != ".." else { continue }
-
-            let childRemotePath = appendDownloadRemoteComponent(name, to: remotePath)
-            let childLocalURL = localURL.appendingPathComponent(name)
-            let isDirectory = component.longname.hasPrefix("d")
-
-            if isDirectory {
-                try await downloadDirectory(at: childRemotePath, to: childLocalURL, using: sftp)
+            try Task.checkCancellation()
+            let childURL = localURL.appendingPathComponent(entry.name)
+            if entry.isDirectory {
+                let children = try await listDirectory(entry.path)
+                try await downloadDirectory(entries: children, to: childURL, using: sftp)
             } else {
-                try await downloadRegularFile(at: childRemotePath, to: childLocalURL, using: sftp)
+                try await downloadRegularFile(at: entry.path, to: childURL, using: sftp)
             }
         }
     }
@@ -97,9 +85,11 @@ extension SFTPFileProvider {
         do {
             let size = try await handle.readAttributes().size
             var offset: UInt64 = 0
+            // Leave room for packet headers within the SSH channel's 32 KiB packet size.
+            let chunkSize: UInt64 = 32_000
             while size.map({ offset < $0 }) ?? true {
                 try Task.checkCancellation()
-                let length = UInt32(min(UInt64(256 * 1024), (size ?? (offset + 256 * 1024)) - offset))
+                let length = UInt32(size.map { min(chunkSize, $0 - offset) } ?? chunkSize)
                 var buffer = try await handle.read(from: offset, length: length)
                 guard let bytes = buffer.readBytes(length: buffer.readableBytes), !bytes.isEmpty else {
                     if size != nil { throw RemoteProviderError.downloadFailed("Unexpected end of remote file: \(remotePath)") }
@@ -123,11 +113,6 @@ extension SFTPFileProvider {
             try? FileManager.default.removeItem(at: temporaryURL)
             throw error
         }
-    }
-
-    private func appendDownloadRemoteComponent(_ name: String, to remotePath: String) -> String {
-        let base = normalizedDownloadRemotePath(remotePath)
-        return base == "/" ? "/\(name)" : base + "/\(name)"
     }
 
     private func makeTemporaryDownloadURL(for remotePath: String) throws -> URL {

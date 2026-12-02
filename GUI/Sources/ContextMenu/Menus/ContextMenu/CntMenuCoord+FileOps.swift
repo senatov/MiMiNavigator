@@ -69,15 +69,21 @@ extension CntMenuCoord {
     // MARK: - Duplicate
 
     /// Duplicate file (Finder-style naming), then select the duplicate
-    func performDuplicate(file: CustomFile, appState: AppState) async {
+    func performDuplicate(file: CustomFile, panel: FavPanelSide, appState: AppState) async {
         log.debug("\(#function) file='\(file.nameStr)'")
 
         isProcessing = true
         defer { isProcessing = false }
 
+        let panelURL = appState.url(for: panel)
+        if panelURL.scheme?.lowercased() == "sftp" {
+            await BatchOpsCoord.shared.performRemoteToRemoteTransfer(
+                files: [file], destination: panelURL, sourcePanel: panel, appState: appState, renameOnConflict: true
+            )
+            return
+        }
         do {
             let result = try await DuplicateService.shared.duplicate(file: file.urlValue)
-            let panel = panelForPath(file.urlValue.deletingLastPathComponent().path, appState: appState)
             log.info("\(#function) SUCCESS created '\(result.lastPathComponent)' → selecting on \(panel)")
             await appState.refreshAndSelect(name: result.lastPathComponent, on: panel)
         } catch {

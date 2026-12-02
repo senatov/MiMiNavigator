@@ -54,7 +54,7 @@ extension SFTPFileProvider {
         try await ensureRemoteParentDirectoryExists(for: normalizedRemotePath)
         let handle = try await sftp.openFile(
             filePath: normalizedRemotePath,
-            flags: [.write, .create, .truncate]
+            flags: [.write, .create, .forceCreate]
         )
         do {
             try await handle.close()
@@ -123,9 +123,8 @@ extension SFTPFileProvider {
     // MARK: - Upload helpers
 
     private func normalizeUploadRemotePath(_ path: String) -> String {
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return remoteRootPath }
-        return trimmed.hasPrefix("/") ? trimmed : "/\(trimmed)"
+        guard !path.isEmpty else { return remoteRootPath }
+        return path.hasPrefix("/") ? path : "/\(path)"
     }
 
     private func appendUploadRemoteComponent(_ name: String, to remotePath: String) -> String {
@@ -170,8 +169,11 @@ extension SFTPFileProvider {
             }
             let parent = (normalizedRemotePath as NSString).deletingLastPathComponent
             let name = (normalizedRemotePath as NSString).lastPathComponent
-            let entries = try await sftp.listDirectory(atPath: parent.isEmpty ? "/" : parent)
-            if entries.contains(where: { $0.components.contains(where: { $0.filename == name }) }) {
+            let entries = try await listDirectory(parent.isEmpty ? "/" : parent)
+            if let existing = entries.first(where: { $0.name == name }) {
+                guard !existing.isDirectory else {
+                    throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: normalizedRemotePath])
+                }
                 try await sftp.rename(at: normalizedRemotePath, to: backupPath)
                 backedUp = true
             }

@@ -10,15 +10,16 @@ import Foundation
 // MARK: - Remote Transfers
 extension DragDropManager {
     // MARK: - Remote Upload
+    @discardableResult
     func performRemoteUpload(
         _ kind: FileTransferAction,
         operation: FileTransferOperation,
         appState: AppState
-    ) async {
-        guard kind != .abort else { return }
+    ) async -> Bool {
+        guard kind != .abort else { return false }
         guard let connection = RemoteConnectionManager.shared.connection(for: operation.destinationPath) else {
-            log.error("[DnD] remote upload — no active connection")
-            return
+            FileOperationOutcomePresenter.failure(kind == .move ? .move : .copy, message: "No active connection to the remote server.")
+            return false
         }
         let provider = connection.provider
         let destination = operation.destinationPath
@@ -95,6 +96,7 @@ extension DragDropManager {
             )
         }
         await refreshAffectedPanels(appState: appState, operation: operation)
+        return !panel.isCancelled && succeeded == files.count
     }
 
     // MARK: - Remote Download

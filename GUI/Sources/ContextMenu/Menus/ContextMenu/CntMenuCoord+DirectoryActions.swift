@@ -38,7 +38,7 @@ extension CntMenuCoord {
             case .duplicate:
                 performAsync { [weak self] in
                     guard let self = self else { return }
-                    await self.performDuplicate(file: file, appState: appState)
+                    await self.performDuplicate(file: file, panel: panel, appState: appState)
                 }
             case .rename:
                 beginInlineRename(file: file, panel: panel, appState: appState)

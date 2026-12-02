@@ -28,7 +28,7 @@ extension SFTPFileProvider {
         let components = entries.flatMap(\.components)
         let items = components.compactMap { component -> RemoteSearchEntry? in
             let name = component.filename
-            guard name != ".", name != ".." else { return nil }
+            guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return nil }
 
             let fullPath = fullRemotePath(name: name, in: dirPath)
             let isDirectory = isDirectoryEntry(component) || component.longname.hasPrefix("d")

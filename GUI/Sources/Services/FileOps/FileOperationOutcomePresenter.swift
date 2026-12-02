@@ -17,6 +17,7 @@ enum FileOperationOutcomePresenter {
         case copy
         case move
         case delete
+        case remoteDelete
         case rename
         case pack
         case shareLink
@@ -25,6 +26,7 @@ enum FileOperationOutcomePresenter {
             case .copy: return "Copied"
             case .move: return "Moved"
             case .delete: return "Moved to Trash"
+            case .remoteDelete: return "Deleted"
             case .rename: return "Renamed"
             case .pack: return "Created"
             case .shareLink: return "Share+Link ready"
@@ -35,6 +37,7 @@ enum FileOperationOutcomePresenter {
             case .copy: return "Copy Failed"
             case .move: return "Move Failed"
             case .delete: return "Move to Trash Failed"
+            case .remoteDelete: return "Remote Delete Failed"
             case .rename: return "Rename Failed"
             case .pack: return "Archive Creation Failed"
             case .shareLink: return "Share+Link Failed"
@@ -45,6 +48,7 @@ enum FileOperationOutcomePresenter {
             case .copy: return "Copy"
             case .move: return "Move"
             case .delete: return "Move to Trash"
+            case .remoteDelete: return "Delete"
             case .rename: return "Rename"
             case .pack: return "Archive creation"
             case .shareLink: return "Share+Link"
@@ -54,7 +58,7 @@ enum FileOperationOutcomePresenter {
             switch self {
             case .copy: return "doc.on.doc.fill"
             case .move: return "folder.fill"
-            case .delete: return "trash.fill"
+            case .delete, .remoteDelete: return "trash.fill"
             case .rename: return "pencil.line"
             case .pack: return "archivebox.fill"
             case .shareLink: return "link.badge.plus"
@@ -200,7 +204,7 @@ enum FileOperationOutcomePresenter {
         var details: [String] = []
         let sourceLabel: String
         switch operation {
-            case .delete: sourceLabel = "Removed"
+            case .delete, .remoteDelete: sourceLabel = "Removed"
             default: sourceLabel = "From"
         }
         for sourceURL in sourceURLs {

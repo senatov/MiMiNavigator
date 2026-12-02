@@ -6,7 +6,7 @@ extension BatchOpsCoord {
     // MARK: - Delete Files
     func performRemoteDelete(files: [CustomFile], source: URL, sourcePanel: FavPanelSide, appState: AppState) async {
         guard let connection = RemoteConnectionManager.shared.connection(for: source) else {
-            FileOperationOutcomePresenter.failure(.delete, message: "No active connection to the remote server.")
+            FileOperationOutcomePresenter.failure(.remoteDelete, message: "No active connection to the remote server.")
             return
         }
         let panel = ProgressPanel.shared
@@ -30,11 +30,11 @@ extension BatchOpsCoord {
         let success = deleted.count == files.count
         panel.finish(success: success, message: message, autoClose: success)
         if panel.isCancelled {
-            FileOperationOutcomePresenter.cancelled(.delete, message: message)
+            FileOperationOutcomePresenter.cancelled(.remoteDelete, message: message)
         } else if success {
-            FileOperationOutcomePresenter.success(.delete, itemCount: deleted.count, sourceURLs: deleted.map(\.urlValue))
+            FileOperationOutcomePresenter.success(.remoteDelete, itemCount: deleted.count, sourceURLs: deleted.compactMap { AppState.remoteURL(for: $0.pathStr, relativeTo: source) })
         } else {
-            FileOperationOutcomePresenter.failure(.delete, message: firstFailure ?? message)
+            FileOperationOutcomePresenter.failure(.remoteDelete, message: firstFailure ?? message)
         }
         await appState.refreshAndSelectAfterRemoval(removedFiles: deleted, on: sourcePanel)
     }
