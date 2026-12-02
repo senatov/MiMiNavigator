@@ -108,3 +108,39 @@ extension SFTPFileProvider {
         return prefix + suffix
     }
 }
+
+// MARK: - Upload Undo Snapshot
+extension SFTPFileProvider {
+    // MARK: - Snapshot Copied Item
+    @concurrent
+    func uploadUndoSnapshot(at path: String) async throws -> [RemoteFileItem] {
+        let parent = (path as NSString).deletingLastPathComponent
+        guard let root = try await listDirectory(parent).first(where: { $0.path == path }) else {
+            throw RemoteProviderError.downloadFailed("Remote copy is missing: \(path)")
+        }
+        return try await uploadUndoTree(root)
+    }
+
+    // MARK: - Snapshot Copied Tree
+    @concurrent
+    private func uploadUndoTree(_ entry: RemoteFileItem) async throws -> [RemoteFileItem] {
+        var entries = [entry]
+        if entry.isDirectory {
+            for child in try await listDirectory(entry.path).sorted(by: { $0.path < $1.path }) {
+                entries += try await uploadUndoTree(child)
+            }
+        }
+        return entries
+    }
+
+    // MARK: - Remove Copied Entry
+    @concurrent
+    func removeUploadedEntry(_ entry: RemoteFileItem) async throws {
+        let sftp = try requireSFTPClient()
+        if entry.isDirectory {
+            try await sftp.rmdir(at: entry.path)
+        } else {
+            try await sftp.remove(at: entry.path)
+        }
+    }
+}

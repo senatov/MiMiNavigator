@@ -20,10 +20,18 @@ extension SFTPFileProvider {
         return name
     }
 
+    typealias UploadProgress = @MainActor @Sendable (_ path: String, _ fraction: Double, _ created: Bool?) throws -> Void
+
     // MARK: - Upload / mkdir / delete
 
     @concurrent
     func uploadToRemote(localPath: String, remotePath: String, recursive: Bool) async throws {
+        try await uploadToRemote(localPath: localPath, remotePath: remotePath, recursive: recursive, progress: nil)
+    }
+
+    // MARK: - Upload with Progress
+    @concurrent
+    func uploadToRemote(localPath: String, remotePath: String, recursive: Bool, progress: UploadProgress?) async throws {
         let localURL = URL(fileURLWithPath: localPath)
         let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
 
@@ -38,12 +46,12 @@ extension SFTPFileProvider {
             }
 
             log.info("[SFTP] recursive upload '\(localURL.path)' → '\(normalizedRemotePath)'")
-            try await uploadDirectory(from: localURL, to: normalizedRemotePath)
+            try await uploadDirectory(from: localURL, to: normalizedRemotePath, progress: progress)
             return
         }
 
         log.info("[SFTP] upload '\(localURL.path)' → '\(normalizedRemotePath)'")
-        try await uploadRegularFile(from: localURL, to: normalizedRemotePath)
+        try await uploadRegularFile(from: localURL, to: normalizedRemotePath, progress: progress)
     }
 
     @concurrent
@@ -66,21 +74,27 @@ extension SFTPFileProvider {
 
     @concurrent
     func createDirectory(at remotePath: String) async throws {
+        _ = try await ensureUploadDirectory(at: remotePath)
+    }
+
+    // MARK: - Ensure Upload Directory
+    private func ensureUploadDirectory(at remotePath: String) async throws -> Bool {
         let sftp = try requireSFTPClient()
         let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
 
         do {
             try await sftp.createDirectory(atPath: normalizedRemotePath)
             log.info("[SFTP] mkdir '\(normalizedRemotePath)'")
+            return true
         } catch {
             let message = error.localizedDescription.lowercased()
             if message.contains("file exists") {
                 log.debug("[SFTP] mkdir ignored for '\(normalizedRemotePath)': \(error.localizedDescription)")
-                return
+                return false
             }
             if (try? await sftp.listDirectory(atPath: normalizedRemotePath)) != nil {
                 log.debug("[SFTP] mkdir target already exists '\(normalizedRemotePath)'")
-                return
+                return false
             }
             throw error
         }
@@ -125,7 +139,8 @@ extension SFTPFileProvider {
         return base == "/" ? "/\(name)" : base + "/\(name)"
     }
 
-    private func uploadRegularFile(from localURL: URL, to remotePath: String) async throws {
+    private func uploadRegularFile(from localURL: URL, to remotePath: String, progress: UploadProgress?) async throws {
+        try await progress?(remotePath, 0, nil)
         let sftp = try requireSFTPClient()
         let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
         try await ensureRemoteParentDirectoryExists(for: normalizedRemotePath)
@@ -146,6 +161,7 @@ extension SFTPFileProvider {
                 buffer.writeBytes(chunk)
                 try await handle.write(buffer, at: offset)
                 offset += UInt64(chunk.count)
+                try await progress?(remotePath, min(0.99, Double(offset) / Double(max(1, expectedSize))), nil)
             }
             try await handle.close()
             try source.close()
@@ -161,7 +177,7 @@ extension SFTPFileProvider {
             let parent = (normalizedRemotePath as NSString).deletingLastPathComponent
             let name = (normalizedRemotePath as NSString).lastPathComponent
             let entries = try await sftp.listDirectory(atPath: parent.isEmpty ? "/" : parent)
-            if entries.contains(where: { $0.components.first?.filename == name }) {
+            if entries.contains(where: { $0.components.contains(where: { $0.filename == name }) }) {
                 try await sftp.rename(at: normalizedRemotePath, to: backupPath)
                 backedUp = true
             }
@@ -177,11 +193,14 @@ extension SFTPFileProvider {
             if staged { try? await sftp.remove(at: temporaryPath) }
             throw error
         }
+        try await progress?(remotePath, 1, !backedUp)
     }
 
-    private func uploadDirectory(from localURL: URL, to remotePath: String) async throws {
+    // MARK: - Upload Directory
+    private func uploadDirectory(from localURL: URL, to remotePath: String, progress: UploadProgress?) async throws {
+        try await progress?(remotePath, 0, nil)
         let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
-        try await createDirectory(at: normalizedRemotePath)
+        let created = try await ensureUploadDirectory(at: normalizedRemotePath)
 
         let childURLs = try FileManager.default.contentsOfDirectory(
             at: localURL,
@@ -189,17 +208,27 @@ extension SFTPFileProvider {
             options: []
         )
 
-        for childURL in childURLs {
+        for (index, childURL) in childURLs.enumerated() {
+            let childProgress: UploadProgress?
+            if let progress {
+                let count = Double(childURLs.count)
+                childProgress = { path, fraction, created in
+                    try progress(path, (Double(index) + fraction) / count, created)
+                }
+            } else {
+                childProgress = nil
+            }
             let childName = childURL.lastPathComponent
             let childRemotePath = appendUploadRemoteComponent(childName, to: normalizedRemotePath)
             let values = try childURL.resourceValues(forKeys: [.isDirectoryKey])
 
             if values.isDirectory == true {
-                try await uploadDirectory(from: childURL, to: childRemotePath)
+                try await uploadDirectory(from: childURL, to: childRemotePath, progress: childProgress)
             } else {
-                try await uploadRegularFile(from: childURL, to: childRemotePath)
+                try await uploadRegularFile(from: childURL, to: childRemotePath, progress: childProgress)
             }
         }
+        try await progress?(remotePath, 1, created)
     }
 
     private func ensureRemoteParentDirectoryExists(for remotePath: String) async throws {

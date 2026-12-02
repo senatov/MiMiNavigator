@@ -255,9 +255,10 @@ struct MiMiNavigatorApp: App {
         let manager = dragDropManager
         guard let operation = manager.takePendingOperation(), action != .abort else { return }
         let state = appState
-
+        let isRemoteTransfer = AppState.isRemotePath(operation.destinationPath)
+            || operation.sourceFiles.contains { AppState.isRemotePath($0.urlValue) }
         Task { @MainActor in
-            await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, operation: action == .move ? .move : .copy) {
+            await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, requiresProgress: isRemoteTransfer, operation: action == .move ? .move : .copy) {
                 await manager.executeTransfer(action: action, operation: operation, appState: state)
             }
         }

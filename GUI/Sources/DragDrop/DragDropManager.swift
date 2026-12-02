@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 @MainActor
 @Observable
 final class DragDropManager {
-    private static let shared = DragDropManager()
+    static let shared = DragDropManager()
 
     /// Currently pending transfer (shown in confirmation dialog)
     var pendingOperation: FileTransferOperation?

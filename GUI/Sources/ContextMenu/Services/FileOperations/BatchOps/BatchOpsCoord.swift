@@ -101,12 +101,17 @@ final class BatchOpsCoord {
         hideTransientPopups(moveSource ? "move-execute" : "copy-execute")
         let sourceIsRemote = files.contains { AppState.isRemotePath($0.urlValue) }
         let destinationIsRemote = AppState.isRemotePath(destination)
+        let isRemoteTransfer = sourceIsRemote || destinationIsRemote
         Task {
-            await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, operation: moveSource ? .move : .copy) {
+            await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, requiresProgress: isRemoteTransfer, operation: moveSource ? .move : .copy) {
                 if sourceIsRemote && destinationIsRemote {
                     await performRemoteToRemoteTransfer(files: files, destination: destination, sourcePanel: sourcePanel, appState: appState, moveSource: moveSource)
                 } else if sourceIsRemote {
                     await performRemoteDownload(files: files, sourcePanel: sourcePanel, destination: destination, appState: appState, moveSource: moveSource)
+                } else if destination.scheme?.lowercased() == "sftp",
+                          RemoteConnectionManager.shared.connection(for: destination) != nil {
+                    let operation = FileTransferOperation(sourceFiles: files, destinationPath: destination, sourcePanelSide: sourcePanel)
+                    await DragDropManager.shared.performRemoteUpload(moveSource ? .move : .copy, operation: operation, appState: appState)
                 } else if destinationIsRemote {
                     let destinationPanel: FavPanelSide = sourcePanel == .left ? .right : .left
                     await performRemoteUpload(files: files, sourcePanel: sourcePanel, destinationPanel: destinationPanel, destinationURL: destination, appState: appState, moveSource: moveSource)

@@ -70,7 +70,8 @@ enum FileOperationOutcomePresenter {
         displayName: String? = nil,
         sourceURLs: [URL] = [],
         detailMessage: String? = nil,
-        undo: UndoOperation? = nil
+        undo: UndoOperation? = nil,
+        historyOnly: Bool = false
     ) {
         let object = displayName ?? countDescription(itemCount)
         let details = detailMessage ?? operationDetails(operation: operation, sourceURLs: sourceURLs, resultURL: resultURL)
@@ -81,7 +82,7 @@ enum FileOperationOutcomePresenter {
             systemImage: operation.icon,
             tint: .green,
             displayDuration: toastDisplayDuration,
-            suppressTransientPresentation: ProgressPanel.background != nil || ProgressPanel.shared.isVisible,
+            suppressTransientPresentation: historyOnly || ProgressPanel.background != nil || ProgressPanel.shared.isVisible,
             actionTitle: undo == nil ? (resultURL == nil ? nil : "Open Result") : "Undo",
             isActionAvailable: undo?.isAvailable,
             action: undo?.action ?? openAction(for: resultURL)

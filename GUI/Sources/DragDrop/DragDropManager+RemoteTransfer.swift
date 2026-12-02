@@ -33,6 +33,8 @@ extension DragDropManager {
         panel.updateProgress(nil)
         var succeeded = 0
         var failed = 0
+        var copied: [[RemoteFileItem]] = []
+        let sftp = provider as? SFTPFileProvider
         for (index, file) in files.enumerated() {
             guard !panel.isCancelled else {
                 panel.appendLog("⛔ Cancelled")
@@ -42,11 +44,22 @@ extension DragDropManager {
             let isDirectory = file.isDirectory || file.isSymbolicDirectory
             panel.updateStatus("[\(index + 1)/\(files.count)] \(file.nameStr)")
             do {
-                try await provider.uploadToRemote(
-                    localPath: file.urlValue.path,
-                    remotePath: remotePath,
-                    recursive: isDirectory
-                )
+                if let sftp {
+                    var createdPaths = Set<String>()
+                    try await sftp.uploadToRemote(localPath: file.urlValue.path, remotePath: remotePath, recursive: isDirectory) { path, fraction, created in
+                        if let created {
+                            if created && kind == .copy { createdPaths.insert(path) }
+                        } else if panel.isCancelled {
+                            throw CancellationError()
+                        }
+                        let relativePath = String(path.dropFirst(remotePath.count))
+                        panel.updateStatus("[\(index + 1)/\(files.count)] \(file.nameStr)\(relativePath)")
+                        panel.updateProgress((Double(index) + fraction) / Double(files.count))
+                    }
+                    copied += await RemoteUploadUndo.capture(createdPaths: createdPaths, provider: sftp)
+                } else {
+                    try await provider.uploadToRemote(localPath: file.urlValue.path, remotePath: remotePath, recursive: isDirectory)
+                }
                 if kind == .move {
                     let recycleStartedAt = Date()
                     try await moveLocalItemToTrash(file.urlValue)
@@ -56,6 +69,9 @@ extension DragDropManager {
                 log.info("[DnD] uploaded '\(file.nameStr)' → '\(destinationDisplayName(destination))'")
                 succeeded += 1
                 panel.updateProgress(Double(succeeded + failed) / Double(files.count))
+            } catch is CancellationError {
+                panel.appendLog("⛔ Cancelled")
+                break
             } catch {
                 let message = humanReadableRemoteUploadError(error, targetPath: remotePath)
                 log.error("[DnD] upload '\(file.nameStr)' failed: \(error.localizedDescription)")
@@ -65,6 +81,19 @@ extension DragDropManager {
             }
         }
         finishRemoteProgress(panel, succeeded: succeeded, failed: failed, total: files.count, verb: "uploaded")
+        if succeeded > 0 {
+            let undo = RemoteUploadUndo.make(snapshots: copied, destination: destination) { [weak appState, weak self] in
+                guard let appState, let self else { return }
+                await self.refreshAffectedPanels(appState: appState, operation: operation, refreshSource: false)
+            }
+            FileOperationOutcomePresenter.success(
+                kind == .move ? .move : .copy,
+                itemCount: succeeded,
+                resultURL: destination,
+                undo: undo,
+                historyOnly: true
+            )
+        }
         await refreshAffectedPanels(appState: appState, operation: operation)
     }
 
@@ -219,7 +248,7 @@ extension DragDropManager {
         if panel.isCancelled {
             panel.finish(success: false, message: "⏹ Cancelled — \(succeeded)/\(total)")
         } else if failed > 0 {
-            panel.finish(success: false, message: "⚠️ \(succeeded) ok, \(failed) failed")
+            panel.finish(success: false, message: "⚠️ \(succeeded) ok, \(failed) failed", autoClose: false)
         } else {
             panel.finish(success: true, message: "✅ \(succeeded) item(s) \(verb)")
         }

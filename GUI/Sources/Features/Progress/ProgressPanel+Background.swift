@@ -6,16 +6,17 @@ extension ProgressPanel {
     static func runFileOperation(
         inBackground: Bool,
         historyOnly: Bool = false,
+        requiresProgress: Bool = false,
         operation: FileOperationOutcomePresenter.Operation,
         action: () async -> Void
     ) async {
-        if historyOnly {
+        if historyOnly && !requiresProgress {
             await $background.withValue(ProgressPanel(isBackground: true, historyOnly: true)) {
                 await action()
             }
             return
         }
-        guard inBackground else {
+        guard inBackground || (historyOnly && requiresProgress) else {
             await action()
             return
         }

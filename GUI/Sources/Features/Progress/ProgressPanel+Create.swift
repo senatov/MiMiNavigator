@@ -145,11 +145,8 @@ extension ProgressPanel {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.title = "Cancel"
         button.setAccessibilityLabel("Cancel operation")
-        button.onPress = { [weak self] in
-            Task { @MainActor in
-                self?.actionButtonTapped()
-            }
-        }
+        button.target = self
+        button.action = #selector(actionButtonTapped)
         containerView.addSubview(button)
         actionButton = button
         applyActionButtonStyle(.cancel)

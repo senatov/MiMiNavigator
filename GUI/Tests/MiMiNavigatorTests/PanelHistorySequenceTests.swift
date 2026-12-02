@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import MiMiNavigator
 
@@ -29,5 +30,27 @@ final class PanelHistorySequenceTests: XCTestCase {
         let reloaded = PanelNavigationHistory(panel: .left, storageKey: storageKey)
         XCTAssertEqual(reloaded.currentPath, first)
         XCTAssertEqual(reloaded.goBack(), second)
+    }
+}
+
+// MARK: - Remote Transfer Progress Tests
+@MainActor
+final class RemoteTransferProgressTests: XCTestCase {
+    // MARK: - Show Progress for a Transfer Without Confirmation
+    func testRemoteCopyShowsProgressEvenWhenLocalCopiesWouldOnlyRecordHistory() async {
+        await ProgressPanel.runFileOperation(inBackground: false, historyOnly: true, requiresProgress: true, operation: .copy) {
+            let panel = ProgressPanel.shared
+            defer { panel.hide() }
+            panel.showFileOp(title: "Uploading folder", itemCount: 1, destination: "/remote")
+            panel.updateStatus("folder/nested/sample.bin")
+            panel.updateProgress(0.5)
+            XCTAssertTrue(panel.isVisible)
+            XCTAssertEqual(panel.statusLabel?.stringValue, "folder/nested/sample.bin")
+            XCTAssertEqual(panel.progressIndicator?.isHidden, false)
+            XCTAssertEqual(panel.actionButton?.accessibilityLabel(), "Cancel operation")
+            _ = panel.actionButton?.accessibilityPerformPress()
+            XCTAssertTrue(panel.isCancelled)
+            panel.finish(success: false, message: "Cancelled", autoClose: false)
+        }
     }
 }

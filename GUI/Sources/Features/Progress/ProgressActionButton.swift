@@ -43,7 +43,6 @@ final class ProgressActionButton: NSButton {
             updateAppearance()
         }
     }
-    var onPress: (() -> Void)?
 
     private let baseGradient = CAGradientLayer()
     private let glossGradient = CAGradientLayer()
@@ -100,7 +99,7 @@ final class ProgressActionButton: NSButton {
             return
         }
         log.debug("[ProgressPanel] action button mouse down")
-        onPress?()
+        if isEnabled { sendAction(action, to: target) }
     }
 
     // MARK: - Configure
