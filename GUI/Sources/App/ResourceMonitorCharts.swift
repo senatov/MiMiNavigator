@@ -95,6 +95,7 @@ struct ResourceChartFrameStyle: ViewModifier {
 // MARK: - Memory Resource Chart
 struct MemoryResourceChart: View {
     let samples: [MemoryGraphSample]
+    let tint: Color
 
     // MARK: - Body
     var body: some View {
@@ -106,14 +107,14 @@ struct MemoryResourceChart: View {
             let active = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.uncompressed, bounds: bounds, size: size) }
             let baseline = total.map { CGPoint(x: $0.x, y: size.height - 3) }
             if samples.count > 1 {
-                context.fill(ResourceChartDrawing.area(upper: total, lower: baseline), with: .color(ResourceChartDrawing.footprint.opacity(0.12)))
+                context.fill(ResourceChartDrawing.area(upper: total, lower: baseline), with: .color(tint.opacity(0.12)))
                 if samples.contains(where: { $0.compressed > 0 }) {
                     context.fill(ResourceChartDrawing.area(upper: total, lower: active), with: .color(ResourceChartDrawing.compressed.opacity(0.34)))
                     context.stroke(ResourceChartDrawing.line(active), with: .color(ResourceChartDrawing.compressed), lineWidth: 0.7)
                 }
-                context.stroke(ResourceChartDrawing.line(total), with: .color(ResourceChartDrawing.footprint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                context.stroke(ResourceChartDrawing.line(total), with: .color(tint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
-            if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.footprint) }
+            if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: tint) }
         }
     }
 }
@@ -121,6 +122,7 @@ struct MemoryResourceChart: View {
 // MARK: - Thread Resource Chart
 struct ThreadResourceChart: View {
     let values: [Double]
+    let tint: Color
 
     // MARK: - Body
     var body: some View {
@@ -131,10 +133,10 @@ struct ThreadResourceChart: View {
             let points = values.enumerated().map { ResourceChartScale.point(index: $0.offset, count: values.count, value: $0.element, bounds: bounds, size: size) }
             if values.count > 1 {
                 let baseline = points.map { CGPoint(x: $0.x, y: size.height - 3) }
-                context.fill(ResourceChartDrawing.area(upper: points, lower: baseline), with: .color(ResourceChartDrawing.threads.opacity(0.10)))
-                context.stroke(ResourceChartDrawing.line(points), with: .color(ResourceChartDrawing.threads), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                context.fill(ResourceChartDrawing.area(upper: points, lower: baseline), with: .color(tint.opacity(0.10)))
+                context.stroke(ResourceChartDrawing.line(points), with: .color(tint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
-            if let last = points.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.threads) }
+            if let last = points.last { ResourceChartDrawing.marker(context, point: last, color: tint) }
         }
     }
 }

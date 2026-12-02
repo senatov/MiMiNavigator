@@ -27,8 +27,10 @@ struct PreferencesSnapshot: Codable, Sendable {
     var showHiddenFiles: Bool
     var showExtensions: Bool
     var autoFitColumnsOnNavigate: Bool
-    var toolbarShowMemoryGraph: Bool?
-    var toolbarShowThreadsGraph: Bool?
+    var memoryGraphEnabled: Bool?
+    var threadsGraphEnabled: Bool?
+    var memoryGraphColorHex: String?
+    var threadsGraphColorHex: String?
     var toolbarMemoryGraphInterval: Double?
     var toolbarThreadsGraphInterval: Double?
 
@@ -93,8 +95,6 @@ struct PreferencesSnapshot: Codable, Sendable {
         showHiddenFiles: false,
         showExtensions: true,
         autoFitColumnsOnNavigate: true,
-        toolbarShowMemoryGraph: true,
-        toolbarShowThreadsGraph: true,
         toolbarMemoryGraphInterval: 5,
         toolbarThreadsGraphInterval: 10,
         startupPath: "home",

@@ -36,17 +36,8 @@ struct ToolbarCustomizeRootView: View {
 
     // MARK: - Current Toolbar (D-n-D reorder zone)
     private var currentToolbarSection: some View {
-        sectionCard(title: "Current toolbar", caption: "Drag command buttons to reorder. Memory and Threads appear at the edges of the bottom bar.") {
-            VStack(alignment: .leading, spacing: 6) {
-                currentToolbarStrip
-                if store.visibleIDs.contains(.memory) || store.visibleIDs.contains(.threads) {
-                    HStack(spacing: 4) {
-                        ForEach(store.customizableVisibleItems.filter(\.isStatusBadge)) { item in
-                            ToolbarCustChip(item: item, isInToolbar: true, isDragging: false)
-                        }
-                    }
-                }
-            }
+        sectionCard(title: "Current toolbar", caption: "Drag command buttons to reorder.") {
+            currentToolbarStrip
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 14)
@@ -57,7 +48,7 @@ struct ToolbarCustomizeRootView: View {
             HStack(spacing: 2) {
                 ToolbarCustChip(item: .buildInfo, isInToolbar: true, isDragging: false)
                 Rectangle().fill(.primary.opacity(0.12)).frame(width: 1, height: 44).padding(.horizontal, 8)
-                let items = store.customizableVisibleItems.filter { !$0.isStatusBadge }
+                let items = store.customizableVisibleItems
                 ForEach(Array(items.enumerated()), id: \.element) { index, item in
                     insertionZone(at: index)
                     ToolbarCustChip(item: item, isInToolbar: true, isDragging: dragItem == item)
@@ -148,15 +139,11 @@ struct ToolbarCustomizeRootView: View {
                 ) {
                     ForEach(store.customizableItems) { item in
                         let isVisible = store.visibleIDs.contains(item)
-                        if item.isStatusBadge {
-                            ToolbarCustPaletteCell(item: item, isVisible: isVisible, onToggle: { store.toggleVisibility(item) })
-                        } else {
-                            ToolbarCustPaletteCell(item: item, isVisible: isVisible, onToggle: { store.toggleVisibility(item) })
-                                .onDrag {
-                                    dragItem = item
-                                    return NSItemProvider(object: item.rawValue as NSString)
-                                }
-                        }
+                        ToolbarCustPaletteCell(item: item, isVisible: isVisible, onToggle: { store.toggleVisibility(item) })
+                            .onDrag {
+                                dragItem = item
+                                return NSItemProvider(object: item.rawValue as NSString)
+                            }
                     }
                 }
                 .padding(1)

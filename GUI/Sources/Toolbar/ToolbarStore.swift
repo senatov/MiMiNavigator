@@ -64,7 +64,7 @@ final class ToolbarStore {
 
     /// Ordered items that can be customized in the dialog.
     var customizableItems: [ToolbarItemID] {
-        orderedIDs.filter { !$0.isFixed }
+        orderedIDs.filter { !$0.isFixed && !$0.isStatusBadge }
     }
 
     /// Visible customizable items shown in the current toolbar strip.
@@ -120,7 +120,7 @@ final class ToolbarStore {
     func moveVisibleItem(_ id: ToolbarItemID, toVisibleIndex targetVisibleIndex: Int) {
         guard visibleIDs.contains(id), let fromOrderedIndex = orderedIDs.firstIndex(of: id) else { return }
 
-        let remainingVisibleItems = visibleItems.filter { $0 != id }
+        let remainingVisibleItems = customizableVisibleItems.filter { $0 != id }
         let insertionIndex = max(0, min(targetVisibleIndex, remainingVisibleItems.count))
         let destination = orderedDestination(for: insertionIndex, visibleSequence: remainingVisibleItems, moving: id)
         orderedIDs.move(fromOffsets: IndexSet(integer: fromOrderedIndex), toOffset: destination)
@@ -151,7 +151,8 @@ final class ToolbarStore {
     /// Reset order and visibility to factory defaults.
     func resetToDefaults() {
         orderedIDs = ToolbarItemID.defaultOrder
-        visibleIDs = Set(ToolbarItemID.defaultVisible)
+        let legacyGraphs = visibleIDs.filter(\.isStatusBadge)
+        visibleIDs = Set(ToolbarItemID.defaultVisible.filter { !$0.isStatusBadge }).union(legacyGraphs)
         menuBarVisible = true
         labelStyle = .iconOnly
         save()

@@ -3,16 +3,15 @@ import SwiftUI
 // MARK: - Bottom Resource Monitor Layout
 struct BottomResourceMonitorLayout<Actions: View>: View {
     @State private var model = ResourceMonitorModel.shared
-    @State private var toolbar = ToolbarStore.shared
     @State private var preferences = UserPreferences.shared
     @ViewBuilder let actions: () -> Actions
 
     private var memoryInterval: Double? {
-        toolbar.visibleIDs.contains(.memory) ? preferences.snapshot.toolbarMemoryGraphInterval ?? 5 : nil
+        preferences.memoryGraphEnabled ? preferences.snapshot.toolbarMemoryGraphInterval ?? 5 : nil
     }
 
     private var threadsInterval: Double? {
-        toolbar.visibleIDs.contains(.threads) ? preferences.snapshot.toolbarThreadsGraphInterval ?? 10 : nil
+        preferences.threadsGraphEnabled ? preferences.snapshot.toolbarThreadsGraphInterval ?? 10 : nil
     }
 
     // MARK: - Body
@@ -55,15 +54,16 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     @ViewBuilder
     private func memoryCard(compact: Bool) -> some View {
         if memoryInterval != nil {
+            let tint = preferences.snapshot.memoryGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.footprint
             ResourceMonitorCard(
                 title: "MEMORY",
                 value: model.memoryLabel,
-                tint: ResourceChartDrawing.footprint,
+                tint: tint,
                 helpText: "MiMiNavigator memory footprint \(model.memoryLabel), compressed \(model.compressedLabel)",
                 compact: compact,
                 scale: 0...ResourceChartScale.memoryCeiling(model.memoryHistory)
             ) {
-                MemoryResourceChart(samples: model.memoryHistory)
+                MemoryResourceChart(samples: model.memoryHistory, tint: tint)
             }
         } else {
             Color.clear.frame(height: 0).allowsHitTesting(false)
@@ -74,15 +74,16 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     @ViewBuilder
     private func threadsCard(compact: Bool) -> some View {
         if threadsInterval != nil {
+            let tint = preferences.snapshot.threadsGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.threads
             ResourceMonitorCard(
                 title: "THREADS",
                 value: model.threadLabel,
-                tint: ResourceChartDrawing.threads,
+                tint: tint,
                 helpText: "MiMiNavigator threads \(model.threadLabel)",
                 compact: compact,
                 scale: ResourceChartScale.threadBounds(model.threadHistory)
             ) {
-                ThreadResourceChart(values: model.threadHistory)
+                ThreadResourceChart(values: model.threadHistory, tint: tint)
             }
         } else {
             Color.clear.frame(height: 0).allowsHitTesting(false)

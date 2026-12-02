@@ -30,6 +30,14 @@ final class UserPreferences {
         }
     }
 
+    var memoryGraphEnabled: Bool {
+        snapshot.memoryGraphEnabled ?? ToolbarStore.shared.visibleIDs.contains(.memory)
+    }
+
+    var threadsGraphEnabled: Bool {
+        snapshot.threadsGraphEnabled ?? ToolbarStore.shared.visibleIDs.contains(.threads)
+    }
+
     // MARK: - Initializer
     private init() {
         fileURL = preferencesDirectoryURL.appendingPathComponent("preferences.json")

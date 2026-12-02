@@ -95,14 +95,22 @@ struct SettingsGeneralPane: View {
                         .frame(maxWidth: 260)
                     }
                     Divider()
-                    SettingsRow(label: "Toolbar items:", help: "Choose and arrange toolbar buttons, memory, threads, and build information") {
+                    SettingsRow(label: "Toolbar items:", help: "Choose and arrange toolbar buttons") {
                         Button("Customize Toolbar…") { ToolbarCustomizeCoordinator.shared.show() }
                     }
                     Divider()
-                    SettingsRow(label: "Graph intervals:", help: "Set independent refresh intervals for memory and thread measurements") {
-                        HStack(spacing: 14) {
-                            intervalPicker("Memory", selection: optionalDoubleBinding(\.toolbarMemoryGraphInterval, default: 5))
-                            intervalPicker("Threads", selection: optionalDoubleBinding(\.toolbarThreadsGraphInterval, default: 10))
+                    SettingsRow(label: "Diagnostics:", help: "Show either graph in the bottom bar and choose its sampling interval and color") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            graphControls("Memory", enabled: Binding(
+                                get: { prefs.memoryGraphEnabled },
+                                set: { prefs.snapshot.memoryGraphEnabled = $0 }
+                            ), interval: optionalDoubleBinding(\.toolbarMemoryGraphInterval, default: 5),
+                               color: graphColorBinding(\.memoryGraphColorHex, default: ResourceChartDrawing.footprint))
+                            graphControls("Threads", enabled: Binding(
+                                get: { prefs.threadsGraphEnabled },
+                                set: { prefs.snapshot.threadsGraphEnabled = $0 }
+                            ), interval: optionalDoubleBinding(\.toolbarThreadsGraphInterval, default: 10),
+                               color: graphColorBinding(\.threadsGraphColorHex, default: ResourceChartDrawing.threads))
                         }
                     }
                 }
@@ -253,18 +261,29 @@ struct SettingsGeneralPane: View {
         }
     }
 
-    // MARK: - Resource Graph Interval Picker
-    private func intervalPicker(_ title: String, selection: Binding<Double>) -> some View {
-        HStack(spacing: 5) {
-            Text(title)
-                .foregroundStyle(SettingsVisualStyle.secondaryText)
-            Picker("", selection: selection) {
+    // MARK: - Diagnostic Graph Controls
+    private func graphControls(_ title: String, enabled: Binding<Bool>, interval: Binding<Double>, color: Binding<Color>) -> some View {
+        HStack(spacing: 10) {
+            Toggle(title, isOn: enabled)
+                .toggleStyle(.checkbox)
+                .frame(width: 92, alignment: .leading)
+            Picker("\(title) sampling interval", selection: interval) {
                 ForEach([3.0, 5.0, 10.0, 15.0, 30.0, 60.0], id: \.self) { seconds in
                     Text("\(Int(seconds)) s").tag(seconds)
                 }
             }
             .labelsHidden()
             .frame(width: 72)
+            ColorPicker("\(title) graph color", selection: color, supportsOpacity: false)
+                .labelsHidden()
         }
+    }
+
+    // MARK: - Diagnostic Graph Color Binding
+    private func graphColorBinding(_ keyPath: WritableKeyPath<PreferencesSnapshot, String?>, default defaultColor: Color) -> Binding<Color> {
+        Binding(
+            get: { prefs.snapshot[keyPath: keyPath].flatMap { Color(hex: $0) } ?? defaultColor },
+            set: { if let hex = $0.toHex() { prefs.snapshot[keyPath: keyPath] = hex } }
+        )
     }
 }
