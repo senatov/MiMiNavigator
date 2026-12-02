@@ -1,3 +1,17 @@
+# MiMiNavigator v0.9.2.3
+
+Choose how file sorting appears in Settings → Panels. Both options have previews.
+
+- **Column Headers** keeps the familiar sortable table and adjustable columns. It remains the default, with a clearer active column and larger arrow click targets.
+- **Sort Menu** puts name, modification date, extension, size, and direction in the Parent strip. Thumbnail view also uses this menu.
+- Click the Parent strip to go up a folder. Live memory and thread readings fit inside their charts, and secondary toolbar commands move into a menu when the window narrows.
+
+Requires macOS 27 or later and Apple silicon. Open the DMG and drag MiMiNavigator to Applications.
+
+[Changes since v0.9.2.2](https://github.com/senatov/MiMiNavigator/compare/v0.9.2.2...v0.9.2.3)
+
+---
+
 # MiMiNavigator v0.9.2.2
 
 This update expands archive support and improves tabs, volume navigation, and file-operation feedback.

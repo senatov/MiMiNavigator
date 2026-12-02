@@ -7,6 +7,16 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.3] - 2026-12-02
+
+### Added
+- Choose classic column headers or a compact sort menu in Settings → Panels. Both options have previews, and classic headers remain the default.
+
+### Changed
+- Make the active sort column easier to read and give its arrow a larger click target.
+- Use the Parent strip for upward navigation and give thumbnail view its own sort menu.
+- Put live resource readings inside their charts and move secondary toolbar actions into a menu when the window narrows.
+
 ## [0.9.2.2] - 2026-11-27
 
 ### Added

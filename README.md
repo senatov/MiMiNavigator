@@ -157,7 +157,7 @@ The External Tool Doctor detects supported tools and explains what is missing. S
 
 The current DMG is signed and notarized by Apple. No App Store account or subscription is required. On a fresh Mac, the first launch installs Homebrew and MiMiNavigator's command-line tools; this needs an internet connection and may require an administrator password.
 
-1. [Download MiMiNavigator v0.9.2.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.2.2) for macOS 27 or newer. For macOS 26, use [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2).
+1. [Download MiMiNavigator v0.9.2.3](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.2.3) for macOS 27 or newer. For macOS 26, use [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2).
 2. Open the DMG and drag MiMiNavigator to Applications.
 3. Launch it from Applications.
 
