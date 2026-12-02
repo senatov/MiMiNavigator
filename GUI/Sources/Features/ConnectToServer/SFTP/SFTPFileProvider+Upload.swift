@@ -7,18 +7,11 @@
 //
 
 import Citadel
+import FileModelKit
 import Foundation
 import NIOCore
 
 extension SFTPFileProvider {
-
-    private func childNameForRecursiveDelete(from entry: SFTPMessage.Name) -> String? {
-        guard let component = entry.components.first else { return nil }
-
-        let name = component.filename
-        guard name != ".", name != ".." else { return nil }
-        return name
-    }
 
     typealias UploadProgress = @MainActor @Sendable (_ path: String, _ fraction: Double, _ created: Bool?) throws -> Void
 
@@ -100,30 +93,31 @@ extension SFTPFileProvider {
         }
     }
 
+    // MARK: - Delete Remote Item
     @concurrent
     func deleteItem(at remotePath: String, recursive: Bool) async throws {
+        let path = remotePath.hasPrefix("/") ? remotePath : "/\(remotePath)"
+        let parent = (path as NSString).deletingLastPathComponent
+        guard path != "/", let entry = try await listDirectory(parent).first(where: { $0.path == path }) else {
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: path])
+        }
+        try await deleteRemoteEntry(entry, recursive: recursive)
+    }
+
+    // MARK: - Delete Listed Entry
+    private func deleteRemoteEntry(_ entry: RemoteFileItem, recursive: Bool) async throws {
         let sftp = try requireSFTPClient()
-        let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
-
-        let directoryEntries = try? await sftp.listDirectory(atPath: normalizedRemotePath)
-        let isDirectory = directoryEntries != nil
-
-        if isDirectory {
-            if recursive, let entries = directoryEntries {
-                for entry in entries {
-                    guard let name = childNameForRecursiveDelete(from: entry) else { continue }
-                    let childPath = appendUploadRemoteComponent(name, to: normalizedRemotePath)
-                    try await deleteItem(at: childPath, recursive: true)
+        if entry.isDirectory {
+            if recursive {
+                for child in try await listDirectory(entry.path) {
+                    try await deleteRemoteEntry(child, recursive: true)
                 }
             }
-
-            try await sftp.rmdir(at: normalizedRemotePath)
-            log.info("[SFTP] rmdir '\(normalizedRemotePath)'")
-            return
+            try await sftp.rmdir(at: entry.path)
+        } else {
+            try await sftp.remove(at: entry.path)
         }
-
-        try await sftp.remove(at: normalizedRemotePath)
-        log.info("[SFTP] delete file '\(normalizedRemotePath)'")
+        log.info("[SFTP] deleted '\(entry.path)'")
     }
 
     // MARK: - Upload helpers

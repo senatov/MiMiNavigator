@@ -12,6 +12,7 @@ extension BatchOpsCoord {
         let panel = ProgressPanel.shared
         panel.show(icon: "trash", title: "Deleting remote items", status: "\(files.count) item(s) from remote server")
         var deleted: [CustomFile] = []
+        var firstFailure: String?
         for file in files {
             guard !panel.isCancelled else { break }
             do {
@@ -19,7 +20,10 @@ extension BatchOpsCoord {
                 deleted.append(file)
                 panel.appendLog("Deleted: \(file.nameStr)")
             } catch {
-                panel.appendLog("Failed: \(file.nameStr) — \(error.localizedDescription)")
+                let failure = "\(file.nameStr): \(error.localizedDescription)"
+                if firstFailure == nil { firstFailure = failure }
+                panel.appendLog("Failed: \(failure)")
+                log.error("[BatchOps] remote delete failed: \(failure)")
             }
         }
         let message = "Deleted \(deleted.count) of \(files.count) remote item(s)"
@@ -30,7 +34,7 @@ extension BatchOpsCoord {
         } else if success {
             FileOperationOutcomePresenter.success(.delete, itemCount: deleted.count, sourceURLs: deleted.map(\.urlValue))
         } else {
-            FileOperationOutcomePresenter.failure(.delete, message: message)
+            FileOperationOutcomePresenter.failure(.delete, message: firstFailure ?? message)
         }
         await appState.refreshAndSelectAfterRemoval(removedFiles: deleted, on: sourcePanel)
     }

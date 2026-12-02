@@ -54,9 +54,8 @@ extension SFTPFileProvider {
     // MARK: - Listing helpers
 
     private func normalizedListingRemotePath(_ path: String) -> String {
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return remoteRootPath }
-        return trimmed.hasPrefix("/") ? trimmed : "/\(trimmed)"
+        guard !path.isEmpty else { return remoteRootPath }
+        return path.hasPrefix("/") ? path : "/\(path)"
     }
 
     private func fullRemotePath(name: String, in directoryPath: String) -> String {
@@ -72,7 +71,7 @@ extension SFTPFileProvider {
 
     func isDirectoryAttributes(_ attributes: SFTPFileAttributes) -> Bool {
         guard let permissions = attributes.permissions else { return false }
-        return (permissions & 0o040000) == 0o040000
+        return (permissions & 0o170000) == 0o040000
     }
 
     private func fileSize(from entry: SFTPPathComponent) -> Int64 {

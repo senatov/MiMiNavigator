@@ -28,10 +28,6 @@ struct FilePanelView: View {
         }
     }
 
-    private var isRemotePanel: Bool {
-        AppState.isRemotePath(panelURL)
-    }
-
     var currentMode: PanelViewMode {
         appState.tabManager(for: viewModel.panelSide).activeViewMode
     }
@@ -52,10 +48,6 @@ struct FilePanelView: View {
 
     var fileContentKey: String {
         makeFileContentKey(files: files, path: panelURL.path)
-    }
-
-    private var remoteConnectionManager: RemoteConnectionManager {
-        RemoteConnectionManager.shared
     }
 
     // MARK: - Init
@@ -230,44 +222,9 @@ struct FilePanelView: View {
             : nil
     }
 
-    // MARK: - Handle double click (archive-aware)
-    private func logRemoteActivation(_ file: CustomFile) {
-        log.debug("[FilePanelView] remote activate name=\(file.nameStr)")
-        log.debug("[FilePanelView] remote activate path=\(file.pathStr)")
-        log.debug("[FilePanelView] remote activate isDir=\(file.isDirectory) isParent=\(file.isParentEntry)")
-    }
-
+    // MARK: - Handle double click
     func handleDoubleClick(_ file: CustomFile) {
-        let _ = log.debug(#function)
-        if isRemotePanel {
-            logRemoteActivation(file)
-            if !file.isDirectory && !file.isParentEntry {
-                appState.activateItem(file, on: viewModel.panelSide)
-                return
-            }
-            enterRemoteDirectory(file)
-            return
-        }
-        // Delegate to shared activation logic (same as Enter key)
         appState.activateItem(file, on: viewModel.panelSide)
-    }
-
-    // MARK: - Enter remote directory
-    private func enterRemoteDirectory(_ file: CustomFile) {
-        guard let connection = remoteConnectionManager.connection(for: appState.url(for: viewModel.panelSide)) else {
-            log.error("[FilePanelView] enterRemoteDirectory failed: no active remote connection")
-            return
-        }
-        let newPath = file.urlValue.path
-        log.debug("[FilePanelView] remote entry name=\(file.nameStr)")
-        log.debug("[FilePanelView] remote entry isParent=\(file.isParentEntry)")
-        log.info("[FilePanelView] enterRemoteDirectory: \(newPath)")
-        let origin = AppState.remoteOrigin(from: connection.provider.mountPath)
-        let sanitized = newPath.hasPrefix("/") ? newPath : "/\(newPath)"
-        let cleanURLString = sanitized == "/" ? origin + "/" : origin + sanitized
-        Task { @MainActor in
-            await appState.navigateToDirectory(cleanURLString, on: viewModel.panelSide)
-        }
     }
 
     // MARK: - Open file with default app

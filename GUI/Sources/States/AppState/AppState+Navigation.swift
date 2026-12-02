@@ -207,10 +207,8 @@ extension AppState {
             let showHidden = UserPreferences.shared.snapshot.showHiddenFiles
             let files = showHidden ? allFiles : allFiles.filter { !$0.nameStr.hasPrefix(".") }
             let sorted = applySorting(files)
-            let displayBase = Self.remoteOrigin(from: conn.provider.mountPath)
-            let cleanURL = remotePath == "/" ? displayBase : displayBase + remotePath
-            await synchronizeArchiveState(for: cleanURL, on: panel)
-            updatePath(cleanURL, for: panel)
+            await synchronizeArchiveState(for: target, on: panel)
+            updatePath(remoteURL, for: panel)
             if panel == .left { displayedLeftFiles = sorted } else { displayedRightFiles = sorted }
             setSelectedFile(firstRealFile(in: sorted), for: panel)
             log.info("[Navigate] \(panel): remote SUCCESS, \(sorted.count) files")
@@ -246,19 +244,12 @@ extension AppState {
         selectFileByURL(currentURL.standardizedFileURL, on: panel)
     }
 
-    /// Remote parent navigation — uses panel URL (not conn.currentPath which can lag)
+    // MARK: - Navigate to Remote Parent
     private func navigateToParentRemote(on panel: FavPanelSide) async {
-        let manager = RemoteConnectionManager.shared
-        guard let connection = manager.connection(for: url(for: panel)) else { return }
-        // Use the panel's actual URL — always current, never stale
-        let currentRemotePath = url(for: panel).path
-        let parentRemote = (currentRemotePath as NSString).deletingLastPathComponent
-        let normalizedParent = parentRemote.isEmpty ? "/" : parentRemote
-        log.info("[AppState] navigateToParent remote: \(currentRemotePath) → \(normalizedParent)")
-        // Build full remote URL and navigate
-        let origin = Self.remoteOrigin(from: connection.provider.mountPath)
-        let targetURL = normalizedParent == "/" ? origin : origin + normalizedParent
-        await navigateToDirectory(targetURL, on: panel)
+        let currentURL = url(for: panel)
+        let parentPath = (currentURL.path as NSString).deletingLastPathComponent
+        guard let target = Self.remoteURL(for: parentPath, relativeTo: currentURL) else { return }
+        await navigateToDirectory(target.absoluteString, on: panel)
     }
 
     // MARK: - Navigation History

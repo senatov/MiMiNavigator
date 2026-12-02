@@ -134,13 +134,18 @@ extension AppState {
 
     // MARK: - Activate item (double-click / Enter)
     func activateItem(_ file: CustomFile, on panel: FavPanelSide) {
-        let resolvedTarget = resolvedActivationTarget(for: file)
-
         if ParentDirectoryEntry.isParentEntry(file) {
             Task { await navigateToParent(on: panel) }
             return
         }
-        if file.isBrowsableArchive && !AppState.isRemotePath(url(for: panel)) {
+        let panelURL = url(for: panel)
+        if AppState.isRemotePath(panelURL), file.isDirectory {
+            guard let target = Self.remoteURL(for: file.pathStr, relativeTo: panelURL) else { return }
+            activateResolvedDirectory(target, originalFile: file, on: panel)
+            return
+        }
+        let resolvedTarget = resolvedActivationTarget(for: file)
+        if file.isBrowsableArchive && !AppState.isRemotePath(panelURL) {
             Task { await enterArchive(at: file.urlValue, on: panel) }
             return
         }
@@ -156,7 +161,6 @@ extension AppState {
             return
         }
         // --- Remote file: download to tmp, open locally ---
-        let panelURL = url(for: panel)
         if AppState.isRemotePath(panelURL) {
             let remotePath = file.pathStr
             log.info("[AppState] activateItem: remote file '\(remotePath)' — downloading to tmp")

@@ -139,7 +139,8 @@ final class BatchOpsCoord {
 
         log.info("[BatchOperationCoordinator] initiateDelete: \(files.count) files")
 
-        guard FileOperationConfirmation.isRequired(for: files.count) else {
+        let isRemote = AppState.isRemotePath(appState.url(for: sourcePanel))
+        guard isRemote || FileOperationConfirmation.isRequired(for: files.count) else {
             executeDelete(files: files, sourcePanel: sourcePanel, appState: appState, historyOnly: true)
             return
         }
