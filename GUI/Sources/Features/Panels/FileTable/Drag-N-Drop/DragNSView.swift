@@ -229,10 +229,14 @@ final class DragNSView: NSView, NSDraggingSource {
         panelFrame: NSRect
     ) -> URL? {
         guard panelSide == self.panelSide else { return nil }
+        let mode = appState.tabManager(for: panelSide).activeViewMode
+        let trailingWidth = ParentNavigationStripPanel.trailingWidth(
+            showsSortMenu: mode == .thumbnail || !TableHeaderStyle.showsColumnHeaders
+        )
         let stripFrame = NSRect(
             x: panelFrame.minX,
             y: panelFrame.maxY - ParentEntryStripView.rowHeight,
-            width: max(0, panelFrame.width - 69),
+            width: max(0, panelFrame.width - trailingWidth),
             height: ParentEntryStripView.rowHeight
         )
         guard stripFrame.contains(windowPoint) else { return nil }

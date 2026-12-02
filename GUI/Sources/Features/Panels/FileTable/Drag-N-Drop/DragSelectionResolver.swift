@@ -13,7 +13,6 @@ import FileModelKit
 
 // MARK: - Drag Selection Resolver
 struct DragSelectionResolver {
-    private static let tableHeaderHeight = TableHeaderStyle.height
 
     @MainActor
     static func resolve(from appState: AppState, side: FavPanelSide) -> [CustomFile] {
@@ -74,7 +73,6 @@ struct DragSelectionResolver {
 
     /// Row hit-test — determines which file is under the mouse cursor.
     /// panelFrame = DragNSView bounds in window coords.
-    /// headerHeight accounts for the column header row above the file list.
     @MainActor
     static func fileUnderCursor(
         windowPoint: NSPoint,
@@ -91,7 +89,7 @@ struct DragSelectionResolver {
         guard scrollView.contentView.bounds.contains(clipPoint) else { return nil }
         let documentPoint = documentView.convert(windowPoint, from: nil)
         let rowHeight = FilePanelStyle.rowHeight
-        let rowY = documentPoint.y - tableHeaderHeight
+        let rowY = documentPoint.y - TableHeaderStyle.visibleHeight - FileTableRowsView.topInset
         guard rowY >= 0 else { return nil }
         let rowIndex = Int(floor(rowY / rowHeight))
         guard rowIndex >= 0, rowIndex < rows.count else {

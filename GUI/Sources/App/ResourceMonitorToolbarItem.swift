@@ -107,13 +107,13 @@ struct ResourceMonitorToolbarItem: View {
     var body: some View {
         HStack(spacing: 8) {
             if showMemory {
-                metric(title: "MEMORY", value: model.memoryLabel, tint: Color(#colorLiteral(red: 0.10, green: 0.52, blue: 0.78, alpha: 1))) {
+                metric(title: "MEMORY", value: model.memoryLabel) {
                     MemoryResourceChart(samples: model.memoryHistory)
                 }
             }
-            if showMemory && showThreads { Rectangle().fill(.primary.opacity(0.12)).frame(width: 1, height: 22) }
+            if showMemory && showThreads { Rectangle().fill(.primary.opacity(0.12)).frame(width: 1, height: 20) }
             if showThreads {
-                metric(title: "THREADS", value: model.threadLabel, tint: Color(#colorLiteral(red: 0.30, green: 0.46, blue: 0.75, alpha: 1))) {
+                metric(title: "THREADS", value: model.threadLabel) {
                     ThreadResourceChart(values: model.threadHistory)
                 }
             }
@@ -145,23 +145,22 @@ struct ResourceMonitorToolbarItem: View {
     }
 
     // MARK: - Metric
-    private func metric<Chart: View>(title: String, value: String, tint: Color, @ViewBuilder chart: () -> Chart) -> some View {
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
+    private func metric<Chart: View>(title: String, value: String, @ViewBuilder chart: () -> Chart) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 3) {
                 Text(title)
-                    .font(.system(size: 8, weight: .semibold, design: .rounded))
-                    .tracking(0.7)
                     .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
                 Text(value)
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(tint)
-                    .lineLimit(1)
-                    .fixedSize()
             }
+            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+            .lineLimit(1)
+            .padding(.horizontal, 3)
             chart()
-                .frame(width: 62, height: 22)
         }
+        .frame(width: 76, height: 29)
+        .modifier(ResourceChartFrameStyle())
     }
 
     // MARK: - Configure Samplers

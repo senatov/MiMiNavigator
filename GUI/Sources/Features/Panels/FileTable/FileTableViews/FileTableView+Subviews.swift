@@ -32,11 +32,9 @@ extension FileTableView {
                             onDoubleClick: onDoubleClick
                         )
                     } header: {
-                        TableHeaderView(
-                            panelSide: panelSide,
-                            layout: layout,
-                            isFocused: isFocused
-                        )
+                        if TableHeaderStyle.showsColumnHeaders {
+                            TableHeaderView(panelSide: panelSide, layout: layout, isFocused: isFocused)
+                        }
                     }
                 }
                 .scrollTargetLayout()
@@ -70,7 +68,7 @@ extension FileTableView {
                 proxy.scrollTo(id)
             }
             .onScrollGeometryChange(for: Int.self) { geometry in
-                max(0, Int((geometry.contentOffset.y - TableHeaderStyle.height) / FilePanelStyle.rowHeight))
+                max(0, Int((geometry.contentOffset.y - TableHeaderStyle.visibleHeight) / FilePanelStyle.rowHeight))
             } action: { _, newStart in
                 let screen = max(1, visibleRowCount)
                 let windowAnchor = (newStart / screen) * screen
@@ -84,11 +82,11 @@ extension FileTableView {
 
     private var emptyAreaHeight: CGFloat {
         let rowsHeight = CGFloat(sortedRows.count) * FilePanelStyle.rowHeight
-        return max(viewHeight - ParentEntryStripView.rowHeight - TableHeaderStyle.height - rowsHeight - onePixel - bottomScrollInset, 0)
+        return max(viewHeight - ParentEntryStripView.rowHeight - TableHeaderStyle.visibleHeight - rowsHeight - onePixel - bottomScrollInset, 0)
     }
 
     private var hasScrollableRows: Bool {
-        let availableHeight = viewHeight - ParentEntryStripView.rowHeight - TableHeaderStyle.height - bottomScrollInset - onePixel
+        let availableHeight = viewHeight - ParentEntryStripView.rowHeight - TableHeaderStyle.visibleHeight - bottomScrollInset - onePixel
         return CGFloat(sortedRows.count) * FilePanelStyle.rowHeight > max(availableHeight, 0)
     }
 

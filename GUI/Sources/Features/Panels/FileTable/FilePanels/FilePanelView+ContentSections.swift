@@ -34,7 +34,18 @@ extension FilePanelView {
 
     var thumbnailSection: some View {
         VStack(spacing: 0) {
-            tableHeaderSection
+            ParentNavigationStripPanel(
+                panelSide: viewModel.panelSide,
+                isHighlighted: false,
+                showsSortMenu: true,
+                onSelect: { file in
+                    selectedIDBinding.wrappedValue = nil
+                    viewModel.select(file)
+                },
+                onActivate: { file in
+                    handleDoubleClick(file)
+                }
+            )
             ThumbnailGridView(
                 files: files,
                 selectedID: selectedIDBinding,
@@ -43,10 +54,11 @@ extension FilePanelView {
                 onSelect: { file in viewModel.select(file) },
                 onDoubleClick: handleDoubleClick
             )
+            .padding(.trailing, ScrollBarConfig.thumbnailAlignmentInset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.leading, 3)
-        .padding(.trailing, ScrollBarConfig.trailingPadding + ScrollBarConfig.thumbnailAlignmentInset)
+        .padding(.trailing, ScrollBarConfig.trailingPadding)
         .modifier(panelDropTargetModifier)
         .onAppear(perform: registerNonListKeyboardCallbacks)
     }
@@ -56,6 +68,8 @@ extension FilePanelView {
             ParentNavigationStripPanel(
                 panelSide: viewModel.panelSide,
                 isHighlighted: false,
+                showsSortMenu: !TableHeaderStyle.showsColumnHeaders,
+                showsColumnOptions: true,
                 onSelect: { file in
                     selectedIDBinding.wrappedValue = nil
                     viewModel.select(file)
@@ -64,7 +78,7 @@ extension FilePanelView {
                     handleDoubleClick(file)
                 }
             )
-            tableHeaderSection
+            if TableHeaderStyle.showsColumnHeaders { tableHeaderSection }
             DirectoryTreeView(
                 files: files,
                 selectedID: selectedIDBinding,
@@ -74,6 +88,9 @@ extension FilePanelView {
                 onDoubleClick: handleDoubleClick
             )
             .clipped()
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
+                columnLayout.containerWidth = width
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.leading, 3)

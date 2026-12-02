@@ -17,18 +17,44 @@ struct AppToolbarContent: ToolbarContent {
 
     private var store: ToolbarStore { ToolbarStore.shared }
 
+    private var compact: Bool {
+        let minimumFullWidth: CGFloat = store.labelStyle == .iconAndText ? 1440 : 1320
+        return store.windowWidth > 0 && store.windowWidth < minimumFullWidth
+    }
+
     // MARK: - Body
     var body: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             AppWindowTitle(version: MiMiNavigatorApp.appVersion)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            let actions = store.visibleItems.filter { !$0.isStatusBadge }
+            let actions = store.visibleItems.filter { !$0.isStatusBadge && (!compact || $0.isPrimaryAction) }
             ForEach(0..<((actions.count + 2) / 3), id: \.self) { groupIndex in
                 ToolbarActionPod(app: app, appState: appState, items: Array(actions.dropFirst(groupIndex * 3).prefix(3)))
             }
         }
         .sharedBackgroundVisibility(.hidden)
+        if compact {
+            let secondary = store.visibleItems.filter { !$0.isStatusBadge && !$0.isPrimaryAction }
+            if !secondary.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        ForEach(secondary) { item in
+                            Button {
+                                ToolbarActionButton.performAction(item, app: app, appState: appState)
+                            } label: {
+                                Label(item.label, systemImage: item.systemImage)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("More Toolbar Actions")
+                    .help("More Toolbar Actions")
+                }
+                .visibilityPriority(.high)
+            }
+        }
         // View modes — separate group before the rightmost menu toggle
         ToolbarItem(placement: .primaryAction) {
             ToolbarButtonGroup {
@@ -86,7 +112,7 @@ private struct ToolbarActionButton: View {
         default: false
         }
         Button {
-            performAction()
+            Self.performAction(item, app: app, appState: appState)
         } label: {
             VStack(spacing: 1) {
                 Image(systemName: item == .hiddenFiles && isActive ? "eye.fill" : item.systemImage)
@@ -121,7 +147,7 @@ private struct ToolbarActionButton: View {
     }
 
     // MARK: - Toolbar Action
-    private func performAction() {
+    static func performAction(_ item: ToolbarItemID, app: MiMiNavigatorApp, appState: AppState) {
         switch item {
         case .refresh:
             app.performRefresh()

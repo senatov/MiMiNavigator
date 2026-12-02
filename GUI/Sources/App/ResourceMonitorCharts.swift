@@ -81,12 +81,11 @@ private enum ResourceChartDrawing {
 }
 
 // MARK: - Resource Chart Frame
-private struct ResourceChartFrame<Content: View>: View {
-    @ViewBuilder let content: () -> Content
+struct ResourceChartFrameStyle: ViewModifier {
 
     // MARK: - Body
-    var body: some View {
-        content()
+    func body(content: Content) -> some View {
+        content
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 4))
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.primary.opacity(0.13), lineWidth: 0.5) }
             .clipShape(RoundedRectangle(cornerRadius: 4))
@@ -99,24 +98,22 @@ struct MemoryResourceChart: View {
 
     // MARK: - Body
     var body: some View {
-        ResourceChartFrame {
-            Canvas { context, size in
-                ResourceChartDrawing.grid(context, size: size)
-                guard !samples.isEmpty else { return }
-                let bounds = 0...ResourceChartScale.memoryCeiling(samples)
-                let total = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.footprint, bounds: bounds, size: size) }
-                let active = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.uncompressed, bounds: bounds, size: size) }
-                let baseline = total.map { CGPoint(x: $0.x, y: size.height - 3) }
-                if samples.count > 1 {
-                    context.fill(ResourceChartDrawing.area(upper: total, lower: baseline), with: .color(ResourceChartDrawing.footprint.opacity(0.12)))
-                    if samples.contains(where: { $0.compressed > 0 }) {
-                        context.fill(ResourceChartDrawing.area(upper: total, lower: active), with: .color(ResourceChartDrawing.compressed.opacity(0.34)))
-                        context.stroke(ResourceChartDrawing.line(active), with: .color(ResourceChartDrawing.compressed), lineWidth: 0.7)
-                    }
-                    context.stroke(ResourceChartDrawing.line(total), with: .color(ResourceChartDrawing.footprint), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
+        Canvas { context, size in
+            ResourceChartDrawing.grid(context, size: size)
+            guard !samples.isEmpty else { return }
+            let bounds = 0...ResourceChartScale.memoryCeiling(samples)
+            let total = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.footprint, bounds: bounds, size: size) }
+            let active = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.uncompressed, bounds: bounds, size: size) }
+            let baseline = total.map { CGPoint(x: $0.x, y: size.height - 3) }
+            if samples.count > 1 {
+                context.fill(ResourceChartDrawing.area(upper: total, lower: baseline), with: .color(ResourceChartDrawing.footprint.opacity(0.12)))
+                if samples.contains(where: { $0.compressed > 0 }) {
+                    context.fill(ResourceChartDrawing.area(upper: total, lower: active), with: .color(ResourceChartDrawing.compressed.opacity(0.34)))
+                    context.stroke(ResourceChartDrawing.line(active), with: .color(ResourceChartDrawing.compressed), lineWidth: 0.7)
                 }
-                if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.footprint) }
+                context.stroke(ResourceChartDrawing.line(total), with: .color(ResourceChartDrawing.footprint), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
             }
+            if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.footprint) }
         }
     }
 }
@@ -127,19 +124,17 @@ struct ThreadResourceChart: View {
 
     // MARK: - Body
     var body: some View {
-        ResourceChartFrame {
-            Canvas { context, size in
-                ResourceChartDrawing.grid(context, size: size)
-                guard !values.isEmpty else { return }
-                let bounds = ResourceChartScale.threadBounds(values)
-                let points = values.enumerated().map { ResourceChartScale.point(index: $0.offset, count: values.count, value: $0.element, bounds: bounds, size: size) }
-                if values.count > 1 {
-                    let baseline = points.map { CGPoint(x: $0.x, y: size.height - 3) }
-                    context.fill(ResourceChartDrawing.area(upper: points, lower: baseline), with: .color(ResourceChartDrawing.threads.opacity(0.10)))
-                    context.stroke(ResourceChartDrawing.line(points), with: .color(ResourceChartDrawing.threads), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
-                }
-                if let last = points.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.threads) }
+        Canvas { context, size in
+            ResourceChartDrawing.grid(context, size: size)
+            guard !values.isEmpty else { return }
+            let bounds = ResourceChartScale.threadBounds(values)
+            let points = values.enumerated().map { ResourceChartScale.point(index: $0.offset, count: values.count, value: $0.element, bounds: bounds, size: size) }
+            if values.count > 1 {
+                let baseline = points.map { CGPoint(x: $0.x, y: size.height - 3) }
+                context.fill(ResourceChartDrawing.area(upper: points, lower: baseline), with: .color(ResourceChartDrawing.threads.opacity(0.10)))
+                context.stroke(ResourceChartDrawing.line(points), with: .color(ResourceChartDrawing.threads), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
             }
+            if let last = points.last { ResourceChartDrawing.marker(context, point: last, color: ResourceChartDrawing.threads) }
         }
     }
 }

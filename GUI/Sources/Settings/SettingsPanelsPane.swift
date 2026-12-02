@@ -98,6 +98,10 @@ struct SettingsPanelsPane: View {
             }
 
             // ── Sorting ──────────────────────────────────────
+            PanelSortPresentationSettings(selection: Binding(
+                get: { prefs.snapshot.panelSortPresentation ?? .columnHeaders },
+                set: { prefs.snapshot.panelSortPresentation = $0 }
+            ))
             SettingsGroupBox {
                 VStack(spacing: 0) {
                     SettingsRow(label: "Files:", help: "Choose how files are sorted. This does not affect folders when the separate folder rule is enabled.") {

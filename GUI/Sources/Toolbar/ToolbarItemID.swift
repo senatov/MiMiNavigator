@@ -36,6 +36,13 @@ enum ToolbarItemID: String, CaseIterable, Identifiable, Codable, Sendable {
 
     /// Fixed items that cannot be removed from the toolbar (always visible).
     var isFixed: Bool { self == .menuBarToggle || self == .buildInfo }
+    var isPrimaryAction: Bool {
+        switch self {
+        case .refresh, .hiddenFiles, .findFiles, .preview: true
+        default: false
+        }
+    }
+
     var isStatusBadge: Bool { self == .memory || self == .threads }
 
     /// Short label shown below icon in the dialog palette.

@@ -123,7 +123,7 @@ final class DragDropManager {
     ) -> URL? {
         let rowHeight = FilePanelStyle.rowHeight
         let yInPanel = panelFrame.maxY - windowPoint.y
-        let rowY = yInPanel - TableHeaderStyle.height
+        let rowY = yInPanel - ParentEntryStripView.rowHeight - TableHeaderStyle.visibleHeight - FileTableRowsView.topInset
         guard rowY >= 0 else { return nil }
         let rowIndex = Int(floor(rowY / rowHeight))
         let files = appState.displayedRows(for: panelSide)

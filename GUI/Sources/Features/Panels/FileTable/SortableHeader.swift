@@ -11,7 +11,6 @@ import SwiftUI
 
 // MARK: - SortableHeader
 /// Column header with separate sort arrow click target and title double-click for auto-fit.
-/// Sort arrow shows bold black highlight on hover (same affordance as ResizableDivider).
 struct SortableHeader: View {
     let title: String
     let icon: String?
@@ -50,10 +49,7 @@ struct SortableHeader: View {
         return currentKey == sk
     }
 
-    private var activeColor: Color {
-        Color(nsColor: NSColor(calibratedRed: 0.1, green: 0.2, blue: 0.7, alpha: 1.0))
-    }
-
+    // MARK: - Body
     var body: some View {
         HStack(spacing: 0) {
             titleArea
@@ -64,6 +60,7 @@ struct SortableHeader: View {
             }
             if sortKey != nil {
                 SortArrowButton(
+                    title: title,
                     isActive: isActive,
                     ascending: ascending,
                     onSort: onSort
@@ -82,7 +79,7 @@ struct SortableHeader: View {
         if let iconName = icon {
             Image(systemName: iconName)
                 .font(.system(size: 12, weight: isActive ? .light : .regular))
-                .foregroundStyle(isActive ? activeColor : TableHeaderStyle.color)
+                .foregroundStyle(isActive ? Color.accentColor : TableHeaderStyle.color)
                 .help(title)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
@@ -91,7 +88,7 @@ struct SortableHeader: View {
         } else {
             Text(title)
                 .font(.system(size: 13, weight: isActive ? TableHeaderStyle.sortActiveWeight : .regular))
-                .foregroundStyle(isActive ? activeColor : TableHeaderStyle.color)
+                .foregroundStyle(isActive ? Color.accentColor : TableHeaderStyle.color)
                 .padding(.leading, 2)
                 .lineLimit(1)
                 .contentShape(Rectangle())

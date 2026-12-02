@@ -85,15 +85,16 @@ extension FileTableView {
         let clipView = scrollView.contentView
         let visibleHeight = clipView.bounds.height
         let documentHeight = scrollView.documentView?.bounds.height ?? 0
-        let rowTop = TableHeaderStyle.height + 2 + CGFloat(index) * rowHeight
+        let headerHeight = TableHeaderStyle.visibleHeight
+        let rowTop = headerHeight + FileTableRowsView.topInset + CGFloat(index) * rowHeight
         let rowBottom = rowTop + rowHeight
         let currentY = clipView.bounds.minY
-        let visibleTop = currentY + TableHeaderStyle.height
+        let visibleTop = currentY + headerHeight
         let visibleBottom = currentY + visibleHeight - 4
         let maxY = max(0, documentHeight - visibleHeight)
         let targetY: CGFloat
         if rowTop < visibleTop {
-            targetY = rowTop - TableHeaderStyle.height
+            targetY = rowTop - headerHeight
         } else if rowBottom > visibleBottom {
             targetY = rowBottom - visibleHeight + 4
         } else {

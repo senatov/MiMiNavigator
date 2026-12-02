@@ -8,6 +8,8 @@ import SwiftUI
 
 struct FileTableRowsView: View {
 
+    static let topInset: CGFloat = 2
+
     private enum SelectionOverlayMetrics {
         static let cornerRadius: CGFloat = 6
         static let horizontalInset: CGFloat = 1
@@ -15,7 +17,6 @@ struct FileTableRowsView: View {
         static let fillBottomInset: CGFloat = 1
         static let borderTopInset: CGFloat = 1
         static let borderBottomInset: CGFloat = 1
-        static let rowsTopInset: CGFloat = 2
     }
 
     private struct SelectionOverlayLayout {
@@ -60,7 +61,7 @@ struct FileTableRowsView: View {
 
     private var selectedRowYOffset: CGFloat? {
         guard let selectedDisplayIndex else { return nil }
-        return SelectionOverlayMetrics.rowsTopInset
+        return Self.topInset
             + CGFloat(selectedDisplayIndex) * FilePanelStyle.rowHeight
     }
 
@@ -114,7 +115,7 @@ struct FileTableRowsView: View {
                     sizeAwareRow(index: indexByID[file.id] ?? 0, file: file)
                 }
             }
-            .padding(.top, SelectionOverlayMetrics.rowsTopInset)
+            .padding(.top, Self.topInset)
             .transaction { $0.disablesAnimations = true }
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -124,7 +125,7 @@ struct FileTableRowsView: View {
                 }
                 Color.clear.frame(height: CGFloat(max(0, rows.count - visibleWindow.upperBound)) * FilePanelStyle.rowHeight)
             }
-            .padding(.top, SelectionOverlayMetrics.rowsTopInset)
+            .padding(.top, Self.topInset)
             .transaction { $0.disablesAnimations = true }
         }
     }

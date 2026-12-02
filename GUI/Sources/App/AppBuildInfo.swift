@@ -79,21 +79,18 @@ private struct BuildInfoToolbarCluster: View {
     private var threadsInterval: TimeInterval { prefs.snapshot.toolbarThreadsGraphInterval ?? 10 }
     // MARK: - Body
     var body: some View {
-        DevBuildBadge(buildStamp: buildStamp, displayDate: displayDate)
-            .overlay(alignment: .leading) {
-                if showMemory || showThreads {
-                    ResourceMonitorToolbarItem(
-                        showMemory: showMemory,
-                        showThreads: showThreads,
-                        memoryInterval: memoryInterval,
-                        threadsInterval: threadsInterval
-                    )
-                    .frame(width: 257, alignment: .trailing)
-                    .offset(x: -264)
-                } else {
-                    Color.clear.frame(width: 257, height: TopToolbarMetrics.height).offset(x: -264)
-                }
+        HStack(spacing: 6) {
+            if showMemory || showThreads {
+                ResourceMonitorToolbarItem(
+                    showMemory: showMemory,
+                    showThreads: showThreads,
+                    memoryInterval: memoryInterval,
+                    threadsInterval: threadsInterval
+                )
             }
+            DevBuildBadge(buildStamp: buildStamp, displayDate: displayDate)
+        }
+        .fixedSize()
     }
 }
 

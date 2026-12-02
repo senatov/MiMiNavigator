@@ -22,6 +22,8 @@ struct ParentNavigationStripPanel: View {
 
     let panelSide: FavPanelSide
     let isHighlighted: Bool
+    var showsSortMenu = false
+    var showsColumnOptions = false
     let onSelect: (CustomFile) -> Void
     let onActivate: (CustomFile) -> Void
 
@@ -107,10 +109,13 @@ struct ParentNavigationStripPanel: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             parentNavigationArea
-                .padding(.trailing, Metrics.reservedTrailingWidth)
+                .padding(.trailing, Self.trailingWidth(showsSortMenu: showsSortMenu))
                 .zIndex(1)
-            utilityButtons
-                .zIndex(2)
+            HStack(spacing: Metrics.utilitySpacing) {
+                if showsSortMenu { PanelSortMenu(panelSide: panelSide, showsColumnOptions: showsColumnOptions) }
+                utilityButtons
+            }
+            .zIndex(2)
         }
         .frame(maxWidth: .infinity)
         .frame(height: Metrics.height)
@@ -120,6 +125,11 @@ struct ParentNavigationStripPanel: View {
                 .frame(height: 1)
         }
         .zIndex(10)
+    }
+
+    // MARK: - Trailing Controls Width
+    static func trailingWidth(showsSortMenu: Bool) -> CGFloat {
+        Metrics.reservedTrailingWidth + (showsSortMenu ? PanelSortMenu.width + Metrics.utilitySpacing : 0)
     }
 
     @ViewBuilder
@@ -136,6 +146,12 @@ struct ParentNavigationStripPanel: View {
                 onDropTargetChange: handleDropTargetChange,
                 isExternalDropContact: dragDropManager.dropDestinationOverride == transferDestinationURL
             )
+        } else if showsSortMenu {
+            Label("Root", systemImage: "folder")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else {
             Color.clear
                 .frame(maxWidth: .infinity)

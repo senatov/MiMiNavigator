@@ -66,7 +66,6 @@ struct BreadCrumbToolBar: View {
     private var navigationGroup: some View {
         HStack(spacing: Metrics.groupSpacing) {
             backButton()
-            upButton()
             forwardButton()
         }
     }
@@ -104,19 +103,6 @@ struct BreadCrumbToolBar: View {
         .keyboardFocusable()
         .allowsHitTesting(true)
         .help("Back (Ctrl+click: history)")
-    }
-
-    // MARK: - Up Button
-    private func upButton() -> some View {
-        ToolBarIconButton(
-            iconName: "arrowshape.up",
-            iconColor: iconColor,
-            surfaceTint: Color.accentColor,
-            isRaised: true,
-            action: { handleNavigateUp() }
-        )
-        .keyboardFocusable()
-        .help("Parent directory")
     }
 
     // MARK: - Forward Button
@@ -186,13 +172,6 @@ struct BreadCrumbToolBar: View {
         log.info("[Nav] forward panel=\(panelSide)")
         Task {
             await appState.navigateForwardInPanelHistory(on: panelSide)
-        }
-    }
-
-    private func handleNavigateUp() {
-        log.debug("[BreadCrumbToolBar] navigate up for panel=\(panelSide)")
-        Task {
-            await appState.navigateToParent(on: panelSide)
         }
     }
 

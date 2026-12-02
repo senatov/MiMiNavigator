@@ -26,6 +26,8 @@ extension FileTableView {
                 ParentNavigationStripPanel(
                     panelSide: panelSide,
                     isHighlighted: isParentStripHighlighted,
+                    showsSortMenu: !TableHeaderStyle.showsColumnHeaders,
+                    showsColumnOptions: true,
                     onSelect: { file in
                         isParentStripHighlighted = true
                         selectedID = nil

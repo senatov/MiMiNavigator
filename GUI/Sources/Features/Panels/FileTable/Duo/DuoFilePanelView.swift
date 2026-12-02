@@ -110,10 +110,12 @@ struct DuoFilePanelView: View {
                 Color.clear
                     .onAppear {
                         windowContentWidth = geometry.size.width
+                        toolbarStore.windowWidth = geometry.size.width
                         scheduleGeometryWidthUpdate(panelWidth)
                     }
                     .onChange(of: geometry.size.width) { _, newWidth in
                         windowContentWidth = newWidth
+                        toolbarStore.windowWidth = newWidth
                         scheduleGeometryWidthUpdate(panelsContainerWidth(for: newWidth))
                     }
                     .onChange(of: isFinderSidebarVisible) { _, isVisible in

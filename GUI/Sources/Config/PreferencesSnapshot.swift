@@ -7,6 +7,11 @@
 
 import Foundation
 
+enum PanelSortPresentation: String, CaseIterable, Codable, Sendable {
+    case columnHeaders
+    case menu
+}
+
 struct PreferencesSnapshot: Codable, Sendable {
 
     // MARK: - Panel paths
@@ -35,6 +40,7 @@ struct PreferencesSnapshot: Codable, Sendable {
     var calculateSizes: Bool
     var highlightBorder: Bool
     var defaultSort: String              // "name", "date", "size", "type"
+    var panelSortPresentation: PanelSortPresentation?
     var sortAscending: Bool
     var excludeDirectoriesFromSorting: Bool?
     var dateFormat: String               // "system", "short", "long", "medium", "relative", "iso"

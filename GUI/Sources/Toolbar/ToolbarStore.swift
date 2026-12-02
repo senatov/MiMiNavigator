@@ -32,6 +32,7 @@ final class ToolbarStore {
 
     /// Set of currently visible item IDs.
     private(set) var visibleIDs: Set<ToolbarItemID>
+    var windowWidth: CGFloat = 0
     var labelStyle: ToolbarLabelStyle = .iconOnly { didSet { MiMiDefaults.shared.set(labelStyle.rawValue, forKey: labelStyleKey) } }
 
     /// Whether the top menu bar (Files, Mark, Commands…) is visible.

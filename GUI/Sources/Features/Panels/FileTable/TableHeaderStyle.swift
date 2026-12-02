@@ -10,12 +10,17 @@ import SwiftUI
 // MARK: - TableHeaderStyle
 enum TableHeaderStyle {
     static let height: CGFloat = 28
+    @MainActor static var showsColumnHeaders: Bool {
+        UserPreferences.shared.snapshot.panelSortPresentation != .menu
+    }
+
+    @MainActor static var visibleHeight: CGFloat { showsColumnHeaders ? height : 0 }
+
     /// Compensates for the system font descender so visible glyphs are optically centered.
     static let contentVerticalOffset: CGFloat = 1
     /// Standard black for inactive column titles
     static let color = Color(nsColor: .labelColor)
-    /// Active sort column title weight — .light for clear contrast with light base
-    static let sortActiveWeight: Font.Weight = .light
+    static let sortActiveWeight: Font.Weight = .semibold
     /// No background highlight for active sort column
     static let backgroundColor = Color(nsColor: .controlBackgroundColor)
 }
