@@ -73,7 +73,7 @@ enum DirectoryAction: String, CaseIterable, Identifiable {
         case .delete: return "Move to Trash"
         case .newFolder: return "New Folder"
         case .newFile: return "New File"
-        case .openOnOtherPanel: return "Open on Other Panel"
+        case .openOnOtherPanel: return "Open in Other Panel"
         case .mirrorPanel: return "Mirror Panel"
         case .addToFavorites: return "Add to Favorites"
         case .cloudLinkReadOnly: return "Share+Link (View)"

@@ -14,6 +14,7 @@ enum FileAction: String, CaseIterable, Identifiable {
     case open
     case openWith
     case openInNewTab
+    case openOnOtherPanel
     case browseContents   // .app or archive-like file: browse contents explicitly
     
     // Quick Look
@@ -55,6 +56,7 @@ enum FileAction: String, CaseIterable, Identifiable {
         case .open: return "Open"
         case .openWith: return "Open With"
         case .openInNewTab: return "Open in New Tab"
+        case .openOnOtherPanel: return DirectoryAction.openOnOtherPanel.title
         case .browseContents: return "Browse Contents"
         case .viewLister: return "Quick Look"
         case .cut: return "Cut"
@@ -85,6 +87,7 @@ enum FileAction: String, CaseIterable, Identifiable {
         case .open: return "arrow.up.doc"
         case .openWith: return "arrow.up.right.square"
         case .openInNewTab: return "plus.square.on.square"
+        case .openOnOtherPanel: return DirectoryAction.openOnOtherPanel.systemImage
         case .browseContents: return "folder.badge.gearshape"
         case .viewLister: return "eye"
         case .cut: return "scissors"

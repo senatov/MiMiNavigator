@@ -25,7 +25,7 @@ struct ThumbnailGridView: View {
     @State private var nativeScrollView: NSScrollView?
 
     let files: [CustomFile]
-    @Binding var selectedID: CustomFile.ID?
+    let selectedID: CustomFile.ID?
     let panelSide: FavPanelSide
     let cellSize: CGFloat
     let onSelect: (CustomFile) -> Void
@@ -41,7 +41,6 @@ struct ThumbnailGridView: View {
 
     private func handleSelection(for file: CustomFile, modifiers: ClickModifiers) {
         guard !ParentDirectoryEntry.isParentEntry(file) else { return }
-        selectedID = file.id
         onSelect(file)
         appState.handleClickWithModifiers(on: file, modifiers: modifiers)
     }
@@ -55,26 +54,34 @@ struct ThumbnailGridView: View {
                 horizontalPadding: horizontalPadding,
                 columnSpacing: columnSpacing
             )
-            PanelScrollView(hasScrollableContent: hasScrollableContent, onCapture: { nativeScrollView = $0 }) {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.columnWidth), spacing: columnSpacing, alignment: .top), count: metrics.columnCount), alignment: .leading, spacing: 10) {
-                    ForEach(files, id: \.id) { file in
-                        ThumbnailCellView(
-                            file: file,
-                            cellSize: metrics.thumbnailSize,
-                            cellWidth: metrics.columnWidth,
-                            isSelected: selectedID == file.id || markedIDs.contains(file.id),
-                            panelSide: panelSide,
-                            onDoubleClick: { onDoubleClick(file) }
-                        )
-                        .anchorPreference(key: ThumbnailCellFramesKey.self, value: .bounds) { [file.id: $0] }
+            ScrollViewReader { scrollProxy in
+                PanelScrollView(hasScrollableContent: hasScrollableContent, onCapture: { nativeScrollView = $0 }) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.columnWidth), spacing: columnSpacing, alignment: .top), count: metrics.columnCount), alignment: .leading, spacing: 10) {
+                        ForEach(files, id: \.id) { file in
+                            ThumbnailCellView(
+                                file: file,
+                                cellSize: metrics.thumbnailSize,
+                                cellWidth: metrics.columnWidth,
+                                isSelected: selectedID == file.id || markedIDs.contains(file.id),
+                                panelSide: panelSide,
+                                onDoubleClick: { onDoubleClick(file) }
+                            )
+                            .id(file.id)
+                            .anchorPreference(key: ThumbnailCellFramesKey.self, value: .bounds) { [file.id: $0] }
+                        }
                     }
+                    .frame(width: metrics.contentWidth, alignment: .leading)
+                    .padding(.horizontal, horizontalPadding / 2)
+                    .padding(.vertical, 10)
                 }
-                .frame(width: metrics.contentWidth, alignment: .leading)
-                .padding(.horizontal, horizontalPadding / 2)
-                .padding(.vertical, 10)
-            }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height > $0.containerSize.height + 1 } action: { _, scrollable in
-                hasScrollableContent = scrollable
+                .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height > $0.containerSize.height + 1 } action: { _, scrollable in
+                    hasScrollableContent = scrollable
+                }
+                .onChange(of: appState.inlineRename.activeFileID) { _, fileID in
+                    guard let fileID, appState.inlineRename.panelTag == (panelSide == .left ? 0 : 1),
+                          let file = files.first(where: { AnyHashable($0.id) == fileID }) else { return }
+                    scrollProxy.scrollTo(file.id)
+                }
             }
             .overlayPreferenceValue(ThumbnailCellFramesKey.self) { anchors in
                 GeometryReader { proxy in

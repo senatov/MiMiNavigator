@@ -32,6 +32,8 @@ extension CntMenuCoord {
                 log.debug("\(#function) openWith handled by submenu")
             case .openInNewTab:
                 openFileInNewTab(file, panel: panel, appState: appState)
+            case .openOnOtherPanel:
+                openFileOnOtherPanel(file, panel: panel, appState: appState)
             case .viewLister:
                 openQuickLook(file)
             case .duplicate:
@@ -80,6 +82,25 @@ extension CntMenuCoord {
             case .newFile:
                 let dir = getDestinationPath(for: panel, appState: appState)
                 performNewFile(in: dir, appState: appState)
+        }
+    }
+
+    // MARK: - Open File on Other Panel
+    private func openFileOnOtherPanel(_ file: CustomFile, panel: FavPanelSide, appState: AppState) {
+        let otherPanel: FavPanelSide = panel == .left ? .right : .left
+        let itemURL = appState.remoteURL(for: file.pathStr, on: panel) ?? file.urlValue
+        let folderURL = itemURL.deletingLastPathComponent()
+        let path = AppState.pathString(for: folderURL)
+        Task { @MainActor in
+            await appState.navigateToDirectory(path, on: otherPanel)
+            let destination = appState.url(for: otherPanel)
+            if folderURL.isFileURL {
+                guard destination.isFileURL, PathUtils.areEqual(destination.path, folderURL.path) else { return }
+                appState.selectFileByURL(itemURL, on: otherPanel)
+            } else {
+                guard destination == folderURL else { return }
+                appState.selectFileByName(file.nameStr, on: otherPanel)
+            }
         }
     }
 

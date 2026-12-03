@@ -79,6 +79,7 @@ extension FileContextMenu {
     // MARK: - Navigation
     @ViewBuilder
     var navigationSection: some View {
+        menuButton(.openOnOtherPanel)
         menuButton(.revealInFinder)
         menuButton(.console)
         sectionDivider(after: .navigation)

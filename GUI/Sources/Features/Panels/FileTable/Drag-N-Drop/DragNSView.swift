@@ -103,7 +103,14 @@ final class DragNSView: NSView, NSDraggingSource {
                 cachedSelection = hitFile.map {
                     DragSelectionResolver.resolveForHitFile($0, from: appState, side: panelSide)
                 } ?? []
-                if let hitFile { onMouseDownFile?(hitFile, modifiers) }
+                if let hitFile {
+                    // A thumbnail click selects through this monitor instead of a native row.
+                    // Release an unrelated field editor so panel shortcuts reach the keyboard handler.
+                    if !appState.inlineRename.isActive, window?.firstResponder is NSTextView {
+                        window?.makeFirstResponder(nil)
+                    }
+                    onMouseDownFile?(hitFile, modifiers)
+                }
             } else {
                 cachedSelection = DragSelectionResolver.resolveForDrag(
                     from: appState,

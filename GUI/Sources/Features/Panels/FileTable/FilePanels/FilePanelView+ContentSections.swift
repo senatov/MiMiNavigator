@@ -48,7 +48,7 @@ extension FilePanelView {
             )
             ThumbnailGridView(
                 files: files,
-                selectedID: selectedIDBinding,
+                selectedID: selectedIDBinding.wrappedValue,
                 panelSide: viewModel.panelSide,
                 cellSize: viewModeStore.thumbSize(for: viewModel.panelSide),
                 onSelect: { file in viewModel.select(file) },

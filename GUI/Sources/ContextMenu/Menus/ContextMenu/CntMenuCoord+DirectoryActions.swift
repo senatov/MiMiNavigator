@@ -245,15 +245,16 @@ extension CntMenuCoord {
 
     /// Opens a directory on the opposite panel
     private func openDirectoryOnOtherPanel(_ file: CustomFile, panel: FavPanelSide, appState: AppState) {
-        let resolvedURL = file.urlValue.resolvingSymlinksInPath()
-        let targetPath = resolvedURL.path
-
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: targetPath, isDirectory: &isDir), isDir.boolValue else {
-            log.warning("[OpenOnOther] not a valid directory: '\(targetPath)'")
-            return
+        let targetURL = appState.remoteURL(for: file.pathStr, on: panel) ?? file.urlValue.resolvingSymlinksInPath()
+        let targetPath = AppState.pathString(for: targetURL)
+        if targetURL.isFileURL {
+            var isDirectory = ObjCBool(false)
+            guard FileManager.default.fileExists(atPath: targetPath, isDirectory: &isDirectory),
+                  isDirectory.boolValue else {
+                log.warning("[OpenOnOther] not a valid directory: '\(targetPath)'")
+                return
+            }
         }
-
         let otherPanel: FavPanelSide = panel == .left ? .right : .left
         log.info("[OpenOnOther] dir='\(file.nameStr)' → panel=\(otherPanel)")
         Task { @MainActor in
