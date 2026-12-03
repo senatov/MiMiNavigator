@@ -8,6 +8,7 @@
 
 import AVKit
 import AppKit
+import CoreLocation
 import SwiftUI
 
 struct MediaInfoPanelView: View {
@@ -200,19 +201,15 @@ struct MediaInfoPanelView: View {
                 .textCase(.uppercase)
 
             HStack(spacing: 8) {
-                mapLink("Apple", "https://maps.apple.com/?ll=\(coordinates.0),\(coordinates.1)")
-                mapLink("Google", "https://www.google.com/maps?q=\(coordinates.0),\(coordinates.1)")
-                mapLink(
-                    "OSM",
-                    "https://www.openstreetmap.org/?mlat=\(coordinates.0)&mlon=\(coordinates.1)#map=15/\(coordinates.0)/\(coordinates.1)"
-                )
+                let location = CLLocationCoordinate2D(latitude: coordinates.0, longitude: coordinates.1)
+                ForEach(PhotoMapProvider.allCases, id: \.self) { provider in
+                    if let url = provider.url(for: location) {
+                        Link(provider.title, destination: url)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                }
             }
         }
-    }
-
-    private func mapLink(_ title: String, _ urlString: String) -> some View {
-        Link(title, destination: URL(string: urlString)!)
-            .font(.system(size: 12, weight: .medium))
     }
 
     private func valueColor(for style: MediaInfoPanelRow.ValueStyle) -> Color {

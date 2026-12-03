@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 struct ThumbnailMetadata: Sendable {
     let creationDate: Date?
     let photoDate: Date?
-    let mapURL: URL?
+    let location: CLLocationCoordinate2D?
 
     private static let readQueue: OperationQueue = {
         let queue = OperationQueue()
@@ -48,11 +48,11 @@ struct ThumbnailMetadata: Sendable {
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), nil)
                   as? [CFString: Any] else {
-            return Self(creationDate: creationDate, photoDate: nil, mapURL: nil)
+            return Self(creationDate: creationDate, photoDate: nil, location: nil)
         }
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any]
-        return Self(creationDate: creationDate, photoDate: exif.flatMap(photoDate(from:)), mapURL: gps.flatMap(mapURL(from:)))
+        return Self(creationDate: creationDate, photoDate: exif.flatMap(photoDate(from:)), location: gps.flatMap(location(from:)))
     }
 
     // MARK: - Read the original or digitized EXIF date
@@ -68,14 +68,14 @@ struct ThumbnailMetadata: Sendable {
     }
 
     // MARK: - Apply hemisphere references and validate coordinates
-    private static func mapURL(from gps: [CFString: Any]) -> URL? {
+    private static func location(from gps: [CFString: Any]) -> CLLocationCoordinate2D? {
         guard let latitudeValue = gps[kCGImagePropertyGPSLatitude] as? NSNumber,
               let longitudeValue = gps[kCGImagePropertyGPSLongitude] as? NSNumber else { return nil }
         let rawLatitude = latitudeValue.doubleValue
         let rawLongitude = longitudeValue.doubleValue
         let latitude = (gps[kCGImagePropertyGPSLatitudeRef] as? String)?.uppercased() == "S" ? -abs(rawLatitude) : rawLatitude
         let longitude = (gps[kCGImagePropertyGPSLongitudeRef] as? String)?.uppercased() == "W" ? -abs(rawLongitude) : rawLongitude
-        guard CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)) else { return nil }
-        return URL(string: "https://maps.apple.com/?ll=\(latitude),\(longitude)")
+        let location = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        return CLLocationCoordinate2DIsValid(location) ? location : nil
     }
 }

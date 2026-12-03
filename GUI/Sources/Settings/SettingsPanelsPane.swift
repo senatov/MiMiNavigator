@@ -174,6 +174,18 @@ struct SettingsPanelsPane: View {
                 }
             }
 
+            SettingsGroupBox {
+                SettingsRow(label: "Thumbnail map:", help: "Map opened when you click the globe below a photo.") {
+                    Picker("Thumbnail map", selection: $prefs.snapshot.photoMapProvider) {
+                        ForEach(PhotoMapProvider.allCases, id: \.self) { provider in
+                            Text(provider.title).tag(provider)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 240)
+                }
+            }
+
             // ── Navigation ───────────────────────────────────
             SettingsGroupBox {
                 VStack(spacing: 0) {

@@ -281,6 +281,8 @@ private struct ThumbnailCellView: View {
         let size = PanelMetadataFormatter.size(file.sizeInBytes, format: preferences.snapshot.sizeFormat, alwaysKB: preferences.snapshot.showSizeInKB)
         let modified = PanelMetadataFormatter.date(file.modifiedDate, format: format)
         let details = metadata?.revision == revision ? metadata?.value : nil
+        let mapProvider = preferences.snapshot.photoMapProvider
+        let mapLabel = "Open photo location in \(mapProvider.title)"
         let creationLabel = details?.photoDate != nil ? "Photo date" : "File created"
         let created = PanelMetadataFormatter.date(details?.photoDate ?? details?.creationDate, format: format)
         return VStack(spacing: 0) {
@@ -298,7 +300,7 @@ private struct ThumbnailCellView: View {
                         .accessibilityLabel("\(creationLabel): \(created)")
                         .help("\(creationLabel): \(created)")
                 }
-                if let mapURL = details?.mapURL {
+                if let location = details?.location, let mapURL = mapProvider.url(for: location) {
                     Link(destination: mapURL) {
                         Image(systemName: "globe")
                             .frame(width: 16, height: 16)
@@ -306,8 +308,8 @@ private struct ThumbnailCellView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel("Open photo location in Maps")
-                    .help("Open photo location in Maps")
+                    .accessibilityLabel(mapLabel)
+                    .help(mapLabel)
                 }
             }
             .frame(width: cellWidth, height: 16)

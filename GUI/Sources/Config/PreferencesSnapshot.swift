@@ -47,9 +47,15 @@ struct PreferencesSnapshot: Codable, Sendable {
     var excludeDirectoriesFromSorting: Bool?
     var dateFormat: String               // "system", "short", "long", "medium", "relative", "iso"
     var sizeFormat: String?              // nil/"system", "decimal", "binary", "bytes"
+    var thumbnailMapProvider: String?
     var showSizeInKB: Bool
     var openOnSingleClick: Bool
     var rowDensity: String               // "compact", "normal", "spacious"
+
+    var photoMapProvider: PhotoMapProvider {
+        get { thumbnailMapProvider.flatMap(PhotoMapProvider.init(rawValue:)) ?? .appleMaps }
+        set { thumbnailMapProvider = newValue.rawValue }
+    }
 
     // MARK: - Tabs
     var tabsRestoreOnLaunch: Bool
