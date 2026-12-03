@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "ScannerKit", targets: ["ScannerKitDependencies"])],
     dependencies: [.package(path: "../LogKit"), .package(path: "../FileModelKit")],
     targets: [
-        .binaryTarget(name: "ScannerKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-a59acfcc36eca983/ScannerKit.xcframework.zip", checksum: "7d67f8b33b9f75fa2e80f9d781ec00212d07e6c3048d36f13d2e0c2c66154252"),
+        .binaryTarget(name: "ScannerKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-9fcb9a8a53d70322/ScannerKit.xcframework.zip", checksum: "b6b781e6717b2e7c089dfe56caf2fe426b9c31fa4c212c3f26c43941bf3bccad"),
         .target(name: "ScannerKitDependencies", dependencies: ["ScannerKit", .product(name: "LogKit", package: "LogKit"), .product(name: "FileModelKit", package: "FileModelKit")])
     ]
 )
