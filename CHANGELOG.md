@@ -7,6 +7,19 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.4] - 2026-12-03
+
+### Added
+- Show photo capture dates and GPS links after thumbnails appear. Choose Apple Maps, Google Maps, Google Earth (Web), or OpenStreetMap in Settings → Panels → Thumbnail map.
+- Add Open in Other Panel to the file context menu. It opens the containing folder and selects the file in the other panel.
+
+### Changed
+- Add subtle Liquid Glass frames and shadows to thumbnail images.
+
+### Fixed
+- Coordinate background reads of cloud-only images and keep the thumbnail grid steady while previews load or resize.
+- Restore F2 inline rename after clicking a thumbnail when a filter field had focus.
+
 ## [0.9.2.3] - 2026-12-02
 
 ### Added
