@@ -1,3 +1,19 @@
+# MiMiNavigator v0.9.2.4
+
+Thumbnail view handles cloud photos more reliably and adds capture dates and map links without delaying the preview.
+
+## Highlights
+
+- OneDrive and other macOS File Provider images are read in the background. The grid keeps its layout while previews load, and existing thumbnails stay visible while you resize them.
+- Thumbnails have a subtle shadow and Liquid Glass frame. Photo dates and GPS links appear after the image is ready. Click the globe to open the photo location in Apple Maps, Google Maps, Google Earth (Web), or OpenStreetMap. Choose your provider in Settings → Panels → Thumbnail map.
+- Press F2 in thumbnail view to rename the selected file. Open in Other Panel opens the containing folder in the opposite panel and selects the file.
+
+Requires macOS 27 or later and Apple silicon. Open the DMG and drag MiMiNavigator to Applications.
+
+[Changes since v0.9.2.3](https://github.com/senatov/MiMiNavigator/compare/v0.9.2.3...v0.9.2.4)
+
+---
+
 # MiMiNavigator v0.9.2.3
 
 Choose how file sorting appears in Settings → Panels. Both options have previews.
