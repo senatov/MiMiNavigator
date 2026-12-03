@@ -134,7 +134,9 @@ private struct ThumbnailCellView: View {
     let panelSide: FavPanelSide
     let onDoubleClick: () -> Void
 
+    @Environment(\.displayScale) private var displayScale
     @State private var thumbnail: NSImage? = nil
+    @State private var thumbnailRevision: ThumbnailRevision?
     @State private var creationDate: Date? = nil
     @State private var isHovered = false
 
@@ -142,11 +144,19 @@ private struct ThumbnailCellView: View {
 
     private var imageSize: CGSize {
         let edge = max(1, cellSize - 8)
-        guard let size = thumbnail?.size, size.width > 0, size.height > 0 else {
+        guard let size = currentThumbnail?.size, size.width > 0, size.height > 0 else {
             return CGSize(width: edge, height: edge)
         }
         let scale = edge / max(size.width, size.height)
         return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
+    private var revision: ThumbnailRevision {
+        ThumbnailRevision(url: file.urlValue, modifiedDate: file.modifiedDate, byteCount: file.sizeInBytes)
+    }
+
+    private var currentThumbnail: NSImage? {
+        thumbnailRevision == revision ? thumbnail : nil
     }
 
     // MARK: - Body
@@ -161,16 +171,23 @@ private struct ThumbnailCellView: View {
                     )
                     .frame(width: imageSize.width + 8, height: imageSize.height + 8)
 
-                if let img = thumbnail {
+                if let img = currentThumbnail {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
                         .scaledToFit()
                         .frame(width: imageSize.width, height: imageSize.height)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5)
-                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                        )
+                        .background {
+                            Color.clear
+                                .glassEffect(.regular, in: .rect(cornerRadius: 6))
+                                .padding(-3)
+                        }
+                        .background {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(Color.black.opacity(0.15))
+                                .shadow(color: .black.opacity(0.22), radius: 5, x: 0, y: 3)
+                                .padding(-2)
+                        }
                 } else {
                     fallbackIcon
                         .frame(width: imageSize.width, height: imageSize.height)
@@ -182,6 +199,7 @@ private struct ThumbnailCellView: View {
                         .frame(width: imageSize.width + 8, height: imageSize.height + 8)
                 }
             }
+            .frame(width: cellSize, height: cellSize)
 
             // Selected files reveal the complete name without changing the image size.
             nameView
@@ -202,7 +220,9 @@ private struct ThumbnailCellView: View {
         .contextMenu {
             FileItemContextMenu(file: file, panelSide: panelSide)
         }
-        .task(id: ThumbnailLoadID(path: file.pathStr, width: Int(cellSize.rounded()))) { await loadThumbnail() }
+        .task(id: ThumbnailLoadID(revision: revision, width: Int(cellSize.rounded()), scale: displayScale)) {
+            await loadThumbnail(for: revision)
+        }
     }
 
     // MARK: - Name View
@@ -264,18 +284,21 @@ private struct ThumbnailCellView: View {
 
     // MARK: - Thumbnail loading via QLThumbnailGenerator
     @MainActor
-    private func loadThumbnail() async {
-        thumbnail = nil
+    private func loadThumbnail(for requestedRevision: ThumbnailRevision) async {
+        guard !Task.isCancelled else { return }
         creationDate = file.creationDate
         if file.isDirectory { return }
-        let url = file.urlValue
+        let url = requestedRevision.url
+        guard url.isFileURL else { return }
         if creationDate == nil, url.isFileURL {
             creationDate = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
         }
         let edge = max(1, cellSize - 8)
         let size = CGSize(width: edge, height: edge)
-        let scale = NSScreen.main?.backingScaleFactor ?? 2.0
+        let scale = displayScale
         if let image = await ThumbnailImageLoader.image(for: url, pixelEdge: Int(edge * scale)) {
+            guard !Task.isCancelled else { return }
+            thumbnailRevision = requestedRevision
             thumbnail = image
             return
         }
@@ -289,12 +312,15 @@ private struct ThumbnailCellView: View {
         do {
             let rep = try await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
             guard !Task.isCancelled else { return }
-            self.thumbnail = rep.nsImage
+            thumbnailRevision = requestedRevision
+            thumbnail = rep.nsImage
         } catch {
-            guard VideoFramePreview.supports(url) else { return }
+            guard !Task.isCancelled, VideoFramePreview.supports(url) else { return }
             let frame = await VideoFramePreview.image(for: url, edge: Int(edge * scale))
             guard !Task.isCancelled else { return }
-            self.thumbnail = frame
+            guard let frame else { return }
+            thumbnailRevision = requestedRevision
+            thumbnail = frame
         }
     }
 }
@@ -302,6 +328,15 @@ private struct ThumbnailCellView: View {
 // MARK: - ThumbnailLoadID
 
 private struct ThumbnailLoadID: Hashable {
-    let path: String
+    let revision: ThumbnailRevision
     let width: Int
+    let scale: CGFloat
+}
+
+// MARK: - Thumbnail file revision
+
+private struct ThumbnailRevision: Hashable {
+    let url: URL
+    let modifiedDate: Date?
+    let byteCount: Int64
 }
