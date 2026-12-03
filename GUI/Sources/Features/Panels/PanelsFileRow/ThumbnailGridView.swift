@@ -144,7 +144,8 @@ private struct ThumbnailCellView: View {
     @Environment(\.displayScale) private var displayScale
     @State private var thumbnail: NSImage? = nil
     @State private var thumbnailRevision: ThumbnailRevision?
-    @State private var creationDate: Date? = nil
+    @State private var completedThumbnailRevision: ThumbnailRevision?
+    @State private var metadata: (revision: ThumbnailRevision, value: ThumbnailMetadata)?
     @State private var isHovered = false
 
     @Environment(AppState.self) private var appState
@@ -211,13 +212,8 @@ private struct ThumbnailCellView: View {
             // Selected files reveal the complete name without changing the image size.
             nameView
 
-            // File metadata
             if !file.isDirectory {
                 fileMetadata
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
         }
         .frame(width: cellWidth)
@@ -229,6 +225,19 @@ private struct ThumbnailCellView: View {
         }
         .task(id: ThumbnailLoadID(revision: revision, width: Int(cellSize.rounded()), scale: displayScale)) {
             await loadThumbnail(for: revision)
+        }
+        .task(id: completedThumbnailRevision == revision ? revision : nil) {
+            let requestedRevision = revision
+            guard completedThumbnailRevision == requestedRevision,
+                  metadata?.revision != requestedRevision else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(150))
+            } catch {
+                return
+            }
+            guard let value = await ThumbnailMetadata.load(from: requestedRevision.url, knownCreationDate: file.creationDate),
+                  !Task.isCancelled else { return }
+            metadata = (requestedRevision, value)
         }
     }
 
@@ -267,13 +276,46 @@ private struct ThumbnailCellView: View {
     }
 
     // MARK: - File metadata
-    private var fileMetadata: Text {
+    private var fileMetadata: some View {
+        let format = preferences.snapshot.dateFormat
         let size = PanelMetadataFormatter.size(file.sizeInBytes, format: preferences.snapshot.sizeFormat, alwaysKB: preferences.snapshot.showSizeInKB)
-        guard let creationDate = file.creationDate ?? self.creationDate else {
-            return Text("\(Image(systemName: "internaldrive")) \(size)")
+        let modified = PanelMetadataFormatter.date(file.modifiedDate, format: format)
+        let details = metadata?.revision == revision ? metadata?.value : nil
+        let creationLabel = details?.photoDate != nil ? "Photo date" : "File created"
+        let created = PanelMetadataFormatter.date(details?.photoDate ?? details?.creationDate, format: format)
+        return VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Label(size, systemImage: "internaldrive")
+                if !modified.isEmpty {
+                    Label(modified, systemImage: "clock")
+                        .accessibilityLabel("Modified: \(modified)")
+                        .help("Modified: \(modified)")
+                }
+            }
+            HStack(spacing: 4) {
+                if !created.isEmpty {
+                    Label(created, systemImage: "calendar")
+                        .accessibilityLabel("\(creationLabel): \(created)")
+                        .help("\(creationLabel): \(created)")
+                }
+                if let mapURL = details?.mapURL {
+                    Link(destination: mapURL) {
+                        Image(systemName: "globe")
+                            .frame(width: 16, height: 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel("Open photo location in Maps")
+                    .help("Open photo location in Maps")
+                }
+            }
+            .frame(width: cellWidth, height: 16)
         }
-        let date = PanelMetadataFormatter.date(creationDate, format: preferences.snapshot.dateFormat)
-        return Text("\(Image(systemName: "internaldrive")) \(size)  \(Image(systemName: "clock")) \(date)")
+        .font(.system(size: 10))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 
     // MARK: - Commit Inline Rename
@@ -293,12 +335,10 @@ private struct ThumbnailCellView: View {
     @MainActor
     private func loadThumbnail(for requestedRevision: ThumbnailRevision) async {
         guard !Task.isCancelled else { return }
-        creationDate = file.creationDate
-        if file.isDirectory { return }
         let url = requestedRevision.url
-        guard url.isFileURL else { return }
-        if creationDate == nil, url.isFileURL {
-            creationDate = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
+        guard !file.isDirectory, url.isFileURL else { return }
+        defer {
+            if !Task.isCancelled { completedThumbnailRevision = requestedRevision }
         }
         let edge = max(1, cellSize - 8)
         let size = CGSize(width: edge, height: edge)

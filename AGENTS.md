@@ -14,6 +14,7 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.2 and S
 ## 🎯 Development Guidelines
 
 ### Code Quality
+- During work, regularly report concrete defects, shortcomings, ambiguities, and suspected regressions encountered. Distinguish confirmed findings from hypotheses.
 - **No file over 400 lines** — extract to new files
 - **English comments only** — no Russian/German in code
 - **`#colorLiteral` for colors** — never hardcoded RGB strings
