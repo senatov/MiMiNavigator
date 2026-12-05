@@ -42,7 +42,12 @@ final class FindFilesViewModel {
 
     // MARK: - Results & State
     var results: [FindFilesResult] = []
-    var searchState: FindFilesState = .idle
+    var searchState: FindFilesState = .idle {
+        didSet {
+            guard oldValue != searchState else { return }
+            log.debug("[FindFiles] state \(oldValue) → \(searchState), results=\(results.count)")
+        }
+    }
     var stats: FindFilesStats = FindFilesStats()
     var presentation = FindFilesPresentationState()
 

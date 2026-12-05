@@ -90,7 +90,7 @@ final class FindFilesCoordinator {
         window.recalculateKeyViewLoop()
         findWindow = window
         isVisible = true
-        log.info("[FindFiles] Window opened")
+        log.info("[FindFiles] Window opened number=\(window.windowNumber) key=\(window.isKeyWindow)")
     }
 
     // MARK: - Independent Results Window
@@ -205,6 +205,19 @@ private final class FindFilesPanel: NSPanel {
 private final class FindFilesWindowDelegate: NSObject, NSWindowDelegate {
     @MainActor static let shared = FindFilesWindowDelegate()
 
+    // MARK: - Window Focus
+    func windowDidBecomeKey(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        log.debug("[FindFiles] window=\(window.windowNumber) became key")
+    }
+
+    // MARK: - Window Focus Loss
+    func windowDidResignKey(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        log.debug("[FindFiles] window=\(window.windowNumber) resigned key")
+    }
+
+    // MARK: - Window Close
     func windowWillClose(_ notification: Notification) {
         guard let closedWindow = notification.object as? NSWindow else { return }
         Task { @MainActor in

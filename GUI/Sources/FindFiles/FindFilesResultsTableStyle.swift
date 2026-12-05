@@ -5,6 +5,7 @@
 // Description: Applies main file-panel selection styling to Find Files results.
 
 import AppKit
+import LogKit
 import SwiftUI
 
 // MARK: - Find Files Results Table Style
@@ -44,6 +45,7 @@ final class FindFilesResultsTableProbe: NSView {
     var fittedWidths: [String: CGFloat] = [:]
     var fitRevision = 0
     private var lastFitRevision = -1
+    private var loggedBackgroundInsertion = false
     private var lastColumns: [String] = []
     var activeFill: NSColor = .clear
     var inactiveFill: NSColor = .clear
@@ -101,6 +103,7 @@ final class FindFilesResultsTableProbe: NSView {
     private func observe(_ tableView: NSTableView) {
         NotificationCenter.default.removeObserver(self)
         observedTable = tableView
+        loggedBackgroundInsertion = false
         lastFitRevision = -1
         tableView.enclosingScrollView?.contentView.postsBoundsChangedNotifications = true
         let center = NotificationCenter.default
@@ -170,6 +173,7 @@ final class FindFilesResultsTableProbe: NSView {
         }
     }
 
+    // MARK: - Selection Background
     private func selectionBackground(in rowView: NSTableRowView) -> FindFilesSelectionBackgroundView {
         if let view = rowView.subviews.first(where: { $0 is FindFilesSelectionBackgroundView })
             as? FindFilesSelectionBackgroundView
@@ -178,6 +182,10 @@ final class FindFilesResultsTableProbe: NSView {
         }
         let view = FindFilesSelectionBackgroundView()
         view.autoresizingMask = [.width, .height]
+        if !loggedBackgroundInsertion {
+            loggedBackgroundInsertion = true
+            log.debug("[FindResultsTable] inserting selection background window=\(rowView.window?.windowNumber ?? 0) rows=\(observedTable?.numberOfRows ?? 0) columns=\(observedTable?.numberOfColumns ?? 0) rowSubviews=\(rowView.subviews.count)")
+        }
         rowView.addSubview(view, positioned: .below, relativeTo: nil)
         return view
     }

@@ -131,6 +131,9 @@ import LogKit
 
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 48 || event.keyCode == 53 {
+                self?.logInputRoute(event, kind: event.keyCode == 48 ? "tab" : "escape")
+            }
             if event.keyCode == 53, InAppNoticeCenter.shared.isHistoryVisible {
                 InAppNoticeCenter.shared.hideHistory()
                 return nil
@@ -178,6 +181,7 @@ import LogKit
     private func installMainWindowMouseMonitor() {
         if let mainWindowMouseMonitor { NSEvent.removeMonitor(mainWindowMouseMonitor) }
         mainWindowMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            self?.logInputRoute(event, kind: event.type == .leftMouseDown ? "left-down" : "right-down")
             guard let self, let mainWindow = event.window, mainWindow.isKeyWindow, self.isMainApplicationWindow(mainWindow) else { return event }
             log.debug("[WindowOrdering] repeated main window click detected")
             self.scheduleStandaloneWindowOrdering(relativeTo: mainWindow)
@@ -185,11 +189,26 @@ import LogKit
         }
     }
 
+    // MARK: - Input Route
+    private func logInputRoute(_ event: NSEvent, kind: String) {
+        let target = event.window
+        let key = NSApp.keyWindow
+        let modal = NSApp.modalWindow
+        let responder = (target ?? key)?.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        log.debug("[InputRoute] \(kind) eventWindow=\(event.windowNumber) target=\(target?.windowNumber ?? 0) key=\(key?.windowNumber ?? 0) modal=\(modal?.windowNumber ?? 0) responder=\(responder) active=\(NSApp.isActive)")
+    }
+
     // MARK: - Main Window Focus
     func applicationDidBecomeActive(_ notification: Notification) {
+        log.debug("[InputRoute] app activated key=\(NSApp.keyWindow?.windowNumber ?? 0)")
         menuBarController.verifyStatusItem()
         let mainWindow = NSApp.windows.first { isMainApplicationWindow($0) }
         scheduleStandaloneWindowOrdering(relativeTo: mainWindow)
+    }
+
+    // MARK: - App Deactivation
+    func applicationDidResignActive(_ notification: Notification) {
+        log.debug("[InputRoute] app deactivated key=\(NSApp.keyWindow?.windowNumber ?? 0)")
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -215,7 +234,7 @@ import LogKit
         for panel in standalonePanels.reversed() {
             panel.order(.above, relativeTo: mainWindow.windowNumber)
         }
-        log.debug("[WindowOrdering] restored \(standalonePanels.count) standalone panels above main window")
+        log.debug("[WindowOrdering] raised standalone windows \(standalonePanels.map(\.windowNumber)) above main=\(mainWindow.windowNumber) key=\(NSApp.keyWindow?.windowNumber ?? 0)")
     }
 
     // MARK: - Main Window Miniaturization
