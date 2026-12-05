@@ -24,7 +24,6 @@ extension ProgressPanel: NSWindowDelegate {
     nonisolated func windowDidResize(_ notification: Notification) {
         MainActor.assumeIsolated {
             guard panel?.isVisible == true, !isApplyingProgrammaticFrame else { return }
-            hasManualHeight = true
             registerUserInteraction(source: "resize")
             scheduleFramePersistence()
         }

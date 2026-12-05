@@ -95,7 +95,7 @@ struct SettingsProgressPane: View {
                             .frame(width: 60)
                     }
                     HStack {
-                        Text("Maximum automatic height:")
+                        Text("Default height:")
                         TextField("", value: Binding(
                             get: { Double(appearance.panelHeight) },
                             set: { appearance.panelHeight = CGFloat($0) }

@@ -200,5 +200,4 @@ struct ProgressPanelFrame: Codable, Equatable {
     var height: Double
     var lineCount: Int?
     var screenConfiguration: String?
-    var manualHeight: Bool? = nil
 }

@@ -65,8 +65,6 @@ final class ProgressPanel: NSObject {
     var eventMonitor: Any?
     var operationKey = "default"
     var autoCloseTask: Task<Void, Never>?
-    var outputResizeTask: Task<Void, Never>?
-    var hasManualHeight = false
     var framePersistenceTask: Task<Void, Never>?
     var isApplyingProgrammaticFrame = false
     var screenConfigurationAtPresentation = ""
@@ -125,8 +123,6 @@ final class ProgressPanel: NSObject {
         isFinished = false
         autoCloseSuppressedByUser = false
         lineCount = 0
-        outputResizeTask?.cancel()
-        outputResizeTask = nil
         onCancel = cancelHandler
         cancelAutoCloseTimer()
         framePersistenceTask?.cancel()
@@ -193,7 +189,6 @@ final class ProgressPanel: NSObject {
         ]
         tv.textStorage?.append(NSAttributedString(string: entry, attributes: attrs))
         tv.scrollToEndOfDocument(nil)
-        scheduleOutputResize()
     }
 
     // MARK: - Append Attributed Log
@@ -212,7 +207,6 @@ final class ProgressPanel: NSObject {
         entry.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: entry.length))
         tv.textStorage?.append(entry)
         tv.scrollToEndOfDocument(nil)
-        scheduleOutputResize()
     }
 
     // MARK: - Update Status
@@ -297,7 +291,6 @@ final class ProgressPanel: NSObject {
             hideProgress()
         }
         onCancel = nil
-        resizeToFitOutput()
         if autoClose {
             startAutoCloseTimerIfNeeded()
         }
@@ -330,8 +323,6 @@ final class ProgressPanel: NSObject {
         guard let panel else { return }
         autoCloseGeneration += 1
         cancelAutoCloseTimer()
-        outputResizeTask?.cancel()
-        outputResizeTask = nil
         if framePersistenceTask != nil { persistFrameForCurrentOperation() }
         framePersistenceTask?.cancel()
         framePersistenceTask = nil

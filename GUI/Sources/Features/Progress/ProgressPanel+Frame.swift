@@ -3,7 +3,7 @@
 //
 // Created by Iakov Senatov on 28.05.2026.
 // Copyright © 2026 Senatov. All rights reserved.
-// Description: ProgressPanel frame persistence, compact sizing, and auto-close timer.
+// Description: ProgressPanel frame persistence, placement, and auto-close timer.
 
 import AppKit
 
@@ -29,9 +29,8 @@ extension ProgressPanel {
         isApplyingProgrammaticFrame = true
         defer { isApplyingProgrammaticFrame = false }
         let saved = appearance.frame(for: operationKey).flatMap { shouldRestoreFrame($0) ? $0 : nil }
-        hasManualHeight = saved?.manualHeight == true
         let width = max(panel.minSize.width, saved.map { CGFloat($0.width) } ?? appearance.panelWidth)
-        let height = saved.flatMap { $0.manualHeight == true ? CGFloat($0.height) : nil } ?? Layout.minimumPanelHeight
+        let height = max(panel.minSize.height, saved.map { CGFloat($0.height) } ?? appearance.panelHeight)
         panel.setFrame(NSRect(origin: panel.frame.origin, size: NSSize(width: width, height: height)), display: false)
         if let saved, let mainFrame = hostWindowFrame() {
             panel.setFrameOrigin(NSPoint(x: mainFrame.minX + CGFloat(saved.relativeX), y: mainFrame.minY + CGFloat(saved.relativeY)))
@@ -51,8 +50,7 @@ extension ProgressPanel {
             width: Double(frame.width),
             height: Double(frame.height),
             lineCount: lineCount,
-            screenConfiguration: screenConfigurationAtPresentation,
-            manualHeight: hasManualHeight
+            screenConfiguration: screenConfigurationAtPresentation
         )
         appearance.updateFrame(stored, for: operationKey)
     }
@@ -66,44 +64,6 @@ extension ProgressPanel {
             persistFrameForCurrentOperation()
             framePersistenceTask = nil
         }
-    }
-
-    // MARK: - Schedule Output Resize
-    func scheduleOutputResize() {
-        guard !hasManualHeight, outputResizeTask == nil, let panel, panel.isVisible,
-              panel.frame.height < maximumAutomaticHeight else { return }
-        outputResizeTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled else { return }
-            outputResizeTask = nil
-            resizeToFitOutput()
-        }
-    }
-
-    // MARK: - Resize to Fit Output
-    func resizeToFitOutput() {
-        guard !hasManualHeight, let panel, panel.isVisible else { return }
-        let oldFrame = panel.frame
-        var height = Layout.minimumPanelHeight
-        if lineCount > 0, let scrollView, let text = logTextView,
-           let manager = text.layoutManager, let container = text.textContainer {
-            panel.contentView?.layoutSubtreeIfNeeded()
-            manager.ensureLayout(for: container)
-            let logHeight = manager.usedRect(for: container).height + Layout.logInset.height * 2
-            let chromeHeight = oldFrame.height - scrollView.frame.height
-            height = min(maximumAutomaticHeight, max(height, ceil(chromeHeight + logHeight)))
-        }
-        guard abs(oldFrame.height - height) >= 2 else { return }
-        isApplyingProgrammaticFrame = true
-        defer { isApplyingProgrammaticFrame = false }
-        panel.setFrame(NSRect(x: oldFrame.minX, y: oldFrame.maxY - height, width: oldFrame.width, height: height), display: true)
-        clampPanelToScreen()
-        logTextView?.scrollToEndOfDocument(nil)
-    }
-
-    private var maximumAutomaticHeight: CGFloat {
-        let visibleHeight = presentationHostWindow?.screen?.visibleFrame.height ?? NSScreen.main?.visibleFrame.height ?? 720
-        return max(Layout.minimumPanelHeight, min(appearance.panelHeight, visibleHeight - 24))
     }
 
     // MARK: - Auto Close

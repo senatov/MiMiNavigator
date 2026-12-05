@@ -56,6 +56,56 @@ final class RemoteTransferProgressTests: XCTestCase {
     }
 }
 
+// MARK: - Progress Panel Frame Tests
+@MainActor
+final class ProgressPanelFrameTests: XCTestCase {
+    // MARK: - Keep the restored frame while output arrives and completes
+    func testOutputKeepsRestoredFrame() async throws {
+        let progress = ProgressPanel()
+        let host = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 440),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        host.center()
+        host.makeKeyAndOrderFront(nil)
+        let key = "frame-test-\(UUID().uuidString.lowercased())"
+        let saved = ProgressPanelFrame(
+            relativeX: 30,
+            relativeY: 35,
+            width: 420,
+            height: 210,
+            screenConfiguration: AuxiliaryWindowFramePolicy.screenConfiguration()
+        )
+        progress.appearance.framesByOperation[key] = saved
+        defer {
+            progress.hide()
+            progress.appearance.framesByOperation.removeValue(forKey: key)
+            host.orderOut(nil)
+        }
+        progress.show(title: "Progress frame test", status: "Starting", operationKey: key)
+        let window = try XCTUnwrap(progress.panel)
+        XCTAssertTrue(window.isVisible)
+        let parentFrame = try XCTUnwrap(progress.hostWindowFrame())
+        let expected = NSRect(x: parentFrame.minX + 30, y: parentFrame.minY + 35, width: 420, height: 210)
+        XCTAssertEqual(window.frame, expected)
+        progress.appendLog("First log entry")
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(window.frame, expected)
+        for index in 2...120 {
+            progress.appendAttributedLog(NSAttributedString(string: "Log entry \(index)"))
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(window.frame, expected)
+        XCTAssertEqual(progress.lineCount, 120)
+        XCTAssertTrue(progress.scrollView?.hasVerticalScroller == true)
+        progress.finish(success: true, message: "Complete", autoClose: false)
+        XCTAssertEqual(window.frame, expected)
+        XCTAssertEqual(progress.actionButton?.accessibilityLabel(), "Close operation window")
+    }
+}
+
 // MARK: - SFTP File Operations Integration Tests
 @MainActor
 final class SFTPFileOperationsIntegrationTests: XCTestCase {
