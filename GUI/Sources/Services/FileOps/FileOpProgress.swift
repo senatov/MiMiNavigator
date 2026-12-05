@@ -123,10 +123,10 @@ final class FileOpProgress {
         updateProgressDisplay()
     }
 
-    func fileCompleted(name: String, success: Bool, error: String? = nil) {
+    func fileCompleted(name: String, success: Bool, error: String? = nil, sourcePath: String? = nil) {
         processedFiles += 1
         if !success, let err = error {
-            errors.append(FileOpErrorInfo(fileName: name, error: err))
+            errors.append(FileOpErrorInfo(fileName: name, error: err, sourcePath: sourcePath))
             guard usesProgressPanel, !isCancelled else { return }
             progressPanel.appendLog("Failed: \(name) - \(err)")
         } else {
@@ -214,6 +214,7 @@ struct FileOpErrorInfo: Identifiable, Sendable {
     let id = UUID()
     let fileName: String
     let error: String
+    let sourcePath: String?
 }
 
 // MARK: - Completed File Transfer

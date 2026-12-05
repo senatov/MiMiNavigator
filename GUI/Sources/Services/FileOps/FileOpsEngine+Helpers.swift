@@ -96,7 +96,12 @@ extension FileOpsEngine {
     func recordFailure(_ diagnostic: FileOperationDiagnosticInfo, progress: FileOpProgress) {
         let fileName = URL(fileURLWithPath: diagnostic.path).lastPathComponent
         let details = diagnostic.details.replacingOccurrences(of: "\n", with: " | ")
-        progress.fileCompleted(name: fileName, success: false, error: "\(diagnostic.progressMessage) — \(details)")
+        progress.fileCompleted(
+            name: fileName,
+            success: false,
+            error: "\(diagnostic.progressMessage) — \(details)",
+            sourcePath: diagnostic.path
+        )
         log.error("[FileOpsEngine] \(diagnostic.details.replacingOccurrences(of: "\n", with: " | "))")
     }
 

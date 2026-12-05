@@ -330,8 +330,9 @@ final class JunkFinderModel {
                         return
                     }
                 }
-                try await FindFilesOperationService.shared.execute(urls: urls, operation: .trash)
-                status = "Moved \(urls.count) items to Trash."
+                let progress = try await FindFilesOperationService.shared.execute(urls: urls, operation: .trash)
+                status = progress.isCancelled ? "Move to Trash cancelled. \(progress.completionSummary)." : progress.completionSummary
+                guard progress.processedFiles > progress.errors.count else { return }
                 for root in activeScanRoots {
                     rootCandidates[root.path] = prune(rootCandidates[root.path] ?? [])
                     await JunkScanDatabase.shared.saveSnapshot(rootCandidates[root.path] ?? [], root: root)

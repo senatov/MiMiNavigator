@@ -18,6 +18,13 @@ extension FindFilesResultsView {
             .disabled(appState == nil)
             Button { viewModel.revealInFinder(result: result) } label: { ContextMenuLabel("Reveal in Finder", systemImage: "folder") }
                 .disabled(!result.fileURL.isFileURL)
+        } else if selected.count > 1 {
+            Button {
+                RevealInFinderService.shared.revealInFinder(actionable.map(\.fileURL))
+            } label: {
+                ContextMenuLabel("Reveal in Finder", systemImage: "folder")
+            }
+            .disabled(actionable.isEmpty)
         }
         Button {
             viewModel.openResults(actionable)

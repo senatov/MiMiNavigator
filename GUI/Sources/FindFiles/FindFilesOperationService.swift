@@ -41,14 +41,15 @@ actor FindFilesOperationService {
     static let shared = FindFilesOperationService()
 
     // MARK: - Execute
-    func execute(urls: [URL], operation: Operation) async throws {
+    @discardableResult
+    func execute(urls: [URL], operation: Operation) async throws -> FileOpProgress {
         switch operation {
             case .copy(let destination):
-                _ = try await FileOpsEngine.shared.copy(items: urls, to: destination)
+                return try await FileOpsEngine.shared.copy(items: urls, to: destination)
             case .move(let destination):
-                _ = try await FileOpsEngine.shared.move(items: urls, to: destination)
+                return try await FileOpsEngine.shared.move(items: urls, to: destination)
             case .trash:
-                _ = try await FileOpsEngine.shared.delete(items: urls)
+                return try await FileOpsEngine.shared.delete(items: urls)
         }
     }
 }

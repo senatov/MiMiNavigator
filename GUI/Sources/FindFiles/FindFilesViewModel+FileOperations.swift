@@ -38,19 +38,45 @@ extension FindFilesViewModel {
         }
     }
 
+    // MARK: - Trash Results
     func trashResults(_ selected: [FindFilesResult]) {
         let actionable = actionableResults(selected)
         Task { @MainActor [weak self] in
             guard !actionable.isEmpty, await FindFilesOperationPresenter.confirmTrash(actionable) else { return }
             let urls = actionable.map(\.fileURL)
             do {
-                try await FindFilesOperationService.shared.execute(urls: urls, operation: .trash)
-                self?.removeMissingResults(from: actionable)
-                InAppNoticeCenter.shared.showToast("Moved \(actionable.count) item\(actionable.count == 1 ? "" : "s") to Trash", scope: .findFiles, systemImage: "trash.fill", tint: .green)
+                let progress = try await FindFilesOperationService.shared.execute(urls: urls, operation: .trash)
+                self?.presentTrashOutcome(progress, for: actionable)
             } catch {
                 self?.errorMessage = "Move to Trash failed: \(error.localizedDescription)"
                 log.error("[FindFiles] trash failed: \(error.localizedDescription)")
             }
+        }
+    }
+
+    // MARK: - Trash Outcome
+    private func presentTrashOutcome(_ progress: FileOpProgress, for operated: [FindFilesResult]) {
+        let failedPaths = Set(progress.errors.compactMap(\.sourcePath))
+        let failedURLs = operated.map(\.fileURL).filter { failedPaths.contains($0.path) }
+        let moved = progress.processedFiles - progress.errors.count
+        if moved > 0 {
+            removeMissingResults(from: operated.filter { !failedPaths.contains($0.fileURL.path) })
+        }
+        let cancelled = progress.isCancelled
+        if !failedURLs.isEmpty {
+            InAppNoticeCenter.shared.showBanner(
+                title: cancelled ? "Move to Trash cancelled" : "Move to Trash incomplete",
+                message: "\(moved) moved to Trash, \(progress.errors.count) failed. See the operation window for details.",
+                scope: .findFiles,
+                actionTitle: "Reveal in Finder",
+                action: { RevealInFinderService.shared.revealInFinder(failedURLs) }
+            )
+        } else if !cancelled && moved > 0 {
+            InAppNoticeCenter.shared.showToast(
+                "Moved \(moved) item\(moved == 1 ? "" : "s") to Trash",
+                scope: .findFiles,
+                systemImage: "trash.fill"
+            )
         }
     }
 
