@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct ThumbnailMetadata: Sendable {
     let creationDate: Date?
     let photoDate: Date?
+    let photoTimeZone: TimeZone?
     let location: CLLocationCoordinate2D?
 
     private static let readQueue: OperationQueue = {
@@ -20,7 +21,7 @@ struct ThumbnailMetadata: Sendable {
     }()
 
     // MARK: - Load optional metadata after the preview
-    static func load(from url: URL, knownCreationDate: Date?) async -> Self? {
+    static func load(from url: URL, knownCreationDate: Date?, allowCloudDownload: Bool = false) async -> Self? {
         guard url.isFileURL, !Task.isCancelled else { return nil }
         let cancelled = Mutex(false)
         return await withTaskCancellationHandler {
@@ -30,7 +31,7 @@ struct ThumbnailMetadata: Sendable {
                         continuation.resume(returning: nil)
                         return
                     }
-                    continuation.resume(returning: read(from: url, knownCreationDate: knownCreationDate))
+                    continuation.resume(returning: read(from: url, knownCreationDate: knownCreationDate, allowCloudDownload: allowCloudDownload))
                 }
             }
         } onCancel: {
@@ -38,31 +39,39 @@ struct ThumbnailMetadata: Sendable {
         }
     }
 
-    // MARK: - Read available metadata without requesting cloud content
-    private static func read(from url: URL, knownCreationDate: Date?) -> Self {
+    // MARK: - Read image metadata
+    private static func read(from url: URL, knownCreationDate: Date?, allowCloudDownload: Bool) -> Self {
         let creationDate = knownCreationDate ?? (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
         var info = stat()
         guard UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
               stat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
-              (info.st_flags & UInt32(SF_DATALESS)) == 0,
+              allowCloudDownload || (info.st_flags & UInt32(SF_DATALESS)) == 0,
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), nil)
                   as? [CFString: Any] else {
-            return Self(creationDate: creationDate, photoDate: nil, location: nil)
+            return Self(creationDate: creationDate, photoDate: nil, photoTimeZone: nil, location: nil)
         }
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any]
-        return Self(creationDate: creationDate, photoDate: exif.flatMap(photoDate(from:)), location: gps.flatMap(location(from:)))
+        let capture = exif.flatMap(photoDate(from:))
+        return Self(creationDate: creationDate, photoDate: capture?.date, photoTimeZone: capture?.timeZone, location: gps.flatMap(location(from:)))
     }
 
     // MARK: - Read the original or digitized EXIF date
-    private static func photoDate(from exif: [CFString: Any]) -> Date? {
+    private static func photoDate(from exif: [CFString: Any]) -> (date: Date, timeZone: TimeZone)? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
         formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        for key in [kCGImagePropertyExifDateTimeOriginal, kCGImagePropertyExifDateTimeDigitized] {
-            if let value = exif[key] as? String, let date = formatter.date(from: value) { return date }
+        let keys = [
+            (kCGImagePropertyExifDateTimeOriginal, kCGImagePropertyExifOffsetTimeOriginal),
+            (kCGImagePropertyExifDateTimeDigitized, kCGImagePropertyExifOffsetTimeDigitized)
+        ]
+        for (dateKey, offsetKey) in keys {
+            let timeZone = (exif[offsetKey] as? String).flatMap { TimeZone(identifier: "GMT" + $0) } ?? .current
+            formatter.timeZone = timeZone
+            if let value = exif[dateKey] as? String, let date = formatter.date(from: value) {
+                return (date, timeZone)
+            }
         }
         return nil
     }

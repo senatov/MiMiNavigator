@@ -14,6 +14,7 @@ struct FileItemContextMenu: View {
     @Environment(AppState.self) private var appState
     let file: CustomFile
     let panelSide: FavPanelSide
+    var showsPhotoMetadataAction = false
 
     // MARK: - Body
     @ViewBuilder
@@ -38,6 +39,13 @@ struct FileItemContextMenu: View {
                 log.debug("[ContextMenu] file action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }
+        }
+        if showsPhotoMetadataAction && appState.filesForContextAction(clicked: file, on: panelSide).contains(where: PhotoMetadataUpdate.supports) {
+            Button("Apply Photo Metadata", systemImage: "calendar.badge.clock") {
+                let files = appState.filesForContextAction(clicked: file, on: panelSide)
+                PhotoMetadataUpdate.shared.apply(to: files, on: panelSide, appState: appState)
+            }
+            .disabled(PhotoMetadataUpdate.shared.isRunning)
         }
     }
 

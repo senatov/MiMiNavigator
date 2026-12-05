@@ -221,7 +221,7 @@ private struct ThumbnailCellView: View {
         .onHover { isHovered = $0 }
         .onTapGesture(count: 2) { onDoubleClick() }
         .contextMenu {
-            FileItemContextMenu(file: file, panelSide: panelSide)
+            FileItemContextMenu(file: file, panelSide: panelSide, showsPhotoMetadataAction: true)
         }
         .task(id: ThumbnailLoadID(revision: revision, width: Int(cellSize.rounded()), scale: displayScale)) {
             await loadThumbnail(for: revision)
