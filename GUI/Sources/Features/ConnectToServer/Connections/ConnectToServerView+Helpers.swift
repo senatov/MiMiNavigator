@@ -29,7 +29,7 @@ extension ConnToSrvrView {
     // MARK: - sanitizeHost
     /// Strips whitespace and characters illegal in hostnames/IPs.
     static func sanitizeHost(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = raw.trimmedConfigurationInput
         let allowed = CharacterSet.alphanumerics
             .union(CharacterSet(charactersIn: ".-_:"))
         return String(trimmed.unicodeScalars.filter { allowed.contains($0) })

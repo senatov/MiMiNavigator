@@ -77,7 +77,13 @@ extension ConnToSrvrView {
         }
     }
 
+    // MARK: - Save connection profile
     func saveAction() {
+        draft.host = draft.host.trimmedConfigurationInput
+        draft.name = draft.name.trimmedConfigurationInput
+        draft.user = draft.user.trimmedConfigurationInput
+        draft.remotePath = draft.remotePath.trimmedConfigurationInput
+        draft.privateKeyPath = draft.privateKeyPath.trimmedConfigurationInput
         log.debug(
             "[ConnToSrvr] saveAction host=\(draft.host) id=\(draft.id) keepPassword=\(keepPassword) hasPassword=\(!password.isEmpty) connectOnStart=\(draft.connectOnStart)"
         )

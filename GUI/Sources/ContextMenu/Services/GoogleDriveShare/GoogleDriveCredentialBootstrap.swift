@@ -43,7 +43,7 @@ enum GoogleDriveCredentialBootstrap {
     // MARK: - Save Local Client Secret
 
     static func saveLocalClientSecret(_ secret: String) throws {
-        let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = secret.trimmedConfigurationInput
         guard trimmed.isEmpty == false else {
             try deleteLocalCredentials()
             return

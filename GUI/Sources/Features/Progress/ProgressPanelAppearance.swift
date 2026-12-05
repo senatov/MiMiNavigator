@@ -97,7 +97,7 @@ final class ProgressPanelAppearance {
         let data = StoredData(
             hexBackground: hexBackground,
             hexBorder: hexBorder,
-            logFontName: logFontName,
+            logFontName: logFontName.trimmedConfigurationInput,
             logFontSize: logFontSize,
             hexLogColor: hexLogColor,
             hexTitleColor: hexTitleColor,

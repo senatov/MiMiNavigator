@@ -208,7 +208,7 @@ extension ConnToSrvrView {
                 .disabled(!canDisconnectCurrentDraft)
 
             saveButton
-                .disabled(draft.host.isEmpty)
+                .disabled(draft.host.trimmedConfigurationInput.isEmpty)
 
             if isConnecting {
                 DownToolbarButtonView(title: "Cancel", systemImage: "xmark", action: cancelConnectionTask)
@@ -220,7 +220,7 @@ extension ConnToSrvrView {
                     iconTint: .accentColor,
                     action: connectAction
                 )
-                    .disabled(draft.host.isEmpty)
+                    .disabled(draft.host.trimmedConfigurationInput.isEmpty)
                     .keyboardShortcut(.defaultAction)
             }
         }

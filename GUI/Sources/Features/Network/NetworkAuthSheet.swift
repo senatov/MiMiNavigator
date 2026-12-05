@@ -74,7 +74,7 @@ struct NetworkAuthSheet: View {
     }
 
     private func confirm() {
-        let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedUsername = username.trimmedConfigurationInput
         guard !trimmedUsername.isEmpty else { return }
 
         username = trimmedUsername

@@ -109,7 +109,7 @@ enum CloudLinkCredentialsStore {
     // MARK: - Normalized
 
     private static func normalized(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), trimmed.isEmpty == false else { return nil }
+        guard let trimmed = value?.trimmedConfigurationInput, trimmed.isEmpty == false else { return nil }
         return trimmed
     }
 }

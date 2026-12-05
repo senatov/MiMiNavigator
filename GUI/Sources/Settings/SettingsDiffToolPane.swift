@@ -299,7 +299,7 @@ struct DiffToolEditSheet: View {
     }
 
     private var pathExists: Bool { FileManager.default.fileExists(atPath: appPath) }
-    private var isValid: Bool    { !name.isEmpty && !appPath.isEmpty }
+    private var isValid: Bool    { !name.trimmedConfigurationInput.isEmpty && !appPath.trimmedConfigurationInput.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -356,9 +356,9 @@ struct DiffToolEditSheet: View {
                 DownToolbarButtonView(title: tool == nil ? "Add" : "Save", systemImage: tool == nil ? "plus" : "checkmark") {
                     onSave(DiffTool(
                         id:        tool?.id ?? UUID().uuidString,
-                        name:      name,
-                        appPath:   appPath,
-                        arguments: arguments,
+                        name:      name.trimmedConfigurationInput,
+                        appPath:   appPath.trimmedConfigurationInput,
+                        arguments: arguments.trimmedConfigurationInput,
                         scope:     scope,
                         isBuiltIn: tool?.isBuiltIn ?? false,
                         isEnabled: tool?.isEnabled ?? true

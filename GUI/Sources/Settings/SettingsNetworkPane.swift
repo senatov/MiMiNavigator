@@ -86,7 +86,7 @@ struct SettingsNetworkPane: View {
                     SettingsRow(label: "Connection:", help: "Save the settings and query the local Fing agent") {
                         HStack(spacing: 10) {
                             DownToolbarButtonView(title: "Save & Test", systemImage: "network", iconTint: .blue) { testFingConnection() }
-                                .disabled(isTestingFing || fingAPIKey.isEmpty || Int(fingPort) == nil)
+                                .disabled(isTestingFing || fingAPIKey.trimmedConfigurationInput.isEmpty || Int(fingPort.trimmedConfigurationInput) == nil)
                             if isTestingFing {
                                 Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
                                     .symbolEffect(.pulse, isActive: true)
@@ -133,19 +133,19 @@ struct SettingsNetworkPane: View {
 
     // MARK: - Save Fing Settings
     private func saveFingSettings() {
-        guard let port = Int(fingPort), (1...65_535).contains(port) else {
+        guard let port = Int(fingPort.trimmedConfigurationInput), (1...65_535).contains(port) else {
             fingStatus = "Invalid port"
             return
         }
         FingLocalAPISettings.port = port
         FingLocalAPISettings.isEnabled = fingEnabled
-        FingLocalAPISettings.saveAPIKey(fingAPIKey.trimmingCharacters(in: .whitespacesAndNewlines))
+        FingLocalAPISettings.saveAPIKey(fingAPIKey.trimmedConfigurationInput)
     }
 
     // MARK: - Test Fing Connection
     private func testFingConnection() {
         saveFingSettings()
-        guard Int(fingPort).map({ (1...65_535).contains($0) }) == true else { return }
+        guard Int(fingPort.trimmedConfigurationInput).map({ (1...65_535).contains($0) }) == true else { return }
         isTestingFing = true
         fingStatus = "Connecting…"
         Task {

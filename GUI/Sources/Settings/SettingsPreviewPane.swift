@@ -70,7 +70,7 @@ struct SettingsPreviewPane: View {
     }
 
     private var normalizedNewExtension: String {
-        let clean = newExtension.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = newExtension.trimmedConfigurationInput.lowercased()
         return clean.hasPrefix(".") ? String(clean.dropFirst()) : clean
     }
 

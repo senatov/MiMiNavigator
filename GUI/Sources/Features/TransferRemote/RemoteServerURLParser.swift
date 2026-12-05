@@ -29,7 +29,7 @@ enum RemoteServerURLParser {
     // MARK: - parse
     /// Returns nil if raw string doesn't look like a connection spec.
     static func parse(_ raw: String) -> ParseResult? {
-        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let s = raw.trimmedConfigurationInput
         guard !s.isEmpty else { return nil }
         if s.contains("://") { return parseSchemeURL(s) }
         if let colon = s.firstIndex(of: ":"),
