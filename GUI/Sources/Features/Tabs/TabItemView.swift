@@ -30,25 +30,19 @@ struct TabItemView: View {
     // MARK: - Body
     var body: some View {
         Button(action: onSelect) {
-            TabAppearanceLabel(
+            TabFace(
                 title: tab.displayName,
                 systemIcon: tab.isArchive ? "doc.zipper" : "folder",
-                compactFont: font,
+                font: font,
                 isSelected: isActive,
-                isFocused: isPanelFocused
+                isFocused: isPanelFocused,
+                isHovered: isHovered,
+                trailingInset: reservesCloseButton ? 17 : 0
             )
-            .padding(.horizontal, 7)
-            .padding(.trailing, reservesCloseButton ? 17 : 0)
-            .frame(minWidth: 56, maxWidth: max(172, font.pointSize * 9), alignment: .leading)
-            .frame(height: TabAppearance.compactTabHeight(for: font))
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.displayName)
         .accessibilityAddTraits(isActive ? .isSelected : [])
-        .background {
-            PanelTabSurface(isActive: isActive, isPanelFocused: isPanelFocused, isHovered: isHovered, compact: true)
-        }
         .overlay(alignment: .trailing) {
             if closeButtonVisible {
                 closeButton.padding(.trailing, 3)
@@ -137,40 +131,5 @@ struct TabItemView: View {
             tooltipTask = nil
             TabTooltipPopupController.shared.hide(immediate: true, reason: "tab hover ended")
         }
-    }
-}
-
-// MARK: - Bottom Sheet Tab Shape
-struct BottomSheetTabShape: InsettableShape {
-    var bottomRadius: CGFloat = CGFloat(TabAppearance.bottomRadius)
-    private var insetAmount: CGFloat = 0
-
-    // MARK: - Path
-    func path(in rect: CGRect) -> Path {
-        let frame = rect.insetBy(dx: insetAmount, dy: insetAmount)
-        let slope: CGFloat = 6
-        let radius = min(bottomRadius, frame.height * 0.45)
-        var path = Path()
-        path.move(to: CGPoint(x: frame.minX + 1, y: frame.minY))
-        path.addLine(to: CGPoint(x: frame.maxX - 1, y: frame.minY))
-        path.addLine(to: CGPoint(x: frame.maxX - slope, y: frame.maxY - radius))
-        path.addQuadCurve(
-            to: CGPoint(x: frame.maxX - slope - radius, y: frame.maxY),
-            control: CGPoint(x: frame.maxX - slope, y: frame.maxY)
-        )
-        path.addLine(to: CGPoint(x: frame.minX + slope + radius, y: frame.maxY))
-        path.addQuadCurve(
-            to: CGPoint(x: frame.minX + slope, y: frame.maxY - radius),
-            control: CGPoint(x: frame.minX + slope, y: frame.maxY)
-        )
-        path.closeSubpath()
-        return path
-    }
-
-    // MARK: - Inset
-    func inset(by amount: CGFloat) -> BottomSheetTabShape {
-        var shape = self
-        shape.insetAmount += amount
-        return shape
     }
 }

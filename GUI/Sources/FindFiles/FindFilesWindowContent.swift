@@ -35,7 +35,11 @@ struct FindFilesWindowContent: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 8)
                         }
-                        moduleHeader
+                        FindFilesModuleHeader(
+                            selection: $selectedTab,
+                            searchDirectory: viewModel.searchDirectory,
+                            isRemoteLocation: viewModel.isRemoteLocation
+                        )
                         if viewModel.isRemoteLocation {
                             RemoteCleanupView(searchDirectory: viewModel.searchDirectory)
                                 .id(viewModel.searchDirectory)
@@ -124,7 +128,11 @@ struct FindFilesWindowContent: View {
             FindFilesSearchLocation(viewModel: viewModel)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-            moduleHeader
+            FindFilesModuleHeader(
+                selection: $selectedTab,
+                searchDirectory: viewModel.searchDirectory,
+                isRemoteLocation: viewModel.isRemoteLocation
+            )
             ZStack {
                 inputAreaWithBorder
                 if viewModel.searchState == .searching {
@@ -144,41 +152,6 @@ struct FindFilesWindowContent: View {
                     Rectangle().fill(DialogColors.border.opacity(0.45)).frame(height: 0.5)
                 }
                 .padding(.top, 8)
-        }
-    }
-
-    // MARK: - Module Header
-    private var moduleHeader: some View {
-        HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .shadow(color: Color.accentColor.opacity(0.22), radius: 3, y: 1)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(selectedTab == .cleanup ? "Cleanup" : "File Search")
-                        .font(.headline)
-                    Text(selectedTab == .cleanup && !viewModel.isRemoteLocation
-                        ? "Automatic review of accessible local files"
-                        : viewModel.searchDirectory.isEmpty ? "Choose a location" : viewModel.searchDirectory)
-                        .font(DesignTokens.Typography.path)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                Spacer(minLength: 16)
-                HStack(spacing: 4) {
-                    FindFilesTabButton(title: "Search", icon: "magnifyingglass", isSelected: selectedTab == .general) { selectedTab = .general }
-                    FindFilesTabButton(title: "Advanced", icon: "slider.horizontal.3", isSelected: selectedTab == .advanced) { selectedTab = .advanced }
-                    FindFilesTabButton(title: "Cleanup", icon: "sparkles", isSelected: selectedTab == .cleanup) { selectedTab = .cleanup }
-                }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(DialogColors.border.opacity(0.55)).frame(height: 0.5)
         }
     }
 

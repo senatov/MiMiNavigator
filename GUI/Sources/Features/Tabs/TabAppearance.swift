@@ -11,7 +11,6 @@ enum TabAppearance {
     static let separatorColor = "#858B94"
     static let separatorWidth = 0.75
     static let separatorShadow = 0.15
-    static let height: CGFloat = 29
     static let bottomRadius = 12.0
     static let inactivePanelOpacity = 0.65
     static let focusedBackground = "#EAF3FC"
@@ -60,51 +59,64 @@ struct TabFontPreference: DynamicProperty {
     }
 }
 
-// MARK: - Shared Tab Label
-struct TabAppearanceLabel: View {
+// MARK: - Shared Tab Face
+struct TabFace: View {
     let title: String
     let systemIcon: String
-    var compactFont: NSFont? = nil
-    private var compact: Bool { compactFont != nil }
+    let font: NSFont
     let isSelected: Bool
     let isFocused: Bool
+    var isHovered = false
+    var usesPaletteIcon = false
+    var trailingInset: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("tabs.appearance.fontSize") private var fontSize = TabAppearance.fontSize
     @AppStorage("tabs.appearance.focusedText") private var focusedTextHex = TabAppearance.focusedText
     @AppStorage("tabs.appearance.unfocusedText") private var unfocusedTextHex = TabAppearance.unfocusedText
 
+    // MARK: - Body
     var body: some View {
         HStack(spacing: 5) {
-            Group {
-                if compact {
-                    Image(systemName: systemIcon)
-                        .foregroundStyle(isSelected && isFocused ? Color.accentColor : .secondary)
-                } else {
-                    Image(systemName: systemIcon)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(Color.blue, Color.orange)
-                }
-            }
-            .font(.system(size: compact ? 11 : 13, weight: .regular))
-            .frame(width: compact ? 13 : 14)
-            .accessibilityHidden(true)
+            icon
+                .font(.system(size: 11, weight: .regular))
+                .frame(width: 13)
+                .accessibilityHidden(true)
             Text(title)
-                .font(compactFont.map { Font($0) }
-                    ?? .system(size: fontSize, weight: isSelected && isFocused ? .medium : .regular))
+                .font(Font(font))
                 .lineLimit(1)
                 .foregroundStyle(textColor)
                 .truncationMode(.middle)
+        }
+        .padding(.horizontal, 7)
+        .padding(.trailing, trailingInset)
+        .frame(minWidth: 56, maxWidth: max(172, font.pointSize * 9), alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(height: TabAppearance.compactTabHeight(for: font))
+        .background {
+            PanelTabSurface(isActive: isSelected, isPanelFocused: isFocused, isHovered: isHovered)
+        }
+        .contentShape(Rectangle())
+    }
+
+    // MARK: - Icon
+    @ViewBuilder
+    private var icon: some View {
+        if usesPaletteIcon {
+            Image(systemName: systemIcon)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color.blue, Color.orange)
+        } else {
+            Image(systemName: systemIcon)
+                .foregroundStyle(isSelected && isFocused ? Color.accentColor : .secondary)
         }
     }
 
     // MARK: - Text Color
     private var textColor: Color {
-        let usesFocusedText = isFocused && (!compact || isSelected)
-        let stored = usesFocusedText ? focusedTextHex : unfocusedTextHex
-        let standard = usesFocusedText ? TabAppearance.focusedText : TabAppearance.unfocusedText
-        let dark = usesFocusedText ? TabAppearance.darkFocusedText : TabAppearance.darkUnfocusedText
-        let color = Color(hex: colorScheme == .dark && stored == standard ? dark : stored) ?? .primary
-        return compact || isSelected || !isFocused ? color : color.opacity(0.78)
+        let focusedSelection = isFocused && isSelected
+        let stored = focusedSelection ? focusedTextHex : unfocusedTextHex
+        let standard = focusedSelection ? TabAppearance.focusedText : TabAppearance.unfocusedText
+        let dark = focusedSelection ? TabAppearance.darkFocusedText : TabAppearance.darkUnfocusedText
+        return Color(hex: colorScheme == .dark && stored == standard ? dark : stored) ?? .primary
     }
 }
 

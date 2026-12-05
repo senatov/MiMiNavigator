@@ -10,15 +10,16 @@ import FindFilesKit
 // MARK: - Advanced Tab
 struct FindFilesAdvancedTab: View {
     @Bindable var viewModel: FindFilesViewModel
+    private static let editorOptions: [FixedTabOption<Bool>] = [
+        .init(id: true, title: "Templates", icon: "shippingbox"),
+        .init(id: false, title: "Manual", icon: "slider.horizontal.3"),
+    ]
+
+    // MARK: - Body
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                FindFilesTabButton(title: "Templates", icon: "shippingbox", isSelected: viewModel.usesTemplateEditor) {
-                    viewModel.selectAdvancedEditor(templates: true)
-                }
-                FindFilesTabButton(title: "Manual", icon: "slider.horizontal.3", isSelected: !viewModel.usesTemplateEditor) {
-                    viewModel.selectAdvancedEditor(templates: false)
-                }
+            FixedTabStrip(options: Self.editorOptions, selection: viewModel.usesTemplateEditor) {
+                viewModel.selectAdvancedEditor(templates: $0)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)

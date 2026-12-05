@@ -32,57 +32,30 @@ struct TabBarView: View {
         let tabs = tabManager.tabs
         let activeID = tabManager.activeTabID
         let isOnlyTab = tabs.count <= 1
-        ScrollViewReader { proxy in
-            HStack(spacing: 4) {
-                HStack(spacing: 0) {
-                    tabNavigationButton(systemName: "chevron.left", title: "Previous Tab", action: handleSelectPrevious)
-                    controlDivider
-                    tabNavigationButton(systemName: "chevron.right", title: "Next Tab", action: handleSelectNext)
-                }
-                .background(controlGroupSurface)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 0) {
-                        ForEach(tabs) { tab in
-                            HStack(spacing: 0) {
-                                if tab.id != tabs.first?.id {
-                                    TabSeparator()
-                                }
-                                TabItemView(
-                                    tab: tab,
-                                    font: font,
-                                    panelSide: panelSide,
-                                    isActive: tab.id == activeID,
-                                    isPanelFocused: isPanelFocused,
-                                    isOnlyTab: isOnlyTab,
-                                    tabCount: tabs.count,
-                                    onSelect: {
-                                        handleTabSelect(tab)
-                                    },
-                                    onClose: {
-                                        handleTabClose(tab)
-                                    },
-                                    onCloseOthers: {
-                                        handleCloseOthers(keeping: tab)
-                                    },
-                                    onCloseToRight: {
-                                        handleCloseToRight(of: tab)
-                                    },
-                                    onDuplicate: {
-                                        handleDuplicate(tab)
-                                    }
-                                )
-                            }
-                            .id(tab.id)
-                        }
-                    }
-                }
-                addTabButton
+        HStack(spacing: 4) {
+            HStack(spacing: 0) {
+                tabNavigationButton(systemName: "chevron.left", title: "Previous Tab", action: handleSelectPrevious)
+                controlDivider
+                tabNavigationButton(systemName: "chevron.right", title: "Next Tab", action: handleSelectNext)
             }
-            .onChange(of: activeID) { _, newID in
-                withAnimation(.easeInOut(duration: 0.12)) {
-                    proxy.scrollTo(newID, anchor: .center)
-                }
+            .background(controlGroupSurface)
+            TabStrip(items: tabs, selection: activeID) { tab in
+                TabItemView(
+                    tab: tab,
+                    font: font,
+                    panelSide: panelSide,
+                    isActive: tab.id == activeID,
+                    isPanelFocused: isPanelFocused,
+                    isOnlyTab: isOnlyTab,
+                    tabCount: tabs.count,
+                    onSelect: { handleTabSelect(tab) },
+                    onClose: { handleTabClose(tab) },
+                    onCloseOthers: { handleCloseOthers(keeping: tab) },
+                    onCloseToRight: { handleCloseToRight(of: tab) },
+                    onDuplicate: { handleDuplicate(tab) }
+                )
             }
+            addTabButton
         }
     }
 

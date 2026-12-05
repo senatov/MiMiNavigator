@@ -56,7 +56,7 @@ struct SettingsTabsPane: View {
             }
             SettingsGroupBox {
                 VStack(spacing: 0) {
-                    SettingsRow(label: "Tab font:", help: "Choose a family, typeface, and size in the macOS Fonts panel") {
+                    SettingsRow(label: "Tab font:", help: "Choose the font for file panel and Find Files tabs in the macOS Fonts panel") {
                         HStack(spacing: 10) {
                             Button("Choose Font…") {
                                 fontPanel.show(font: font, onChange: tabFont.store)
@@ -165,11 +165,6 @@ private struct TabAppearancePreview: View {
 
     // MARK: - Preview Tab
     private func tab(_ title: String, selected: Bool) -> some View {
-        TabAppearanceLabel(title: title, systemIcon: "folder", compactFont: font, isSelected: selected, isFocused: focused)
-            .padding(.horizontal, 7)
-            .frame(height: TabAppearance.compactTabHeight(for: font))
-            .background {
-                PanelTabSurface(isActive: selected, isPanelFocused: focused, compact: true)
-            }
+        TabFace(title: title, systemIcon: "folder", font: font, isSelected: selected, isFocused: focused)
     }
 }
