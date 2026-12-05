@@ -77,6 +77,9 @@ struct ThumbnailGridView: View {
                 .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height > $0.containerSize.height + 1 } action: { _, scrollable in
                     hasScrollableContent = scrollable
                 }
+                .onChange(of: selectedID) { _, selectedID in
+                    if let selectedID { scrollProxy.scrollTo(selectedID) }
+                }
                 .onChange(of: appState.inlineRename.activeFileID) { _, fileID in
                     guard let fileID, appState.inlineRename.panelTag == (panelSide == .left ? 0 : 1),
                           let file = files.first(where: { AnyHashable($0.id) == fileID }) else { return }

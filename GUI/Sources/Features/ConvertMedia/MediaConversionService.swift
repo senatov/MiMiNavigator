@@ -156,11 +156,11 @@ final class MediaConversionService {
         return preset?.requiredTool ?? MediaFormat.requiredTool(from: sourceFormat, to: targetFormat)
     }
 
-    func cancelActiveConversion() {
+    func cancelActiveConversion(progress: ProgressPanel? = nil) {
         guard phase.isActive else { return }
         activeProcess?.terminate()
         phase = .cancelled
-        ProgressPanel.shared.finish(success: false, message: "⏹ Cancelled")
+        (progress ?? ProgressPanel.shared).finish(success: false, message: "⏹ Cancelled")
         log.info("[MediaConvert] cancelled by user")
     }
 
@@ -297,6 +297,7 @@ final class MediaConversionService {
         var arguments = Self.ffmpegBannerArguments + ["-nostats", "-progress", "pipe:1"]
         if let start = options.clipStartSeconds { arguments += ["-ss", String(start)] }
         arguments += ["-i", source.path]
+        if !options.telegramVideoSticker { arguments += ["-map_metadata", "0"] }
         if options.telegramVideoSticker {
             arguments += Self.telegramVideoStickerArguments
         } else if let preset {

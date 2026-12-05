@@ -37,4 +37,17 @@ extension MediaInfoPanel {
     }
 
     @objc func closeAction() { hide() }
+
+    // MARK: - Return focus and advance in the file panel's current order
+    func advanceSelection(after source: URL, deletingOriginal: Bool, on side: FavPanelSide, appState: AppState) {
+        WindowContextResolver.presentationHost(excluding: panel, preferMain: true)?.makeKey()
+        let files = appState.displayedFiles(for: side)
+        let sourcePath = source.standardizedFileURL.path
+        guard let index = files.firstIndex(where: { $0.urlValue.standardizedFileURL.path == sourcePath }) else { return }
+        let successor = files.dropFirst(index + 1).first(where: { !$0.isDirectory && !$0.isSymbolicDirectory })
+        let predecessor = deletingOriginal ? files.prefix(index).last(where: { !$0.isDirectory && !$0.isSymbolicDirectory }) : nil
+        let selection = successor ?? predecessor ?? files[index]
+        appState.select(selection, on: side)
+        log.debug("[MediaConvert] Returned focus to \(side), selected \(selection.nameStr)")
+    }
 }

@@ -29,6 +29,7 @@ struct FileItemContextMenu: View {
                 log.debug("[ContextMenu] multi action=\(action.rawValue) panel=\(panelSide)")
                 CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState)
             }
+            BatchMediaConversionMenu(files: appState.markedCustomFiles(for: panelSide), appState: appState)
         } else if isDirectory {
             DirectoryContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld) { action in
                 log.debug("[ContextMenu] directory action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")

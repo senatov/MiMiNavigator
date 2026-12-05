@@ -293,7 +293,7 @@ final class MediaInfoPanel: NSObject, ObservableObject {
     }
 
     func performConvert() {
-        guard isValidConversion, let currentURL, let destination = outputURL else { return }
+        guard !CntMenuCoord.shared.isProcessing, isValidConversion, let currentURL, let destination = outputURL else { return }
         let currentFile = CustomFile(path: currentURL.path)
         let resolvedAppState = appState ?? AppStateProvider.shared
         guard let resolvedAppState else { return }
@@ -310,12 +310,13 @@ final class MediaInfoPanel: NSObject, ObservableObject {
             clipDurationSeconds: Double(clipDurationText)
         )
 
+        hide()
+        advanceSelection(after: currentURL, deletingOriginal: shouldDeleteOriginal, on: panelSide, appState: resolvedAppState)
         Task {
             await CntMenuCoord.shared.performMediaConversion(
                 file: currentFile,
                 targetFormat: preset.targetFormat,
                 outputURL: destination,
-                panel: panelSide,
                 appState: resolvedAppState,
                 preset: preset,
                 options: options,

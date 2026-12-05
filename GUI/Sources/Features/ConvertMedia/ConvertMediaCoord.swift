@@ -83,7 +83,6 @@ extension ConvertMediaCoord {
                         file: file,
                         targetFormat: preset.targetFormat,
                         outputURL: outputURL,
-                        panel: panel,
                         appState: appState,
                         preset: preset
                     )
