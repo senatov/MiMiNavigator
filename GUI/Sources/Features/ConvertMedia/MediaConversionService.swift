@@ -108,6 +108,10 @@ final class MediaConversionService {
             )
             guard phase != .cancelled else { throw CancellationError() }
             if targetFormat == .gif && options.gifSizeLimitEnabled { try await enforceGIFLimit(target: staged, panel: panel) }
+            if options.preserveImageMetadata && sourceFormat.isImage && targetFormat.isImage {
+                try await preserveCaptureDate(from: source, on: staged)
+            }
+            guard phase != .cancelled else { throw CancellationError() }
             try installStagedOutput(staged, at: destination, replaceExisting: replaceExisting)
             finishSuccess(panel: panel, target: destination)
             phase = .completed(output: destination)
