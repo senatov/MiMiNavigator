@@ -7,6 +7,23 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.5] - 2026-12-05
+
+### Added
+- Apply photo EXIF capture dates to filesystem creation dates from the thumbnail gallery.
+- Append an English place name and capture date to Finder Comments when a photo contains GPS coordinates.
+- Batch-convert selected files with the same extension. Preserve metadata and save beside the source files.
+
+### Changed
+- Default Media Info & Convert to the source file’s folder and remember explicitly chosen destinations.
+- Return keyboard focus to the next file in the current panel after starting a single conversion.
+- Preserve both filesystem dates from EXIF when keeping image metadata in image-to-image conversion.
+- Recognize WMA, WMV, and ASF for conversion. Encode Ogg Vorbis with stereo downmix for multichannel sources.
+
+### Fixed
+- Keep the progress window frame stable while output arrives.
+- Trim whitespace when pasting configuration values.
+
 ## [0.9.2.4] - 2026-12-03
 
 ### Added
@@ -1294,6 +1311,23 @@ and releases now use four numeric components; each component after the major ver
 - `Features/Tabs/TabContextMenu.swift` — right-click menu for tabs
 
 ## [Unreleased]
+
+## [0.9.2.5] - 2026-12-05
+
+### Added
+- Apply photo EXIF capture dates to filesystem creation dates from the thumbnail gallery.
+- Append an English place name and capture date to Finder Comments when a photo contains GPS coordinates.
+- Batch-convert selected files with the same extension. Preserve metadata and save beside the source files.
+
+### Changed
+- Default Media Info & Convert to the source file’s folder and remember explicitly chosen destinations.
+- Return keyboard focus to the next file in the current panel after starting a single conversion.
+- Preserve both filesystem dates from EXIF when keeping image metadata in image-to-image conversion.
+- Recognize WMA, WMV, and ASF for conversion. Encode Ogg Vorbis with stereo downmix for multichannel sources.
+
+### Fixed
+- Keep the progress window frame stable while output arrives.
+- Trim whitespace when pasting configuration values.
 
 ## [0.9.1] — 2026-10-21
 

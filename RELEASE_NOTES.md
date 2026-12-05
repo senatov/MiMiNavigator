@@ -1,3 +1,36 @@
+# MiMiNavigator v0.9.2.5
+
+Restore photo creation dates from EXIF, add English GPS locations to Finder Comments, and batch-convert photos with metadata on macOS. This recap covers both releases since v0.9.2.3.
+
+## Highlights
+
+- In the thumbnail gallery, select photos and choose **Apply Photo Metadata** from the right-click menu to set filesystem creation dates from EXIF. The command also works without GPS and reports dates that already match or are missing.
+- With GPS and a capture date, the gallery adds an English place name and short date to Finder Get Info → Comments. It keeps existing text and avoids duplicate lines.
+- Select files with the same extension and choose **Convert Selected Media…** to convert them in one batch. Results are saved beside their originals and metadata preservation is always enabled.
+- When keeping image metadata, image-to-image conversion sets both the new file’s creation and modification dates to its EXIF capture time.
+
+## Improvements since v0.9.2.4
+
+- In Media Info & Convert, **Same as Source** is the default output folder. The app remembers a folder explicitly chosen through **Choose Folder…**.
+- Pressing **Convert** returns keyboard focus to the file panel and selects the next file in the current list order.
+- Convert WMA audio and WMV/ASF video with FFmpeg. Ogg Vorbis output uses the Vorbis encoder and converts multichannel sound to stereo.
+- Keep the progress window frame steady while output arrives and trim whitespace from pasted configuration values.
+
+## Improvements since v0.9.2.3 included in v0.9.2.4
+
+- Load local and cloud photo thumbnails in the background. Show capture dates and GPS links as metadata becomes available.
+- Choose Apple Maps, Google Maps, Google Earth (Web), or OpenStreetMap for the photo gallery globe.
+- Use **Open in Other Panel** to reveal a file in its folder in the opposite panel. Use F2 to rename a selected thumbnail in place.
+- Add framed thumbnails and keep the grid steady while thumbnails load or resize.
+
+## Compatibility and installation
+
+- Requires macOS 27 or later and Apple silicon. Open the DMG and drag MiMiNavigator to Applications.
+
+[Photo EXIF metadata and batch conversion guide](https://github.com/senatov/MiMiNavigator/blob/v0.9.2.5/GUI/Docs/Photo_Metadata.md) · [Full changes since v0.9.2.3](https://github.com/senatov/MiMiNavigator/compare/v0.9.2.3...v0.9.2.5)
+
+---
+
 # MiMiNavigator v0.9.2.4
 
 Thumbnail view handles cloud photos more reliably and adds capture dates and map links without delaying the preview.

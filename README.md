@@ -179,6 +179,8 @@ zsh Scripts/update_external_tools.zsh
 
 More detail is available in the focused documentation:
 
+- [Photo EXIF dates, GPS, Finder Comments, and batch image conversion](GUI/Docs/Photo_Metadata.md)
+
 - [Diff tools setup](GUI/Docs/DiffTools_Setup.md)
 - [Supported archive formats](GUI/Docs/Supported_Archive_Formats.md)
 - [Cloud Share+Link](GUI/Docs/Cloud_Share_Link.md)

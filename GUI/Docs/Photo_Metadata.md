@@ -1,0 +1,25 @@
+# Photo EXIF metadata and batch image conversion on macOS
+
+MiMiNavigator can show a photo’s EXIF capture date and GPS location, restore its filesystem creation date, and carry its metadata into a converted image. These workflows are available in v0.9.2.5 on Apple silicon with macOS 27 or later.
+
+## View EXIF dates and GPS locations
+
+Open a local or mounted cloud folder, such as OneDrive, and switch the panel to **Thumbnail view**. An embedded photo date appears as metadata becomes available. A globe opens the recorded GPS location. In **Settings → Panels → Thumbnail map**, choose Apple Maps, Google Maps, Google Earth (Web), or OpenStreetMap.
+
+## Set file creation dates from EXIF and add Finder Comments
+
+1. In **Thumbnail view**, select the photos you want to update.
+2. Right-click a selected photo and choose **Apply Photo Metadata**.
+3. Check the result notification for updated dates, dates that already match, missing capture dates, and errors.
+
+The command uses the original EXIF capture date, or the digitized EXIF date when the original is missing. It uses the embedded time offset when present and the Mac’s current time zone otherwise. Photos without GPS can still have their creation date restored. Photos without a readable EXIF date keep their filesystem dates. This gallery command changes the creation date and leaves the modification date as it was.
+
+With GPS, the app requests English place names from Apple Maps and appends a short line such as `Italy, Pinerolo · 15.10.2026` to **Finder → Get Info → Comments**. It preserves existing text and skips identical lines. If the location lookup or Finder automation fails, the creation-date change still applies.
+
+## Convert HEIC to PNG, JPEG, or another supported format with metadata
+
+For one file, right-click and open **Media Info & Convert**. Choose a format and leave **Keep image metadata** enabled. **Same as Source** uses the source folder by default. **Choose Folder…** saves an explicit destination for future conversions. After **Convert**, keyboard focus returns to the file panel and selection advances in the current list order.
+
+For a batch, select at least two files with the same extension, right-click a selected file, and choose a format from **Convert Selected Media…**. Batch conversion always enables metadata preservation, saves results beside their sources, and keeps the originals. The target format controls which embedded metadata fields it can store. The batch menu offers formats supported by the metadata-preserving workflow.
+
+When image-to-image conversion keeps metadata and can read a capture date, both the creation and modification dates of the new file are set to that capture time.
