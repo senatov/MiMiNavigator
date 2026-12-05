@@ -410,16 +410,8 @@ echo "   Styling DMG window..."
 osascript << APPLESCRIPT
 tell application "Finder"
     set dmgDisk to POSIX file "${MOUNT_PT}" as alias
-    open dmgDisk
-    repeat with windowAttempt from 1 to 10
-        try
-            set dmgWindow to container window of dmgDisk
-            exit repeat
-        on error windowError number windowErrorNumber
-            if windowAttempt is 10 then error windowError number windowErrorNumber
-            delay 0.5
-        end try
-    end repeat
+    -- Create an explicit Finder window for the image mounted with nobrowse.
+    set dmgWindow to make new Finder window to dmgDisk
     set current view of dmgWindow to icon view
     set toolbar visible of dmgWindow to false
     set statusbar visible of dmgWindow to false
