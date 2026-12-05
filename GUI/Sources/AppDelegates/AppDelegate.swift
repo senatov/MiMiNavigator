@@ -162,8 +162,15 @@ import LogKit
     }
 
     private func installMainWindowObserver() {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMiniaturizeNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: NSWindow.didDeminiaturizeNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleMainWindowWillClose(_:)),
+            name: NSWindow.willCloseNotification,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleWindowDidMiniaturize(_:)),
@@ -235,6 +242,18 @@ import LogKit
             panel.order(.above, relativeTo: mainWindow.windowNumber)
         }
         log.debug("[WindowOrdering] raised standalone windows \(standalonePanels.map(\.windowNumber)) above main=\(mainWindow.windowNumber) key=\(NSApp.keyWindow?.windowNumber ?? 0)")
+    }
+
+    // MARK: - Main Window Close
+    @objc private func handleMainWindowWillClose(_ notification: Notification) {
+        guard !isTerminationCleanupRunning, let closingWindow = notification.object as? NSWindow,
+              closingWindow.identifier?.rawValue.hasPrefix("main-AppWindow") == true else { return }
+        let hasOtherMainWindow = NSApp.windows.contains { window in
+            window !== closingWindow && (window.isVisible || window.isMiniaturized)
+                && window.identifier?.rawValue.hasPrefix("main-AppWindow") == true
+        }
+        guard !hasOtherMainWindow else { return }
+        NSApp.terminate(nil)
     }
 
     // MARK: - Main Window Miniaturization
