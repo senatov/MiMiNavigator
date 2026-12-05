@@ -158,7 +158,8 @@ if [[ ! -f "${NOTES_FILE}" ]]; then
     echo "❌ Release notes not found: ${NOTES_FILE}"
     exit 1
 fi
-if ! sed 's/\r$//' "${NOTES_FILE}" | grep -Fqx "# MiMiNavigator ${TAG}"; then
+# Consume all input so sed cannot fail with SIGPIPE under pipefail.
+if ! sed 's/\r$//' "${NOTES_FILE}" | grep -Fx "# MiMiNavigator ${TAG}" >/dev/null; then
     echo "❌ ${NOTES_FILE} does not describe ${TAG}."
     exit 1
 fi
