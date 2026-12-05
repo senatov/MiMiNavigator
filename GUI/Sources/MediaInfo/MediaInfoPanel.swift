@@ -37,7 +37,7 @@ final class MediaInfoPanel: NSObject, ObservableObject {
         static let targetFormat = "MediaInfoPanel.targetFormat"
         static let targetPreset = "MediaInfoPanel.targetPreset"
         static let deleteOriginal = "MediaInfoPanel.deleteOriginal"
-        static let outputDirectory = "MediaInfoPanel.outputDirectory"
+        static let customOutputDirectory = "MediaInfoPanel.customOutputDirectory"
     }
 
     static let supportedImageExtensions: Set<String> = [
@@ -80,9 +80,7 @@ final class MediaInfoPanel: NSObject, ObservableObject {
         }
     }
     @Published var outputName: String = ""
-    @Published var outputDir: String = "" {
-        didSet { persistPreferences() }
-    }
+    @Published private(set) var customOutputDirectory: String?
     @Published var availableFormats: [MediaFormat] = []
     @Published var availablePresets: [MediaConversionPreset] = []
     @Published var imageQuality: Double = 0.85
@@ -190,8 +188,16 @@ final class MediaInfoPanel: NSObject, ObservableObject {
         rawText = text
     }
 
-    var outputURL: URL {
-        URL(fileURLWithPath: outputDir)
+    // MARK: - Resolve the output directory for the current source
+    var outputDirectory: URL? {
+        if let customOutputDirectory {
+            return URL(fileURLWithPath: customOutputDirectory, isDirectory: true)
+        }
+        return currentURL?.deletingLastPathComponent()
+    }
+
+    var outputURL: URL? {
+        outputDirectory?
             .appendingPathComponent(outputName)
             .appendingPathExtension(targetPreset.targetFormat.fileExtension)
     }
@@ -252,36 +258,46 @@ final class MediaInfoPanel: NSObject, ObservableObject {
         telegramStaticSticker = false
         clipStartText = ""
         clipDurationText = ""
-        if let storedOutputDirectory = UserDefaults.standard.string(forKey: PreferenceKeys.outputDirectory),
-           FileManager.default.fileExists(atPath: storedOutputDirectory) {
-            outputDir = storedOutputDirectory
+        let storedDirectory = UserDefaults.standard.string(forKey: PreferenceKeys.customOutputDirectory)
+        var isDirectory = ObjCBool(false)
+        if let storedDirectory, FileManager.default.fileExists(atPath: storedDirectory, isDirectory: &isDirectory),
+           isDirectory.boolValue {
+            customOutputDirectory = storedDirectory
         } else {
-            outputDir = url.deletingLastPathComponent().path
+            customOutputDirectory = nil
         }
         deleteOriginal = UserDefaults.standard.bool(forKey: PreferenceKeys.deleteOriginal)
     }
 
+    // MARK: - Use the current source directory
+    func useSourceDirectory() {
+        customOutputDirectory = nil
+        UserDefaults.standard.removeObject(forKey: PreferenceKeys.customOutputDirectory)
+    }
+
+    // MARK: - Choose and remember a custom output directory
     func chooseOutputDir() {
+        let activePresentation = presentationID
         Task {
             let openPanel = NSOpenPanel()
             openPanel.canChooseFiles = false
             openPanel.canChooseDirectories = true
             openPanel.allowsMultipleSelection = false
             openPanel.prompt = "Choose"
-            openPanel.directoryURL = URL(fileURLWithPath: outputDir)
-            if await SystemPanelPresenter.response(for: openPanel) == .OK, let url = openPanel.url {
-                outputDir = url.path
-            }
+            openPanel.directoryURL = outputDirectory
+            guard await SystemPanelPresenter.response(for: openPanel) == .OK,
+                  presentationID == activePresentation, let url = openPanel.url else { return }
+            customOutputDirectory = url.path
+            UserDefaults.standard.set(url.path, forKey: PreferenceKeys.customOutputDirectory)
         }
     }
 
     func performConvert() {
-        guard isValidConversion, let currentURL else { return }
+        guard isValidConversion, let currentURL, let destination = outputURL else { return }
         let currentFile = CustomFile(path: currentURL.path)
         let resolvedAppState = appState ?? AppStateProvider.shared
         guard let resolvedAppState else { return }
         let preset = targetPreset
-        let destination = outputURL
         let panelSide = currentPanelSide
         let shouldDeleteOriginal = deleteOriginal
         let options = MediaConversionOptions(
@@ -334,9 +350,6 @@ final class MediaInfoPanel: NSObject, ObservableObject {
         UserDefaults.standard.set(targetFormat.rawValue, forKey: PreferenceKeys.targetFormat)
         UserDefaults.standard.set(targetPreset.rawValue, forKey: PreferenceKeys.targetPreset)
         UserDefaults.standard.set(deleteOriginal, forKey: PreferenceKeys.deleteOriginal)
-        if !outputDir.isEmpty {
-            UserDefaults.standard.set(outputDir, forKey: PreferenceKeys.outputDirectory)
-        }
     }
 
     func storedTargetFormat() -> MediaFormat? {

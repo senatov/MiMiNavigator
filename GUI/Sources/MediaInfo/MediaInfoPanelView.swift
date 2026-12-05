@@ -258,17 +258,11 @@ struct MediaInfoPanelView: View {
                 }
 
                 row("Folder") {
-                    Text(controller.outputDir)
-                        .font(.system(size: 13))
-                        .foregroundStyle(darkNavyValueColor)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    DownToolbarButtonView(
-                        title: "Choose…",
-                        systemImage: "folder",
-                        iconTint: .blue,
-                        action: controller.chooseOutputDir
+                    MediaInfoOutputFolderView(
+                        directory: controller.outputDirectory,
+                        usesSourceDirectory: controller.customOutputDirectory == nil,
+                        onUseSourceDirectory: controller.useSourceDirectory,
+                        onChooseDirectory: controller.chooseOutputDir
                     )
                 }
 
