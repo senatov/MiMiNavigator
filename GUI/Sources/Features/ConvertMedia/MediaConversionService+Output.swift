@@ -59,16 +59,16 @@ extension MediaConversionService {
             .appendingPathExtension(destination.pathExtension)
     }
 
-    // MARK: - Set the image file creation date before publishing it
+    // MARK: - Set both image file dates before publishing it
     func preserveCaptureDate(from source: URL, on staged: URL) async throws {
         guard let metadata = await ThumbnailMetadata.load(from: source, knownCreationDate: nil, allowCloudDownload: true),
               let date = metadata.photoDate else { return }
         do {
-            try FileManager.default.setAttributes([.creationDate: date], ofItemAtPath: staged.path)
+            try FileManager.default.setAttributes([.creationDate: date, .modificationDate: date], ofItemAtPath: staged.path)
         } catch {
-            throw ConversionError.writeFailed("Could not preserve photo creation date: \(error.localizedDescription)")
+            throw ConversionError.writeFailed("Could not preserve photo file dates: \(error.localizedDescription)")
         }
-        log.info("[MediaConvert] Preserved photo creation date \(date)")
+        log.info("[MediaConvert] Preserved photo file dates \(date)")
     }
 
     // MARK: - Install verified result
