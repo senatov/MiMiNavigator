@@ -41,14 +41,16 @@ open MiMiNavigator.xcodeproj
 **Using Xcode:**
 1. Open `MiMiNavigator.xcodeproj`
 2. Select the `MiMiNavigator` scheme
-3. Press `⌘R` to build and run
+3. Run `zsh Scripts/stamp_version.zsh` from the repository root.
+4. Press `⌘R` to build and run
 
 **Using Command Line:**
-```bash
+```zsh
 # Debug build
 ./Scripts/build_debug.zsh
 
-# Or manually with xcodebuild
+# Or stamp the version and build manually
+zsh Scripts/stamp_version.zsh
 xcodebuild -scheme MiMiNavigator \
   -configuration Debug \
   -destination 'platform=macOS' \

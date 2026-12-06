@@ -71,11 +71,9 @@ The public wrappers live in `BinaryPackages/<module>/Package.swift`. Each has an
 explicit dependency target so SwiftPM links its binary with the required modules
 and open-source products without duplicating their implementation. Most current
 wrappers download checksum-pinned archives hosted as MiMiNavigator release assets.
-The v0.9.2.1 wrappers refer to the immutable `kits-088574402e51daba` archive
-set, including the ScannerKit dotfile-visibility fix. The source-free verification
-build passed against the exact locally built archives before publication. A clean
-checkout resolves the matching checksum-pinned ZIPs without the private source
-repository.
+The public wrapper manifests specify the current archive URLs and checksums.
+They currently point to [`kits-9fcb9a8a53d70322`](https://github.com/senatov/MiMiNavigator/releases/tag/kits-9fcb9a8a53d70322).
+A clean checkout can resolve these ZIPs without the private source repository.
 
 To publish a replacement artifact set:
 

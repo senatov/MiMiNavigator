@@ -8,23 +8,24 @@ This document describes third-party software used by MiMiNavigator. Swift packag
 |---|---:|---|---|
 | SwiftyBeaver | 2.1.1 | MIT | <https://github.com/SwiftyBeaver/SwiftyBeaver> |
 | GRDB.swift | 7.11.1 | MIT | <https://github.com/groue/GRDB.swift> |
-| Citadel | 0.12.1 | MIT | <https://github.com/orlandos-nl/Citadel> |
 | SwiftNIO SSH security fork | 0.3.7 | Apache-2.0 | <https://github.com/Wellz26/swift-nio-ssh> |
-| SwiftNIO | 2.105.0 | Apache-2.0 | <https://github.com/apple/swift-nio> |
+| SwiftNIO | 2.105.3 | Apache-2.0 | <https://github.com/apple/swift-nio> |
 | Swift Crypto | 3.15.1 | Apache-2.0 | <https://github.com/apple/swift-crypto> |
 | Swift ASN.1 | 1.7.4 | Apache-2.0 | <https://github.com/apple/swift-asn1> |
 | Swift Atomics | 1.3.1 | Apache-2.0 | <https://github.com/apple/swift-atomics> |
 | Swift Collections | 1.7.5 | Apache-2.0 | <https://github.com/apple/swift-collections> |
-| Swift Log | 1.17.0 | Apache-2.0 | <https://github.com/apple/swift-log> |
+| Swift Log | 1.17.2 | Apache-2.0 | <https://github.com/apple/swift-log> |
 | Swift Subprocess | 1.0.2 | Apache-2.0 | <https://github.com/swiftlang/swift-subprocess> |
 | Swift System | 1.8.1 | Apache-2.0 | <https://github.com/apple/swift-system> |
-| BigInt | 5.7.0 | MIT | <https://github.com/attaswift/BigInt> |
+| BigInt | 6.0.1 | MIT | <https://github.com/attaswift/BigInt> |
 
-The SwiftNIO SSH package is mirrored to the compatible 0.3.7 security fork because Citadel currently requires its fork-specific API and a version below 0.4.0. Version 0.3.7 carries the upstream fix for CVE-2026-43798. BigInt 5.x and Swift Crypto 3.x are the newest major versions allowed by the current Citadel dependency graph.
+The local Citadel package pins the SwiftNIO SSH security fork at 0.3.7. See the [Citadel provenance notes](Vendor/Citadel/UPSTREAM.md) for the relationship to Wellz26’s 0.4.0 and the ECDSA fix.
 
 The complete license text for every linked package is available in the `LICENSE` or `LICENSE.txt` file at the corresponding source link. MIT and Apache-2.0 notices and attribution requirements remain applicable to redistributed binaries and source code.
 
-## Adapted source components
+## Vendored and adapted source components
+
+Citadel is included as a local Swift package under [`Vendor/Citadel`](Vendor/Citadel), based on upstream release 0.12.1. The repository includes its [MIT license](Vendor/Citadel/LICENSE) and [fork revision and local patch details](Vendor/Citadel/UPSTREAM.md).
 
 TelegramMessenger/rlottie is vendored at commit `53c9679069eb6b6513ccc3c892ef4f4a760658da` under `Vendor/rlottie` and built as a separate bundled executable for TGS and Lottie JSON rendering. Its main license is LGPL-2.1-or-later. The bundled source includes additional FreeType, Pixman, stb, and RapidJSON license terms, preserved in `Vendor/rlottie/licenses` and listed in `Vendor/rlottie/COPYING`. Source: <https://github.com/TelegramMessenger/rlottie>.
 

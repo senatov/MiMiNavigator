@@ -11,7 +11,7 @@ The staged program covers the entire application. Keep each change small enough 
 
 The signed, notarized, stapled v0.9.1.2 DMG was published after these changes.
 
-## Current release: v0.9.1.9
+## SFTP improvements in v0.9.1.9
 
 v0.9.1.9 addresses SFTP panel independence, remote copy/move, and file activation. Remote panel navigation, refresh, and file opening resolve the connection from that panel's URL. SFTP file transfers use bounded chunks; uploads write to a temporary remote name, verify its size, and rename into place only after completion. An existing destination is backed up during replacement. A failed transfer retains the old destination and, for a move, the source. Unit tests are required in CI; UI tests remain advisory until a reliable hosted fixture is available.
 

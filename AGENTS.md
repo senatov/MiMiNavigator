@@ -1,7 +1,7 @@
 # MiMiNavigator — Codex AI Guidelines
 
 ## Project Overview
-MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.2 and SwiftUI. Inspired by Total Commander and Norton Commander.
+MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and SwiftUI. Inspired by Total Commander and Norton Commander.
 
 ## ⚠️ CRITICAL RULES — NEVER VIOLATE
 1. **Commit completed repository changes unless the user explicitly says not to; never push without an explicit request**
@@ -177,5 +177,5 @@ zsh Scripts/stamp_version.zsh
 ## Dependencies
 
 - **SwiftyBeaver** — logging
-- **Citadel** — SSH/SFTP (orlandos-nl/Citadel)
+- **Citadel** — SSH/SFTP (local Swift package; see [upstream provenance](Vendor/Citadel/UPSTREAM.md))
 - **p7zip** — archive formats (`brew install p7zip`)
