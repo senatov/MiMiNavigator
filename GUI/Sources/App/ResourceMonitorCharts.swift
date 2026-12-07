@@ -36,13 +36,14 @@ struct ResourceChartScale {
 // MARK: - Resource Chart Drawing
 enum ResourceChartDrawing {
     static let footprint = Color(#colorLiteral(red: 0.10, green: 0.52, blue: 0.78, alpha: 1))
-    static let compressed = Color(#colorLiteral(red: 0.85, green: 0.55, blue: 0.16, alpha: 1))
+    static let compressed = Color(#colorLiteral(red: 0.94, green: 0.73, blue: 0.12, alpha: 1))
+    static let delayed = Color(#colorLiteral(red: 0.86, green: 0.18, blue: 0.23, alpha: 1))
     static let threads = Color(#colorLiteral(red: 0.37, green: 0.35, blue: 0.86, alpha: 1))
 
     // MARK: - Grid
     static func grid(_ context: GraphicsContext, size: CGSize) {
         var path = Path()
-        for fraction in [CGFloat(0), 0.5, 1] {
+        for fraction in [CGFloat(0), 0.25, 0.5, 0.75, 1] {
             let y = 3 + (size.height - 6) * fraction
             path.move(to: CGPoint(x: 3, y: y))
             path.addLine(to: CGPoint(x: size.width - 3, y: y))
@@ -52,7 +53,7 @@ enum ResourceChartDrawing {
             path.move(to: CGPoint(x: x, y: 3))
             path.addLine(to: CGPoint(x: x, y: size.height - 3))
         }
-        context.stroke(path, with: .color(Color.primary.opacity(0.10)), lineWidth: 0.5)
+        context.stroke(path, with: .color(Color.primary.opacity(0.075)), lineWidth: 0.5)
     }
 
     // MARK: - Line
@@ -64,17 +65,22 @@ enum ResourceChartDrawing {
         return path
     }
 
-    // MARK: - Area
-    static func area(upper: [CGPoint], lower: [CGPoint]) -> Path {
-        var path = line(upper)
-        for point in lower.reversed() { path.addLine(to: point) }
-        path.closeSubpath()
-        return path
+    // MARK: - Gradient bar
+    static func bar(_ context: GraphicsContext, top: CGPoint, bottom: CGFloat, size: CGSize, color: Color, emphasized: Bool = false) {
+        let width = max(1, (size.width - 6) / CGFloat(ResourceChartScale.capacity) * 0.76)
+        let height = bottom - top.y
+        guard height > 0 else { return }
+        let rect = CGRect(x: top.x - width / 2, y: top.y, width: width, height: height)
+        context.fill(Path(rect), with: .linearGradient(
+            Gradient(colors: [color.opacity(emphasized ? 0.67 : 0.39), color.opacity(emphasized ? 0.26 : 0.10)]),
+            startPoint: CGPoint(x: top.x, y: top.y),
+            endPoint: CGPoint(x: top.x, y: bottom)
+        ))
     }
 
     // MARK: - Current Marker
     static func marker(_ context: GraphicsContext, point: CGPoint, color: Color) {
-        let circle = Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4))
+        let circle = Path(ellipseIn: CGRect(x: point.x - 1.5, y: point.y - 1.5, width: 3, height: 3))
         context.fill(circle, with: .color(color))
         context.stroke(circle, with: .color(Color(nsColor: .windowBackgroundColor)), lineWidth: 0.75)
     }
@@ -105,15 +111,13 @@ struct MemoryResourceChart: View {
             let bounds = 0...ResourceChartScale.memoryCeiling(samples)
             let total = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.footprint, bounds: bounds, size: size) }
             let active = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.uncompressed, bounds: bounds, size: size) }
-            let baseline = total.map { CGPoint(x: $0.x, y: size.height - 3) }
-            if samples.count > 1 {
-                context.fill(ResourceChartDrawing.area(upper: total, lower: baseline), with: .color(tint.opacity(0.12)))
-                if samples.contains(where: { $0.compressed > 0 }) {
-                    context.fill(ResourceChartDrawing.area(upper: total, lower: active), with: .color(ResourceChartDrawing.compressed.opacity(0.34)))
-                    context.stroke(ResourceChartDrawing.line(active), with: .color(ResourceChartDrawing.compressed), lineWidth: 0.7)
+            for index in samples.indices {
+                ResourceChartDrawing.bar(context, top: active[index], bottom: size.height - 3, size: size, color: tint)
+                if samples[index].compressed > 0 {
+                    ResourceChartDrawing.bar(context, top: total[index], bottom: active[index].y, size: size, color: ResourceChartDrawing.compressed, emphasized: true)
                 }
-                context.stroke(ResourceChartDrawing.line(total), with: .color(tint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
+            context.stroke(ResourceChartDrawing.line(total), with: .color(tint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
             if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: tint) }
         }
     }
@@ -121,22 +125,27 @@ struct MemoryResourceChart: View {
 
 // MARK: - Thread Resource Chart
 struct ThreadResourceChart: View {
-    let values: [Double]
+    let samples: [ThreadGraphSample]
     let tint: Color
 
     // MARK: - Body
     var body: some View {
         Canvas { context, size in
             ResourceChartDrawing.grid(context, size: size)
-            guard !values.isEmpty else { return }
-            let bounds = ResourceChartScale.threadBounds(values)
-            let points = values.enumerated().map { ResourceChartScale.point(index: $0.offset, count: values.count, value: $0.element, bounds: bounds, size: size) }
-            if values.count > 1 {
-                let baseline = points.map { CGPoint(x: $0.x, y: size.height - 3) }
-                context.fill(ResourceChartDrawing.area(upper: points, lower: baseline), with: .color(tint.opacity(0.10)))
-                context.stroke(ResourceChartDrawing.line(points), with: .color(tint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            let bounds = ResourceChartScale.threadBounds(samples.map(\.count))
+            let points = samples.enumerated().map {
+                ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.count, bounds: bounds, size: size)
             }
-            if let last = points.last { ResourceChartDrawing.marker(context, point: last, color: tint) }
+            for (sample, point) in zip(samples, points) {
+                let color = sample.wasDelayed ? ResourceChartDrawing.delayed : tint
+                ResourceChartDrawing.bar(context, top: point, bottom: size.height - 3, size: size, color: color, emphasized: sample.wasDelayed)
+                if sample.wasDelayed { ResourceChartDrawing.marker(context, point: point, color: color) }
+            }
+            context.stroke(ResourceChartDrawing.line(points), with: .color(tint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
+            if let last = points.last {
+                let color = samples.last?.wasDelayed == true ? ResourceChartDrawing.delayed : tint
+                ResourceChartDrawing.marker(context, point: last, color: color)
+            }
         }
     }
 }

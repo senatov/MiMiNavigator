@@ -64,6 +64,7 @@ extension AppState {
         rememberCurrentSelection(for: panel)
         updateKnownDirectoryPath(URL(fileURLWithPath: newPath), for: panel, displayPath: displayPath)
         if let mode { tabManager.setActiveViewMode(mode, rememberForDirectory: false) }
+        if !isNavigatingFromHistory { restoreThumbnailSorting(at: url(for: panel), on: panel) }
         setSelectedFile(nil, for: panel)
         multiSelectionManager?.resetAnchor(for: panel)
 

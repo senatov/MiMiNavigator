@@ -16,6 +16,16 @@ extension AppState {
         selectionsHistory.setSnapshot(snapshot, for: currentURL)
     }
 
+    // MARK: - Restore a thumbnail directory's saved sort
+    func restoreThumbnailSorting(at url: URL, on panel: FavPanelSide) {
+        guard tabManager(for: panel).activeViewMode == .thumbnail,
+              let snapshot = navigationHistory(for: panel).snapshot(for: url) ?? selectionsHistory.snapshot(for: url),
+              snapshot.viewMode == .thumbnail,
+              let key = SortKeysEnum(rawValue: snapshot.sortKey),
+              key != sortKey || snapshot.sortAscending != bSortAscending else { return }
+        updateSorting(key: key, ascending: snapshot.sortAscending)
+    }
+
     @discardableResult
     func navigateToHistory(_ url: URL, on panel: FavPanelSide, recordVisit: Bool = true) async -> Bool {
         if Self.isRemotePath(url) {

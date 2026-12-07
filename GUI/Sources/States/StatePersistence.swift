@@ -302,10 +302,14 @@ private static func loadPersistentState() -> PersistentState? {
             return
         }
 
-        if let sortKey = SortKeysEnum(rawValue: decoded.sortKey) {
+        let defaults = MiMiDefaults.shared
+        let savedKey = defaults.string(forKey: "MiMiNavigator.sortKey").flatMap(SortKeysEnum.init(rawValue:))
+        if savedKey == nil, let sortKey = SortKeysEnum(rawValue: decoded.sortKey) {
             state.sortKey = sortKey
         }
-        state.bSortAscending = decoded.sortAscending
+        if defaults.object(forKey: "MiMiNavigator.sortAscending") == nil {
+            state.bSortAscending = decoded.sortAscending
+        }
 
         log.debug("[StatePersistence] sorting restored: key=\(state.sortKey.rawValue) asc=\(state.bSortAscending)")
     }

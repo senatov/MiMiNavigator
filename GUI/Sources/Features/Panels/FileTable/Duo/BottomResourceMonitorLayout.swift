@@ -56,12 +56,14 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
         if memoryInterval != nil {
             let tint = preferences.snapshot.memoryGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.footprint
             ResourceMonitorCard(
-                title: "MEMORY",
+                title: "Memory",
                 value: model.memoryLabel,
                 tint: tint,
                 helpText: "MiMiNavigator memory footprint \(model.memoryLabel), compressed \(model.compressedLabel)",
                 compact: compact,
-                scale: 0...ResourceChartScale.memoryCeiling(model.memoryHistory)
+                scale: 0...ResourceChartScale.memoryCeiling(model.memoryHistory),
+                detail: model.memoryHistory.last.map { $0.compressed > 0 } == true ? "↓ \(model.compressedLabel)" : nil,
+                detailTint: ResourceChartDrawing.compressed
             ) {
                 MemoryResourceChart(samples: model.memoryHistory, tint: tint)
             }
@@ -75,15 +77,18 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     private func threadsCard(compact: Bool) -> some View {
         if threadsInterval != nil {
             let tint = preferences.snapshot.threadsGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.threads
+            let delayed = model.threadHistory.last?.wasDelayed == true
             ResourceMonitorCard(
-                title: "THREADS",
+                title: "Threads",
                 value: model.threadLabel,
                 tint: tint,
-                helpText: "MiMiNavigator threads \(model.threadLabel)",
+                helpText: "MiMiNavigator threads \(model.threadLabel)" + (delayed ? ", main queue delay detected" : ""),
                 compact: compact,
-                scale: ResourceChartScale.threadBounds(model.threadHistory)
+                scale: ResourceChartScale.threadBounds(model.threadHistory.map(\.count)),
+                detail: delayed ? "Stall" : nil,
+                detailTint: ResourceChartDrawing.delayed
             ) {
-                ThreadResourceChart(values: model.threadHistory, tint: tint)
+                ThreadResourceChart(samples: model.threadHistory, tint: tint)
             }
         } else {
             Color.clear.frame(height: 0).allowsHitTesting(false)

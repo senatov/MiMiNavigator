@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // MARK: - Main queue responsiveness
 /// State belongs to the private serial queue; no AppKit access occurs off the main thread.
@@ -9,6 +10,9 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
     private var pendingSince: UInt64?
     private var lastTick: UInt64 = 0
     private var warned = false
+    private let delayCount = Mutex(0)
+
+    var reportedDelayCount: Int { delayCount.withLock { $0 } }
     private var generation = UUID()
 
     // MARK: - Start
@@ -50,6 +54,7 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
         if let pendingSince {
             if !warned {
                 warned = true
+                delayCount.withLock { $0 &+= 1 }
                 let memory = MemoryDiagnostics.capture()
                 let delay = String(format: "%.3f", Double(now - pendingSince) / 1e9)
                 log.warning("[Responsiveness] main-queue-delayed seconds=\(delay) pid=\(ProcessInfo.processInfo.processIdentifier) threads=\(memory.threadCount) footprintMB=\(memory.footprintBytes / 1_048_576) \(DiagnosticActivity.shared.snapshot()); capture sample while delay persists")

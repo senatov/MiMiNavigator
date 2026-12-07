@@ -16,16 +16,23 @@ struct MemoryGraphSample {
     var uncompressed: Double { max(footprint - compressed, 0) }
 }
 
+// MARK: - Thread graph sample
+struct ThreadGraphSample {
+    let count: Double
+    let wasDelayed: Bool
+}
+
 // MARK: - Resource Monitor Model
 @MainActor
 @Observable
 final class ResourceMonitorModel {
     static let shared = ResourceMonitorModel()
     private(set) var memoryHistory: [MemoryGraphSample] = []
-    private(set) var threadHistory: [Double] = []
+    private(set) var threadHistory: [ThreadGraphSample] = []
     private(set) var memoryLabel = "— MB"
     private(set) var compressedLabel = "0 MB"
     private(set) var threadLabel = "—"
+    private var lastDelayCount = 0
     private var memoryTimer: Timer?
     private var threadTimer: Timer?
     private var activeMemoryInterval: TimeInterval?
@@ -52,6 +59,7 @@ final class ResourceMonitorModel {
             threadTimer = nil
             activeThreadInterval = threadInterval
             if let threadInterval {
+                lastDelayCount = ResponsivenessDiagnostics.shared.reportedDelayCount
                 sampleThreads()
                 let timer = Timer(timeInterval: threadInterval, target: self, selector: #selector(sampleThreads), userInfo: nil, repeats: true)
                 timer.tolerance = min(threadInterval * 0.15, 1)
@@ -80,7 +88,10 @@ final class ResourceMonitorModel {
         let threadCount = MemoryDiagnostics.captureThreadCount()
         guard threadCount > 0 else { return }
         threadLabel = "\(threadCount)"
-        threadHistory = Array((threadHistory + [Double(threadCount)]).suffix(ResourceChartScale.capacity))
+        let delayCount = ResponsivenessDiagnostics.shared.reportedDelayCount
+        let sample = ThreadGraphSample(count: Double(threadCount), wasDelayed: delayCount != lastDelayCount)
+        lastDelayCount = delayCount
+        threadHistory = Array((threadHistory + [sample]).suffix(ResourceChartScale.capacity))
     }
 
     // MARK: - Stop Samplers
@@ -102,27 +113,40 @@ struct ResourceMonitorCard<Chart: View>: View {
     let helpText: String
     let compact: Bool
     let scale: ClosedRange<Double>
+    var detail: String? = nil
+    var detailTint: Color = .secondary
     @ViewBuilder let chart: () -> Chart
 
     // MARK: - Body
     var body: some View {
-        HStack(spacing: compact ? 4 : 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: compact ? 8 : 9))
-                    .tracking(0.7)
-                    .foregroundStyle(.secondary)
-                Text(value)
-                    .font(.system(size: compact ? 10 : 11, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(tint)
+        chart()
+            .frame(maxWidth: .infinity)
+            .frame(height: compact ? 42 : 48)
+            .overlay(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                        .font(.system(size: compact ? 9 : 10, weight: .medium))
+                        .foregroundStyle(tint.opacity(0.80))
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(value)
+                            .font(.system(size: compact ? 20 : 26, weight: .light, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.primary.opacity(0.66))
+                        if let detail {
+                            Text(detail)
+                                .font(.system(size: compact ? 9 : 11, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(detailTint.opacity(0.88))
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, compact ? 5 : 28)
+                .allowsHitTesting(false)
             }
-            .fixedSize()
-            HStack(spacing: 4) {
-                chart()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: compact ? 25 : 34)
-                    .modifier(ResourceChartFrameStyle())
+            .overlay(alignment: .trailing) {
                 if !compact {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(scale.upperBound, format: .number.precision(.fractionLength(0)))
@@ -131,14 +155,14 @@ struct ResourceMonitorCard<Chart: View>: View {
                     }
                     .font(.system(size: 8))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(height: 32)
+                    .foregroundStyle(Color.primary.opacity(0.60))
+                    .padding(.vertical, 3)
+                    .padding(.trailing, 5)
+                    .allowsHitTesting(false)
                 }
             }
-        }
-        .padding(.horizontal, compact ? 5 : 8)
-        .padding(.vertical, 4)
+            .modifier(ResourceChartFrameStyle())
+            .padding(3)
         .background { ResourceMonitorCardSurface() }
         .help(helpText)
         .accessibilityElement(children: .ignore)
