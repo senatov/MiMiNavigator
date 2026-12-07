@@ -48,6 +48,7 @@ struct AppToolbarContent: ToolbarContent {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
+                            .foregroundStyle(Color(nsColor: .systemIndigo))
                     }
                     .accessibilityLabel("More Toolbar Actions")
                     .help("More Toolbar Actions")
@@ -116,7 +117,7 @@ private struct ToolbarActionButton: View {
         } label: {
             VStack(spacing: 1) {
                 Image(systemName: item == .hiddenFiles && isActive ? "eye.fill" : item.systemImage)
-                    .font(.system(size: 16, weight: .regular))
+                    .font(.system(size: 16, weight: isActive ? .semibold : .medium))
                     .frame(height: store.labelStyle == .iconAndText ? 23 : TopToolbarMetrics.height)
                 if store.labelStyle == .iconAndText {
                     Text(toolbarTitle)
@@ -131,7 +132,7 @@ private struct ToolbarActionButton: View {
         .buttonStyle(MailToolbarButtonStyle(isHovered: isHovered))
         .onHover { isHovered = $0 }
         .accessibilityLabel(item.label)
-        .foregroundStyle(isActive ? Color.accentColor : Color.primary)
+        .foregroundStyle(Color(nsColor: item.glyphColor))
         .help(item.helpText)
         .accessibilityValue(item == .hiddenFiles || item == .preview ? (isActive ? "On" : "Off") : "")
     }
@@ -255,29 +256,69 @@ struct TopToolbarSurface: View {
     }
 }
 
+// MARK: - Toolbar glyph colors
+private extension ToolbarItemID {
+    var glyphColor: NSColor {
+        switch self {
+        case .refresh, .findFiles, .menuBarToggle: .systemBlue
+        case .hiddenFiles, .compare, .multiRename: .systemIndigo
+        case .swapPanels, .network: .systemTeal
+        case .connectServer, .preview: .systemPurple
+        case .feedback: .systemPink
+        case .settings, .memory, .threads, .buildInfo: .labelColor
+        }
+    }
+}
+
 // MARK: - View Mode Toolbar Item
-/// appState passed explicitly — @Environment is unreliable inside ToolbarContent on macOS
 private struct ViewModeToolbarItem: View {
     let appState: AppState
 
     var body: some View {
-        let side = appState.focusedPanel
-        let tabManager = appState.tabManager(for: side)
-        Picker("", selection: Binding(
-            get: { tabManager.activeViewMode },
-            set: { tabManager.setActiveViewMode($0) }
-        )) {
-            Image(systemName: "list.bullet")
-                .tag(PanelViewMode.list)
-                .help("List view")
-            Image(systemName: "square.grid.2x2")
-                .tag(PanelViewMode.thumbnail)
-                .help("Thumbnail view")
-            Image(systemName: "list.bullet.indent")
-                .tag(PanelViewMode.tree)
-                .help("Tree view")
+        let tabManager = appState.tabManager(for: appState.focusedPanel)
+        HStack(spacing: 2) {
+            ToolbarViewModeButton(title: "List view", icon: "list.bullet", tint: .systemBlue,
+                                  selected: tabManager.activeViewMode == .list) { tabManager.setActiveViewMode(.list) }
+            ToolbarViewModeButton(title: "Thumbnail view", icon: "square.grid.2x2", tint: .systemPurple,
+                                  selected: tabManager.activeViewMode == .thumbnail) { tabManager.setActiveViewMode(.thumbnail) }
+            ToolbarViewModeButton(title: "Tree view", icon: "list.bullet.indent", tint: .systemTeal,
+                                  selected: tabManager.activeViewMode == .tree) { tabManager.setActiveViewMode(.tree) }
         }
-        .pickerStyle(.segmented)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("File view mode")
+        .onMoveCommand { direction in
+            let modes = PanelViewMode.allCases
+            guard let index = modes.firstIndex(of: tabManager.activeViewMode) else { return }
+            if direction == .left, index > 0 { tabManager.setActiveViewMode(modes[index - 1]) }
+            if direction == .right, index + 1 < modes.count { tabManager.setActiveViewMode(modes[index + 1]) }
+        }
+    }
+}
+
+// MARK: - Toolbar view mode button
+private struct ToolbarViewModeButton: View {
+    let title: String
+    let icon: String
+    let tint: NSColor
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: selected ? .semibold : .medium))
+                .foregroundStyle(Color(nsColor: tint))
+                .frame(width: 34, height: 28)
+                .background {
+                    Capsule().fill(Color(nsColor: tint).opacity(selected ? 0.18 : 0))
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MailToolbarButtonStyle(isHovered: hovered))
+        .onHover { hovered = $0 }
+        .fastTooltip(title)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

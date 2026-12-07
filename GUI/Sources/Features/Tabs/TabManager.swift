@@ -22,6 +22,7 @@
         private(set) var tabs: [TabItem] = []
         private(set) var activeTabID: UUID
         private(set) var activeTabIndex: Int
+        @ObservationIgnored private var newDirectoryTabID: UUID?
 
         // MARK: - Constants
 
@@ -49,11 +50,24 @@
             activeTab.viewMode
         }
 
-        func setActiveViewMode(_ mode: PanelViewMode) {
+        var activeTabNeedsDirectoryMode: Bool { newDirectoryTabID == activeTabID }
+
+        func setActiveViewMode(_ mode: PanelViewMode, rememberForDirectory: Bool = true) {
             ensureActiveTabIndex()
             tabs[activeTabIndex].viewMode = mode
             PanelViewModeStore.shared.setMode(mode, for: panelSide)
+            if rememberForDirectory { rememberActiveDirectoryMode() }
             log.debug("[TabManager] view mode panel=\(panelSide) tab=\(activeTabID) mode=\(mode.rawValue)")
+        }
+
+        // MARK: - Persist the local directory view
+        func rememberActiveDirectoryMode() {
+            let tab = activeTab
+            guard tab.url.isFileURL, tab.archiveURL == nil, RecentDirectoryCache.supports(tab.url.path) else { return }
+            if activeTabNeedsDirectoryMode { newDirectoryTabID = nil }
+            let path = tab.url.path
+            let mode = tab.viewMode
+            Task { await RecentDirectoryCache.shared.rememberViewMode(mode, at: path) }
         }
 
         // MARK: - Tab Selection
@@ -110,6 +124,7 @@
             tabs.insert(newTab, at: insertIndex)
             activeTabIndex = insertIndex
             activeTabID = newTab.id
+            if archiveURL == nil { newDirectoryTabID = newTab.id }
 
             log.info("[TabManager] addTab panel=\(panelSide) path='\(url.path)' index=\(insertIndex) total=\(tabs.count)")
             return newTab

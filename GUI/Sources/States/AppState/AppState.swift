@@ -59,6 +59,7 @@ final class AppState {
     private(set) var rightNavigationHistory: PanelNavigationHistory!
     var directorySelectionRestore: [FavPanelSide: [String: URL]] = [.left: [:], .right: [:]]
     var directorySelectionRestoreOrder: [FavPanelSide: [String]] = [.left: [], .right: []]
+    @ObservationIgnored var directoryNavigationIDs: [FavPanelSide: UUID] = [:]
     var remoteNavigationTargets: [FavPanelSide: String] = [:]
     var remoteRefreshInFlightPanels: Set<FavPanelSide> = []
     var remoteRefreshPendingPanels: Set<FavPanelSide> = []

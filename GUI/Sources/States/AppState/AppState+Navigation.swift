@@ -16,9 +16,19 @@ extension AppState {
     /// Navigate into a directory with retry logic and spinner for slow volumes (USB, NAS).
     /// Shows cached content instantly if available, then refreshes in background.
     func navigateToDirectory(_ newPath: String, on panel: FavPanelSide, displayPath: String? = nil) async {
+        let navigationID = UUID()
+        directoryNavigationIDs[panel] = navigationID
         let previousPath = path(for: panel)
         log.info("[Navigate] \(panel): '\(previousPath)' → '\(newPath)'")
-        if previousPath != newPath && !isNavigatingFromHistory { captureHistoryState(for: panel) }
+        let tabManager = tabManager(for: panel)
+        let activeTabID = tabManager.activeTabID
+        let retainTabMode = isNavigatingFromHistory || (
+            !tabManager.activeTabNeedsDirectoryMode && PathUtils.areEqual(tabManager.activeTab.url.path, newPath)
+        )
+        if previousPath != newPath && !isNavigatingFromHistory,
+           PathUtils.areEqual(tabManager.activeTab.url.path, previousPath) {
+            captureHistoryState(for: panel)
+        }
         // --- Remote navigation handling ---
         if let remoteURL = URL(string: newPath), Self.isRemotePath(remoteURL) {
             log.info("[Navigate] remote: \(remoteURL)")
@@ -33,55 +43,54 @@ extension AppState {
         // --- End remote navigation handling ---
 
         await synchronizeArchiveState(for: newPath, on: panel)
+        guard directoryNavigationIDs[panel] == navigationID, tabManager.activeTabID == activeTabID else { return }
         if PathUtils.areEqual(previousPath, newPath), !displayedFiles(for: panel).isEmpty {
             log.info("[Navigate] \(panel): skip redundant local navigation to '\(newPath)'")
             return
         }
 
         let showHidden = UserPreferences.shared.snapshot.showHiddenFiles
-        let cached = await DirectoryContentCache.shared.lookup(newPath, showHidden: showHidden)
+        let isArchive = archiveState(for: panel).isInsideArchive
+        let usesPersistentCache = !isArchive && RecentDirectoryCache.supports(newPath)
+        let cache = RecentDirectoryCache.shared
+        async let diskFiles = usesPersistentCache ? cache.listing(at: newPath, showHidden: showHidden) : nil
+        async let savedMode = usesPersistentCache && !retainTabMode ? cache.viewMode(at: newPath) : nil
+        let memoryFiles = usesPersistentCache ? nil : await DirectoryContentCache.shared.lookup(newPath, showHidden: showHidden)?.files
+        let (storedFiles, mode) = await (diskFiles, savedMode)
+        let files = storedFiles ?? memoryFiles
         await DirectorySizeService.shared.cancelRequests(under: URL(fileURLWithPath: previousPath))
+        guard directoryNavigationIDs[panel] == navigationID, tabManager.activeTabID == activeTabID else { return }
 
         rememberCurrentSelection(for: panel)
         updateKnownDirectoryPath(URL(fileURLWithPath: newPath), for: panel, displayPath: displayPath)
+        if let mode { tabManager.setActiveViewMode(mode, rememberForDirectory: false) }
         setSelectedFile(nil, for: panel)
         multiSelectionManager?.resetAnchor(for: panel)
 
         if Self.isMountedVolumeRootPath(newPath) {
             log.info("[Navigate] \(panel): mounted volume root → background refresh")
 
-            if let cached {
-                log.info("[Navigate] \(panel): mounted volume cache HIT (\(cached.files.count) items, stale=\(cached.isStale))")
-                if panel == .left {
-                    displayedLeftFiles = cached.files
-                } else {
-                    displayedRightFiles = cached.files
-                }
-                if let file = firstRealFile(in: cached.files) {
-                    setSelectedFile(file, for: panel)
-                }
-                restoreRememberedSelection(in: newPath, on: panel)
-            }
+            if let files { showCachedDirectory(files, at: newPath, on: panel) }
 
             let spinnerTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(200))
-                if !Task.isCancelled { navigatingPanel = panel }
+                if !Task.isCancelled, directoryNavigationIDs[panel] == navigationID { navigatingPanel = panel }
             }
 
             Task { [weak self] in
                 guard let self else { return }
                 defer {
                     spinnerTask.cancel()
-                    Task { @MainActor in
-                        if self.navigatingPanel == panel {
-                            self.navigatingPanel = nil
-                        }
+                    if self.directoryNavigationIDs[panel] == navigationID, self.navigatingPanel == panel {
+                        self.navigatingPanel = nil
                     }
                 }
 
+                guard self.directoryNavigationIDs[panel] == navigationID else { return }
                 await self.scanner.clearCooldown(for: panel)
+                guard self.directoryNavigationIDs[panel] == navigationID else { return }
                 await self.setScannerDirectoryAndRefresh(newPath, for: panel, force: true)
-                guard PathUtils.areEqual(self.path(for: panel), newPath) else { return }
+                guard self.directoryNavigationIDs[panel] == navigationID, PathUtils.areEqual(self.path(for: panel), newPath) else { return }
                 let files = self.displayedFiles(for: panel)
                 if !files.isEmpty || Self.isReadableDirectory(newPath) {
                     log.info("[Navigate] \(panel): mounted volume refresh completed, \(files.count) files")
@@ -93,29 +102,17 @@ extension AppState {
             return
         }
 
-        // --- Instant cache hit: show stale listing immediately, refresh in bg ---
-        if let cached {
-            log.info("[Navigate] \(panel): cache HIT (\(cached.files.count) items, stale=\(cached.isStale))")
-            if panel == .left { displayedLeftFiles = cached.files } else { displayedRightFiles = cached.files }
-            if let f = firstRealFile(in: cached.files) { setSelectedFile(f, for: panel) }
-            restoreRememberedSelection(in: newPath, on: panel)
-            // Let a quick tab switch finish before refreshing a fresh cached listing.
-            let isCachedListingStale = cached.isStale
+        if let files {
+            if navigatingPanel == panel { navigatingPanel = nil }
+            setLoading(panel, false)
+            AutoFitScheduler.shared.setLoading(false, panel: panel, appState: self)
+            if usesPersistentCache { tabManager.rememberActiveDirectoryMode() }
+            showCachedDirectory(files, at: newPath, on: panel)
             Task { [weak self] in
-                guard let self else { return }
-                if !isCachedListingStale {
-                    do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-                }
-                guard PathUtils.areEqual(self.path(for: panel), newPath) else { return }
+                guard let self, self.directoryNavigationIDs[panel] == navigationID else { return }
                 await self.scanner.clearCooldown(for: panel)
+                guard self.directoryNavigationIDs[panel] == navigationID else { return }
                 await self.setScannerDirectoryAndRefresh(newPath, for: panel, force: true)
-                guard PathUtils.areEqual(self.path(for: panel), newPath) else { return }
-                // store fresh data in cache
-                let fresh = self.displayedFiles(for: panel)
-                if !fresh.isEmpty {
-                    await DirectoryContentCache.shared.store(path: newPath, files: fresh, showHidden: showHidden)
-                    self.restoreRememberedSelection(in: newPath, on: panel)
-                }
             }
             return
         }
@@ -123,20 +120,24 @@ extension AppState {
         // --- Cache miss: scan with spinner + retry ---
         beginPanelNavigationLoading(for: panel)
         defer {
-            navigatingPanel = nil
-            setLoading(panel, false)
-            AutoFitScheduler.shared.setLoading(false, panel: panel, appState: self)
+            if directoryNavigationIDs[panel] == navigationID {
+                navigatingPanel = nil
+                setLoading(panel, false)
+                AutoFitScheduler.shared.setLoading(false, panel: panel, appState: self)
+            }
         }
         let maxAttempts = 3
         for attempt in 1...maxAttempts {
             await scanner.clearCooldown(for: panel)
+            guard directoryNavigationIDs[panel] == navigationID else { return }
             await setScannerDirectoryAndRefresh(newPath, for: panel)
-            await MainActor.run {}
+            guard directoryNavigationIDs[panel] == navigationID else { return }
             let files = displayedFiles(for: panel)
             if !files.isEmpty && PathUtils.areEqual(path(for: panel), newPath) {
                 log.info("[Navigate] \(panel): SUCCESS on attempt \(attempt), \(files.count) files")
                 await DirectoryContentCache.shared.store(path: newPath, files: files, showHidden: showHidden)
                 restoreRememberedSelection(in: newPath, on: panel)
+                if usesPersistentCache { tabManager.rememberActiveDirectoryMode() }
                 return
             }
             if PathUtils.areEqual(path(for: panel), newPath),
@@ -145,6 +146,7 @@ extension AppState {
                 log.info("[Navigate] \(panel): empty but readable dir accepted (attempt \(attempt))")
                 await DirectoryContentCache.shared.store(path: newPath, files: files, showHidden: showHidden)
                 restoreRememberedSelection(in: newPath, on: panel)
+                if usesPersistentCache { tabManager.rememberActiveDirectoryMode() }
                 return
             }
             if PathUtils.areEqual(path(for: panel), newPath),
@@ -157,7 +159,7 @@ extension AppState {
             if attempt < maxAttempts {
                 log.warning("[Navigate] \(panel): attempt \(attempt) got 0 files, retrying in 1s...")
                 try? await Task.sleep(for: .seconds(1))
-                if !PathUtils.areEqual(path(for: panel), newPath) {
+                if directoryNavigationIDs[panel] != navigationID || !PathUtils.areEqual(path(for: panel), newPath) {
                     log.info("[Navigate] \(panel): path changed externally, aborting retry")
                     return
                 }
@@ -172,6 +174,15 @@ extension AppState {
                 Self.showNavFailAlert(path: newPath, panel: panel)
             }
         }
+    }
+
+    // MARK: - Publish cached rows using the current panel sort
+    func showCachedDirectory(_ files: [CustomFile], at path: String, on panel: FavPanelSide) {
+        let sorted = applySorting(files)
+        if panel == .left { displayedLeftFiles = sorted } else { displayedRightFiles = sorted }
+        setSelectedFile(firstRealFile(in: sorted), for: panel)
+        restoreRememberedSelection(in: path, on: panel)
+        log.info("[Navigate] \(panel): displayed \(sorted.count) cached rows for '\(path)'")
     }
 
     // MARK: - Remote directory navigation (extracted for clean code)

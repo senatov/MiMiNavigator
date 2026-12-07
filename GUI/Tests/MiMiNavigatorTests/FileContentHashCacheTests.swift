@@ -1,4 +1,6 @@
+import CacheKit
 import CryptoKit
+import FileModelKit
 import Foundation
 import Testing
 
@@ -180,5 +182,46 @@ struct JunkScanSafetyTests {
         #expect(JunkScanEngine.isEligibleEmptyFolder(folder))
         try Data("keep".utf8).write(to: folder.appendingPathComponent("keep.txt"))
         #expect(!JunkScanEngine.isEligibleEmptyFolder(folder))
+    }
+}
+
+// MARK: - Recent directory cache tests
+struct RecentDirectoryCacheTests {
+    // MARK: - Reopen a persisted listing and reject changed directories
+    @Test func restoresRowsAcrossStoreInstancesAndRejectsDirectoryChanges() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let directory = root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = root.appendingPathComponent("cache.sqlite")
+        let writer = RecentDirectoryCache(store: try PersistentCacheStore(databaseURL: database))
+        let file = directory.appendingPathComponent("a.jpg")
+        try Data([1, 2, 3]).write(to: file)
+        let source = CustomFile(path: file.path)
+        let stamp = try #require(RecentDirectoryCache.Stamp(directory.path))
+        await writer.storeListing([DirectoryListingRow(file: source)], at: directory.path, showHidden: false, stamp: stamp, scannedAt: Date())
+        await writer.rememberViewMode(.thumbnail, at: directory.path)
+        let reader = RecentDirectoryCache(store: try PersistentCacheStore(databaseURL: database))
+        let cached = try #require(await reader.listing(at: directory.path, showHidden: false)?.first)
+        #expect(cached.id == source.id)
+        #expect(cached.sizeInBytes == 3)
+        #expect(cached.modifiedDate == source.modifiedDate)
+        #expect(await reader.listing(at: directory.path, showHidden: true) == nil)
+        try FileManager.default.moveItem(at: file, to: directory.appendingPathComponent("b.jpg"))
+        #expect(await reader.listing(at: directory.path, showHidden: false) == nil)
+        #expect(await reader.viewMode(at: directory.path) == .thumbnail)
+    }
+
+    // MARK: - Reject expired listings even when their directory still matches
+    @Test func expiresListingAfterThreeDays() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let directory = root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let database = root.appendingPathComponent("cache.sqlite")
+        let cache = RecentDirectoryCache(store: try PersistentCacheStore(databaseURL: database))
+        let stamp = try #require(RecentDirectoryCache.Stamp(directory.path))
+        await cache.storeListing([], at: directory.path, showHidden: false, stamp: stamp, scannedAt: Date().addingTimeInterval(-259_201))
+        #expect(await cache.listing(at: directory.path, showHidden: false) == nil)
     }
 }

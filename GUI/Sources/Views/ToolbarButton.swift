@@ -150,7 +150,7 @@ private struct TooltipFrameKey: PreferenceKey {
 }
 
 extension View {
-    fileprivate func fastTooltip(_ text: String) -> some View {
+    func fastTooltip(_ text: String) -> some View {
         modifier(FastTooltip(text: text))
     }
 }

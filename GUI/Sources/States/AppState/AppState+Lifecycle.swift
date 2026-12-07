@@ -26,14 +26,23 @@ extension AppState {
         StatePersistence.restoreTabs(into: self)
         syncPanelPathsToRestoredTabs()
         StatePersistence.restoreSorting(into: self)
-        if let cached = PanelStartupCache.shared.load(forLeftPath: leftPath, rightPath: rightPath) {
-            displayedLeftFiles = cached.left
-            displayedRightFiles = cached.right
-            setSelectedFile(firstRealFile(in: cached.left), for: .left)
-            setSelectedFile(firstRealFile(in: cached.right), for: .right)
-            log.info("[AppState] startup cache applied: L=\(cached.left.count) R=\(cached.right.count)")
-        }
         Task { @MainActor in
+            let showHidden = UserPreferences.shared.snapshot.showHiddenFiles
+            let initialLeftPath = leftPath
+            let initialRightPath = rightPath
+            async let left = RecentDirectoryCache.shared.listing(at: initialLeftPath, showHidden: showHidden)
+            async let right = RecentDirectoryCache.shared.listing(at: initialRightPath, showHidden: showHidden)
+            let (cachedLeft, cachedRight) = await (left, right)
+            if let cachedLeft, leftPath == initialLeftPath, directoryNavigationIDs[.left] == nil,
+               !archiveState(for: .left).isInsideArchive {
+                showCachedDirectory(cachedLeft, at: initialLeftPath, on: .left)
+            }
+            if let cachedRight, rightPath == initialRightPath, directoryNavigationIDs[.right] == nil,
+               !archiveState(for: .right).isInsideArchive {
+                showCachedDirectory(cachedRight, at: initialRightPath, on: .right)
+            }
+            leftTabManager.rememberActiveDirectoryMode()
+            rightTabManager.rememberActiveDirectoryMode()
             await setScannerDirectory(leftPath, for: .left)
             await setScannerDirectory(rightPath, for: .right)
             await scanner.startMonitoring()
@@ -43,12 +52,6 @@ extension AppState {
             if self[panel: .left].selectedFile == nil {
                 setSelectedFile(firstRealFile(in: displayedLeftFiles), for: .left)
             }
-            PanelStartupCache.shared.save(
-                leftPath: leftPath,
-                rightPath: rightPath,
-                leftFiles: displayedLeftFiles,
-                rightFiles: displayedRightFiles
-            )
             startConfigurationAutosave()
             log.info("[AppState] initialize() async scan complete")
         }
@@ -82,9 +85,6 @@ extension AppState {
         UserPreferences.shared.synchronize()
         MiMiDefaults.shared.synchronize()
         StatePersistence.saveBeforeExit(from: self)
-        PanelStartupCache.shared.save(
-            leftPath: leftPath, rightPath: rightPath,
-            leftFiles: displayedLeftFiles, rightFiles: displayedRightFiles)
     }
 
     private func configurationAutosaveFingerprint() -> String {

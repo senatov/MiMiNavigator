@@ -40,6 +40,8 @@ extension DualDirectoryScanner {
         defer { DiagnosticActivity.shared.end(activity, outcome: outcome) }
         do {
             let attemptStart = Date()
+            let isInsideArchive = await MainActor.run { appState.archiveState(for: context.side).isInsideArchive }
+            let stamp = isInsideArchive ? nil : RecentDirectoryCache.Stamp(url.path)
             let sorted = try await scanAndSortDirectory(
                 at: url,
                 side: context.side,
@@ -68,7 +70,15 @@ extension DualDirectoryScanner {
                 log.info("[Scan] publish skipped: app is terminating for \(context.side)")
                 return .stop
             }
+            let rows = stamp.map { _ in sorted.map(DirectoryListingRow.init(file:)) }
             await publishScanResult(sorted, url: url, scanDuration: scanDuration, context: context)
+            if let stamp, let rows {
+                let showHidden = context.showHidden
+                Task(priority: .utility) {
+                    await RecentDirectoryCache.shared.storeListing(
+                        rows, at: url.path, showHidden: showHidden, stamp: stamp, scannedAt: attemptStart)
+                }
+            }
             outcome = "published"
             return .stop
         } catch is CancellationError {

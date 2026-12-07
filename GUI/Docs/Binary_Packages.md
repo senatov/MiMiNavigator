@@ -73,7 +73,8 @@ and open-source products without duplicating their implementation. Most current
 wrappers download checksum-pinned archives hosted as MiMiNavigator release assets.
 The public wrapper manifests specify the current archive URLs and checksums.
 They currently point to [`kits-9fcb9a8a53d70322`](https://github.com/senatov/MiMiNavigator/releases/tag/kits-9fcb9a8a53d70322).
-A clean checkout can resolve these ZIPs without the private source repository.
+A clean checkout can resolve these ZIPs without the private source repository. ScannerKit and FileModelKit use
+checked-in XCFrameworks while their updated release archives are pending.
 
 To publish a replacement artifact set:
 

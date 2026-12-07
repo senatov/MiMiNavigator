@@ -1,0 +1,581 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+// swift-module-flags: -target arm64-apple-macosx27.0 -enable-objc-interop -enable-library-evolution -language-mode 6 -O -module-name FileModelKit -package-name work
+// swift-module-flags-ignorable:  -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.4
+import AppKit
+import CoreServices
+import CoreTransferable
+import Foundation
+import LogKit
+import Swift
+import UniformTypeIdentifiers
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+public enum ArchiveExtensions {
+  public static let all: Swift::Set<Swift::String>
+  public static func isArchive(_ ext: Swift::String) -> Swift::Bool
+  public static let opaqueByDefault: Swift::Set<Swift::String>
+  public static func isBrowsableArchive(_ ext: Swift::String) -> Swift::Bool
+  public static func isCompoundArchive(_ filename: Swift::String) -> Swift::Bool
+  public static let categories: [(group: Swift::String, extensions: [Swift::String])]
+}
+public enum CloudShortLinkTokenProvider {
+  public static var tinyURLAPIToken: Swift::String {
+    get
+  }
+}
+extension FileModelKit::CustomFile {
+  public static func formatBytes(_ count: Swift::Int64) -> Swift::String
+  public static func formatDate(_ date: Foundation::Date) -> Swift::String
+  final public var isAppBundle: Swift::Bool {
+    get
+  }
+  final public var fileSizeFormatted: Swift::String {
+    get
+  }
+  final public var appBundleSizeFormatted: Swift::String {
+    get
+  }
+  final public var fileTypeDisplay: Swift::String {
+    get
+  }
+  final public var modifiedDateFormatted: Swift::String {
+    get
+  }
+  final public var fileObjTypEnum: Swift::String {
+    get
+  }
+  final public var permissionsFormatted: Swift::String {
+    get
+  }
+  final public var ownerFormatted: Swift::String {
+    get
+  }
+  final public var kindFormatted: Swift::String {
+    get
+  }
+  final public var childCountValue: Swift::Int {
+    get
+  }
+  final public var creationDateFormatted: Swift::String {
+    get
+  }
+  final public var lastOpenedFormatted: Swift::String {
+    get
+  }
+  final public var dateAddedFormatted: Swift::String {
+    get
+  }
+  final public var groupNameFormatted: Swift::String {
+    get
+  }
+  final public var finderTagsFormatted: Swift::String {
+    get
+  }
+}
+extension FileModelKit::CustomFile : CoreTransferable::Transferable {
+  public static var transferRepresentation: some CoreTransferable::TransferRepresentation {
+    get
+  }
+  public typealias Representation = @_opaqueReturnTypeOf("$s12FileModelKit06CustomA0C22transferRepresentationQrvpZ", 0) __
+}
+final public class CustomFile : Swift::Identifiable, Swift::Equatable, Swift::Hashable, @unchecked Swift::Sendable {
+  final public let id: Swift::String
+  final public let nameStr: Swift::String
+  final public let nameCompareKey: Swift::String
+  final public let pathStr: Swift::String
+  final public let urlValue: Foundation::URL
+  final public let isDirectory: Swift::Bool
+  final public let isSymbolicLink: Swift::Bool
+  final public let isSymbolicDirectory: Swift::Bool
+  final public let isAlias: Swift::Bool
+  @frozen public enum FileSecurityState : Swift::String, Swift::Codable, Swift::Sendable {
+    case normal
+    case restricted
+    case systemProtected
+    case immutable
+    case brokenSymlink
+    case specialDevice
+    public init?(rawValue: Swift::String)
+    public typealias RawValue = Swift::String
+    public var rawValue: Swift::String {
+      get
+    }
+  }
+  final public var securityState: FileModelKit::CustomFile.FileModelKit::FileSecurityState {
+    get
+    set
+    _modify
+  }
+  final public var isRestricted: Swift::Bool {
+    get
+  }
+  final public let sizeInBytes: Swift::Int64
+  final public let modifiedDate: Foundation::Date?
+  final public let fileExtension: Swift::String
+  final public let posixPermissions: Swift::Int16
+  final public let ownerName: Swift::String
+  final public var children: [FileModelKit::CustomFile]? {
+    get
+    set
+    _modify
+  }
+  final public var cachedChildCount: Swift::Int? {
+    get
+    set
+    _modify
+  }
+  final public var childCount: Swift::Int? {
+    get
+    set
+  }
+  final public var sizeVersion: Swift::Int {
+    get
+    set
+    _modify
+  }
+  final public var cachedAppSize: Swift::Int64? {
+    get
+    set
+    _modify
+  }
+  final public var cachedDirectorySize: Swift::Int64? {
+    get
+    set
+    _modify
+  }
+  final public var cachedShallowSize: Swift::Int64? {
+    get
+    set
+    _modify
+  }
+  final public var sizeIsExact: Swift::Bool {
+    get
+    set
+    _modify
+  }
+  final public var displaySize: Swift::Int64 {
+    get
+  }
+  final public var childCountFormatted: Swift::String {
+    get
+  }
+  final public var displaySizeFormatted: Swift::String {
+    get
+  }
+  final public var sizeCalculationStarted: Swift::Bool {
+    get
+    set
+    _modify
+  }
+  final public var hasGeoTag: Swift::Bool {
+    get
+    set
+    _modify
+  }
+  final public let creationDate: Foundation::Date?
+  final public let lastOpenedDate: Foundation::Date?
+  final public let dateAdded: Foundation::Date?
+  final public let finderVersion: Swift::String
+  final public let finderComment: Swift::String
+  final public let finderTags: [Swift::String]
+  final public let groupName: Swift::String
+  final public let archiveSourcePath: Swift::String?
+  final public let archiveInternalPath: Swift::String?
+  final public let isOSHidden: Swift::Bool
+  final public let isParentEntry: Swift::Bool
+  public init(name: Swift::String? = nil, path: Swift::String, children: [FileModelKit::CustomFile]? = nil, isParentEntry: Swift::Bool = false)
+  public static func == (lhs: FileModelKit::CustomFile, rhs: FileModelKit::CustomFile) -> Swift::Bool
+  final public func hash(into hasher: inout Swift::Hasher)
+  public init(remoteItem: FileModelKit::RemoteFileItem)
+  public init(url: Foundation::URL, resourceValues rv: Foundation::URLResourceValues, includeFinderMetadata: Swift::Bool = false)
+  public init(listing row: FileModelKit::DirectoryListingRow)
+  public init(lightweightURL url: Foundation::URL, resourceValues rv: Foundation::URLResourceValues)
+  public init(extractedPath: Swift::String, archiveSourcePath: Swift::String, archiveInternalPath: Swift::String)
+  final public var isHidden: Swift::Bool {
+    get
+  }
+  final public var isOSHiddenOnly: Swift::Bool {
+    get
+  }
+  public static func parentLink(from currentPath: Swift::String) -> FileModelKit::CustomFile
+  final public var isArchiveFile: Swift::Bool {
+    get
+  }
+  final public var isBrowsableArchive: Swift::Bool {
+    get
+  }
+  final public var isFromArchiveSearch: Swift::Bool {
+    get
+  }
+  public typealias ID = Swift::String
+  @objc deinit
+  final public var hashValue: Swift::Int {
+    get
+  }
+}
+extension FileModelKit::CustomFile : nonisolated Observation::Observable {
+}
+public struct DirectoryCacheEntry : Swift::Sendable {
+  public let path: Swift::String
+  public let files: [FileModelKit::CustomFile]
+  public let timestamp: Foundation::Date
+  public init(path: Swift::String, files: [FileModelKit::CustomFile], timestamp: Foundation::Date = .now)
+  public var isStale: Swift::Bool {
+    get
+  }
+}
+public actor DirectoryContentCache {
+  public static let shared: FileModelKit::DirectoryContentCache
+  public init()
+  public func store(path: Swift::String, files: [FileModelKit::CustomFile], showHidden: Swift::Bool = false)
+  public func lookup(_ path: Swift::String, showHidden: Swift::Bool = false) -> FileModelKit::DirectoryCacheEntry?
+  public func invalidate(_ path: Swift::String)
+  public func invalidateForHiddenToggle()
+  public func clearAll()
+  @objc deinit
+  @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency::UnownedSerialExecutor {
+    get
+  }
+}
+public struct DirectoryListingRow : Swift::Codable, Swift::Sendable {
+  public init(file: FileModelKit::CustomFile)
+  public func encode(to encoder: any Swift::Encoder) throws
+  public init(from decoder: any Swift::Decoder) throws
+}
+@frozen public enum FavPanelSide : Swift::String, Swift::Codable, Swift::Sendable, Swift::CaseIterable {
+  case left
+  case right
+  public init(from favPanel: FileModelKit::FavPanelSide)
+  public var opposite: FileModelKit::FavPanelSide {
+    get
+  }
+  public var toFavPanelSide: FileModelKit::FavPanelSide {
+    get
+  }
+  public init?(rawValue: Swift::String)
+  public typealias AllCases = [FileModelKit::FavPanelSide]
+  public typealias RawValue = Swift::String
+  nonisolated public static var allCases: [FileModelKit::FavPanelSide] {
+    get
+  }
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public actor FileCache {
+  public static let shared: FileModelKit::FileCache
+  public init()
+  public func updateLeftFiles(_ files: [FileModelKit::CustomFile])
+  public func updateRightFiles(_ files: [FileModelKit::CustomFile])
+  public func getLeftFiles() -> [FileModelKit::CustomFile]
+  public func getRightFiles() -> [FileModelKit::CustomFile]
+  public func clearAll()
+  @objc deinit
+  @_semantics("defaultActor") nonisolated final public var unownedExecutor: _Concurrency::UnownedSerialExecutor {
+    get
+  }
+}
+public enum DetectedFileKind : Swift::String, Swift::Sendable {
+  case pdf
+  case png
+  case jpeg
+  case gif
+  case webp
+  case bmp
+  case tiff
+  case zip
+  case sevenZip
+  case rar
+  case gzip
+  case bzip2
+  case xz
+  case tar
+  case dmg
+  case iso
+  case sqlite
+  case plist
+  case mach_o
+  case elf
+  case shellScript
+  case xml
+  case json
+  case text
+  case unknown
+  public var sfSymbol: Swift::String {
+    get
+  }
+  public init?(rawValue: Swift::String)
+  public typealias RawValue = Swift::String
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public enum FileMagicDetector {
+  public static func detect(url: Foundation::URL) -> FileModelKit::DetectedFileKind
+  public static func invalidateCache(for url: Foundation::URL)
+}
+extension Foundation::FileManager {
+  public var documentsDirectory: Foundation::URL {
+    get
+  }
+  public var cachesDirectory: Foundation::URL {
+    get
+  }
+  public var applicationSupportDirectory: Foundation::URL {
+    get
+  }
+  public var libraryDirectory: Foundation::URL {
+    get
+  }
+  public var downloadsDirectory: Foundation::URL {
+    get
+  }
+  public var desktopDirectory: Foundation::URL {
+    get
+  }
+  public var homeDirectory: Foundation::URL {
+    get
+  }
+  public var musicDirectory: Foundation::URL {
+    get
+  }
+  public var picturesDirectory: Foundation::URL {
+    get
+  }
+  public var moviesDirectory: Foundation::URL {
+    get
+  }
+  public var iCloudDirectory: Foundation::URL? {
+    get
+  }
+  public var oneDriveDirectory: Foundation::URL? {
+    get
+  }
+  public var googleDriveDirectory: Foundation::URL? {
+    get
+  }
+  public var networkDrives: [Foundation::URL] {
+    get
+  }
+  public var allDirectories: [Foundation::URL] {
+    get
+  }
+}
+public enum FileSortingService {
+  public static func sort(_ items: [FileModelKit::CustomFile], by key: FileModelKit::SortKeysEnum, bDirection: Swift::Bool, excludeDirectoriesFromSorting: Swift::Bool = true, directoryNameAscending: Swift::Bool = true) -> [FileModelKit::CustomFile]
+  public static func comesBefore(_ left: FileModelKit::CustomFile, _ right: FileModelKit::CustomFile, by key: FileModelKit::SortKeysEnum, ascending: Swift::Bool, excludeDirectoriesFromSorting: Swift::Bool = true, directoryNameAscending: Swift::Bool = true) -> Swift::Bool
+}
+public enum MediaConversionPreset : Swift::String, Swift::CaseIterable, Swift::Identifiable, Swift::Hashable, Swift::Sendable {
+  case mp4H264VideoToolbox
+  case mp4HEVCVideoToolbox
+  case movProRes
+  case mkvH264VideoToolbox
+  case webmVP9
+  case gifHighQuality
+  case gifFFmpeg
+  case pngFrame
+  case webpImage
+  case mp3Audio
+  case m4aAACAudio
+  case flacAudio
+  case wavAudio
+  case oggVorbisAudio
+  case imagePNG
+  case imageJPEG
+  case imageHEIC
+  case imageTIFF
+  case imageBMP
+  public var id: Swift::String {
+    get
+  }
+  public var targetFormat: FileModelKit::MediaFormat {
+    get
+  }
+  public var title: Swift::String {
+    get
+  }
+  public var subtitle: Swift::String {
+    get
+  }
+  public var systemImage: Swift::String {
+    get
+  }
+  public var requiredTool: FileModelKit::ConversionTool {
+    get
+  }
+  public static func presets(for source: FileModelKit::MediaFormat) -> [FileModelKit::MediaConversionPreset]
+  public static func defaultPreset(for source: FileModelKit::MediaFormat, target: FileModelKit::MediaFormat? = nil) -> FileModelKit::MediaConversionPreset?
+  public func ffmpegOutputArguments(sourceFormat: FileModelKit::MediaFormat) -> [Swift::String]
+  public init?(rawValue: Swift::String)
+  public typealias AllCases = [FileModelKit::MediaConversionPreset]
+  public typealias ID = Swift::String
+  public typealias RawValue = Swift::String
+  nonisolated public static var allCases: [FileModelKit::MediaConversionPreset] {
+    get
+  }
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public enum MediaFormat : Swift::String, Swift::CaseIterable, Swift::Identifiable, Swift::Hashable, Swift::Sendable {
+  case mp4
+  case mov
+  case mkv
+  case avi
+  case webm
+  case wmv
+  case asf
+  case gif
+  case png
+  case jpg
+  case webp
+  case heic
+  case tiff
+  case bmp
+  case mp3
+  case aac
+  case flac
+  case wav
+  case ogg
+  case m4a
+  case wma
+  case tgs
+  case json
+  public var id: Swift::String {
+    get
+  }
+  public var fileExtension: Swift::String {
+    get
+  }
+  public var displayName: Swift::String {
+    get
+  }
+  public var isVideo: Swift::Bool {
+    get
+  }
+  public var isImage: Swift::Bool {
+    get
+  }
+  public var isAudio: Swift::Bool {
+    get
+  }
+  public var isAnimation: Swift::Bool {
+    get
+  }
+  public var systemImage: Swift::String {
+    get
+  }
+  public static func from(extension ext: Swift::String) -> FileModelKit::MediaFormat?
+  public static func targets(for source: FileModelKit::MediaFormat) -> [FileModelKit::MediaFormat]
+  public static func requiredTool(from source: FileModelKit::MediaFormat, to target: FileModelKit::MediaFormat) -> FileModelKit::ConversionTool
+  public static func requiredFFmpegArguments(sourceFormat: FileModelKit::MediaFormat, targetFormat: FileModelKit::MediaFormat) -> [Swift::String]
+  public init?(rawValue: Swift::String)
+  public typealias AllCases = [FileModelKit::MediaFormat]
+  public typealias ID = Swift::String
+  public typealias RawValue = Swift::String
+  nonisolated public static var allCases: [FileModelKit::MediaFormat] {
+    get
+  }
+  public var rawValue: Swift::String {
+    get
+  }
+}
+@frozen public enum ConversionTool : Swift::String, Swift::Sendable {
+  case ffmpeg
+  case gifski
+  case imageIO
+  case lottieAndFFmpeg
+  public var isAvailable: Swift::Bool {
+    get
+  }
+  public static let ffmpegPath: Swift::String
+  public static let gifskiPath: Swift::String
+  public init?(rawValue: Swift::String)
+  public typealias RawValue = Swift::String
+  public var rawValue: Swift::String {
+    get
+  }
+}
+extension Swift::Array where Element : Swift::Hashable {
+  public func deduplicated() -> [Element]
+}
+public enum ParentDirectoryEntry {
+  public static let id: Swift::String
+  public static func make(for currentPath: Swift::String) -> FileModelKit::CustomFile
+  public static func isParentEntry(_ file: FileModelKit::CustomFile) -> Swift::Bool
+  public static func isParentEntryID(_ fileID: Swift::String) -> Swift::Bool
+}
+public struct RemoteFileItem : Swift::Identifiable, Swift::Hashable, Swift::Sendable {
+  public let id: Swift::String
+  public let name: Swift::String
+  public let path: Swift::String
+  public let isDirectory: Swift::Bool
+  public let size: Swift::Int64
+  public let modified: Foundation::Date?
+  public let permissions: Swift::String?
+  public init(name: Swift::String, path: Swift::String, isDirectory: Swift::Bool, size: Swift::Int64 = 0, modified: Foundation::Date? = nil, permissions: Swift::String? = nil)
+  public static func == (a: FileModelKit::RemoteFileItem, b: FileModelKit::RemoteFileItem) -> Swift::Bool
+  public typealias ID = Swift::String
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+extension FileModelKit::RemoteFileItem {
+  public var fileExtension: Swift::String {
+    get
+  }
+  public var formattedSize: Swift::String {
+    get
+  }
+  public var formattedDate: Swift::String {
+    get
+  }
+  public var parentPath: Swift::String {
+    get
+  }
+}
+@frozen public enum SortKeysEnum : Swift::String, Swift::Sendable {
+  case name
+  case date
+  case dateCreated
+  case dateLastOpened
+  case dateAdded
+  case size
+  case type
+  case permissions
+  case owner
+  case group
+  case childCount
+  case finderVersion
+  case finderComment
+  case finderTags
+  public init?(rawValue: Swift::String)
+  public typealias RawValue = Swift::String
+  public var rawValue: Swift::String {
+    get
+  }
+}
+extension FileModelKit::CustomFile.FileModelKit::FileSecurityState : Swift::Equatable {}
+extension FileModelKit::CustomFile.FileModelKit::FileSecurityState : Swift::Hashable {}
+extension FileModelKit::CustomFile.FileModelKit::FileSecurityState : Swift::RawRepresentable {}
+extension FileModelKit::CustomFile.FileModelKit::FileSecurityState : Swift::BitwiseCopyable {}
+extension FileModelKit::FavPanelSide : Swift::Equatable {}
+extension FileModelKit::FavPanelSide : Swift::Hashable {}
+extension FileModelKit::FavPanelSide : Swift::RawRepresentable {}
+extension FileModelKit::FavPanelSide : Swift::BitwiseCopyable {}
+extension FileModelKit::DetectedFileKind : Swift::Equatable {}
+extension FileModelKit::DetectedFileKind : Swift::Hashable {}
+extension FileModelKit::DetectedFileKind : Swift::RawRepresentable {}
+extension FileModelKit::MediaConversionPreset : Swift::RawRepresentable {}
+extension FileModelKit::MediaFormat : Swift::RawRepresentable {}
+extension FileModelKit::ConversionTool : Swift::Equatable {}
+extension FileModelKit::ConversionTool : Swift::Hashable {}
+extension FileModelKit::ConversionTool : Swift::RawRepresentable {}
+extension FileModelKit::ConversionTool : Swift::BitwiseCopyable {}
+extension FileModelKit::SortKeysEnum : Swift::Equatable {}
+extension FileModelKit::SortKeysEnum : Swift::Hashable {}
+extension FileModelKit::SortKeysEnum : Swift::RawRepresentable {}
+extension FileModelKit::SortKeysEnum : Swift::BitwiseCopyable {}

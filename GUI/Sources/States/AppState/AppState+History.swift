@@ -30,7 +30,7 @@ extension AppState {
             if let key = SortKeysEnum(rawValue: snapshot.sortKey) {
                 updateSorting(key: key, ascending: snapshot.sortAscending)
             }
-            tabManager(for: panel).setActiveViewMode(snapshot.viewMode)
+            tabManager(for: panel).setActiveViewMode(snapshot.viewMode, rememberForDirectory: false)
             let targetPath = Self.pathString(for: url)
             if let selectedPath = snapshot.selectedPath {
                 directorySelectionRestore[panel, default: [:]][targetPath] = Self.url(fromPathString: selectedPath)
