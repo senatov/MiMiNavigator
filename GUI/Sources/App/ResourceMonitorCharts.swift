@@ -102,6 +102,7 @@ struct ResourceChartFrameStyle: ViewModifier {
 struct MemoryResourceChart: View {
     let samples: [MemoryGraphSample]
     let tint: Color
+    let lineTint: Color
 
     // MARK: - Body
     var body: some View {
@@ -117,8 +118,8 @@ struct MemoryResourceChart: View {
                     ResourceChartDrawing.bar(context, top: total[index], bottom: active[index].y, size: size, color: ResourceChartDrawing.compressed, emphasized: true)
                 }
             }
-            context.stroke(ResourceChartDrawing.line(total), with: .color(tint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
-            if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: tint) }
+            context.stroke(ResourceChartDrawing.line(total), with: .color(lineTint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
+            if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: lineTint) }
         }
     }
 }
@@ -127,6 +128,7 @@ struct MemoryResourceChart: View {
 struct ThreadResourceChart: View {
     let samples: [ThreadGraphSample]
     let tint: Color
+    let lineTint: Color
 
     // MARK: - Body
     var body: some View {
@@ -141,9 +143,9 @@ struct ThreadResourceChart: View {
                 ResourceChartDrawing.bar(context, top: point, bottom: size.height - 3, size: size, color: color, emphasized: sample.wasDelayed)
                 if sample.wasDelayed { ResourceChartDrawing.marker(context, point: point, color: color) }
             }
-            context.stroke(ResourceChartDrawing.line(points), with: .color(tint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
+            context.stroke(ResourceChartDrawing.line(points), with: .color(lineTint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
             if let last = points.last {
-                let color = samples.last?.wasDelayed == true ? ResourceChartDrawing.delayed : tint
+                let color = samples.last?.wasDelayed == true ? ResourceChartDrawing.delayed : lineTint
                 ResourceChartDrawing.marker(context, point: last, color: color)
             }
         }

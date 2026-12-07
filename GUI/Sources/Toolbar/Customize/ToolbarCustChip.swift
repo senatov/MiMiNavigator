@@ -9,6 +9,7 @@ import SwiftUI
 
 // MARK: - Toolbar Customize Chip
 struct ToolbarCustChip: View {
+    @State private var store = ToolbarStore.shared
     let item: ToolbarItemID
     let isInToolbar: Bool
     let isDragging: Bool
@@ -18,7 +19,7 @@ struct ToolbarCustChip: View {
             Image(systemName: item.systemImage)
                 .font(.system(size: 18, weight: .regular))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.primary)
+                .foregroundStyle(store.iconColor(for: item.colorTarget))
                 .frame(width: 42, height: 36)
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)

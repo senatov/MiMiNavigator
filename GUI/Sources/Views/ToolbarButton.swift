@@ -180,11 +180,12 @@ struct ToolbarToggleButton: View {
     let helpInactive: String
 
     @Binding var isActive: Bool
+    var iconColor: Color? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ToolbarIcon(name: isActive ? activeImage : systemImage, active: isActive)
+            ToolbarIcon(name: isActive ? activeImage : systemImage, active: isActive, color: iconColor)
         }
         .buttonStyle(.borderless)
         .toolbarHoverHighlight()

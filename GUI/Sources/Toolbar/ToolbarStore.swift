@@ -32,6 +32,7 @@ final class ToolbarStore {
 
     /// Set of currently visible item IDs.
     private(set) var visibleIDs: Set<ToolbarItemID>
+    private(set) var iconColorHex: [String: String] = [:]
     var windowWidth: CGFloat = 0
     var labelStyle: ToolbarLabelStyle = .iconOnly { didSet { MiMiDefaults.shared.set(labelStyle.rawValue, forKey: labelStyleKey) } }
 
@@ -45,6 +46,7 @@ final class ToolbarStore {
     private let orderKey      = "com.senatov.MiMiNavigator.toolbar.order"
     private let visibilityKey  = "com.senatov.MiMiNavigator.toolbar.visible"
     private let menuBarKey     = "com.senatov.MiMiNavigator.toolbar.menuBarVisible"
+    private let iconColorsKey   = "com.senatov.MiMiNavigator.toolbar.iconColors"
     private let labelStyleKey  = "com.senatov.MiMiNavigator.toolbar.labelStyle"
 
     // MARK: - Init
@@ -159,10 +161,17 @@ final class ToolbarStore {
         log.info("[Toolbar] reset to defaults")
     }
 
+    // MARK: - Persist a toolbar icon color
+    func setIconColor(_ hex: String?, for id: String) {
+        iconColorHex[id] = hex
+        MiMiDefaults.shared.set(iconColorHex, forKey: iconColorsKey)
+    }
+
     // MARK: - Persistence
 
     private func load() {
         let ud = MiMiDefaults.shared
+        iconColorHex = ud.object(forKey: iconColorsKey) as? [String: String] ?? [:]
         // Load order
         if let rawOrder = ud.array(forKey: orderKey) as? [String] {
             let decoded = rawOrder.compactMap { ToolbarItemID(rawValue: $0) }

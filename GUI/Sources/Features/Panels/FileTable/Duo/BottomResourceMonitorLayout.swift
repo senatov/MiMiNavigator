@@ -7,11 +7,13 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     @ViewBuilder let actions: () -> Actions
 
     private var memoryInterval: Double? {
-        preferences.memoryGraphEnabled ? preferences.snapshot.toolbarMemoryGraphInterval ?? 5 : nil
+        guard preferences.snapshot.resourceGraphsEnabled != false, preferences.memoryGraphEnabled else { return nil }
+        return ResourceGraphPreferences.samplingInterval(preferences.snapshot.toolbarMemoryGraphInterval ?? 5)
     }
 
     private var threadsInterval: Double? {
-        preferences.threadsGraphEnabled ? preferences.snapshot.toolbarThreadsGraphInterval ?? 10 : nil
+        guard preferences.snapshot.resourceGraphsEnabled != false, preferences.threadsGraphEnabled else { return nil }
+        return ResourceGraphPreferences.samplingInterval(preferences.snapshot.toolbarThreadsGraphInterval ?? 10)
     }
 
     // MARK: - Body
@@ -55,17 +57,20 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     private func memoryCard(compact: Bool) -> some View {
         if memoryInterval != nil {
             let tint = preferences.snapshot.memoryGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.footprint
+            let appearance = preferences.snapshot.memoryGraphAppearance ?? ResourceGraphPreferences()
             ResourceMonitorCard(
                 title: "Memory",
                 value: model.memoryLabel,
                 tint: tint,
                 helpText: "MiMiNavigator memory footprint \(model.memoryLabel), compressed \(model.compressedLabel)",
                 compact: compact,
+                appearance: appearance,
                 scale: 0...ResourceChartScale.memoryCeiling(model.memoryHistory),
                 detail: model.memoryHistory.last.map { $0.compressed > 0 } == true ? "↓ \(model.compressedLabel)" : nil,
                 detailTint: ResourceChartDrawing.compressed
             ) {
-                MemoryResourceChart(samples: model.memoryHistory, tint: tint)
+                MemoryResourceChart(samples: model.memoryHistory, tint: tint,
+                                    lineTint: appearance.lineColorHex.flatMap { Color(hex: $0) } ?? tint)
             }
         } else {
             Color.clear.frame(height: 0).allowsHitTesting(false)
@@ -77,6 +82,7 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     private func threadsCard(compact: Bool) -> some View {
         if threadsInterval != nil {
             let tint = preferences.snapshot.threadsGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.threads
+            let appearance = preferences.snapshot.threadsGraphAppearance ?? ResourceGraphPreferences()
             let delayed = model.threadHistory.last?.wasDelayed == true
             ResourceMonitorCard(
                 title: "Threads",
@@ -84,11 +90,13 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
                 tint: tint,
                 helpText: "MiMiNavigator threads \(model.threadLabel)" + (delayed ? ", main queue delay detected" : ""),
                 compact: compact,
+                appearance: appearance,
                 scale: ResourceChartScale.threadBounds(model.threadHistory.map(\.count)),
                 detail: delayed ? "Stall" : nil,
                 detailTint: ResourceChartDrawing.delayed
             ) {
-                ThreadResourceChart(samples: model.threadHistory, tint: tint)
+                ThreadResourceChart(samples: model.threadHistory, tint: tint,
+                                    lineTint: appearance.lineColorHex.flatMap { Color(hex: $0) } ?? tint)
             }
         } else {
             Color.clear.frame(height: 0).allowsHitTesting(false)

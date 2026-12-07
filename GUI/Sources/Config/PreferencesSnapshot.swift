@@ -27,6 +27,9 @@ struct PreferencesSnapshot: Codable, Sendable {
     var showHiddenFiles: Bool
     var showExtensions: Bool
     var autoFitColumnsOnNavigate: Bool
+    var resourceGraphsEnabled: Bool?
+    var memoryGraphAppearance: ResourceGraphPreferences?
+    var threadsGraphAppearance: ResourceGraphPreferences?
     var memoryGraphEnabled: Bool?
     var threadsGraphEnabled: Bool?
     var memoryGraphColorHex: String?

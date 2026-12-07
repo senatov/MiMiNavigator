@@ -44,6 +44,7 @@ struct AppToolbarContent: ToolbarContent {
                                 ToolbarActionButton.performAction(item, app: app, appState: appState)
                             } label: {
                                 Label(item.label, systemImage: item.systemImage)
+                                    .foregroundStyle(store.iconColor(for: item.colorTarget))
                             }
                         }
                     } label: {
@@ -132,7 +133,7 @@ private struct ToolbarActionButton: View {
         .buttonStyle(MailToolbarButtonStyle(isHovered: isHovered))
         .onHover { isHovered = $0 }
         .accessibilityLabel(item.label)
-        .foregroundStyle(Color(nsColor: item.glyphColor))
+        .foregroundStyle(store.iconColor(for: item.colorTarget))
         .help(item.helpText)
         .accessibilityValue(item == .hiddenFiles || item == .preview ? (isActive ? "On" : "Off") : "")
     }
@@ -256,33 +257,19 @@ struct TopToolbarSurface: View {
     }
 }
 
-// MARK: - Toolbar glyph colors
-private extension ToolbarItemID {
-    var glyphColor: NSColor {
-        switch self {
-        case .refresh, .findFiles, .menuBarToggle: .systemBlue
-        case .hiddenFiles, .compare, .multiRename: .systemIndigo
-        case .swapPanels, .network: .systemTeal
-        case .connectServer, .preview: .systemPurple
-        case .feedback: .systemPink
-        case .settings, .memory, .threads, .buildInfo: .labelColor
-        }
-    }
-}
-
 // MARK: - View Mode Toolbar Item
 private struct ViewModeToolbarItem: View {
     let appState: AppState
+    @State private var store = ToolbarStore.shared
 
     var body: some View {
         let tabManager = appState.tabManager(for: appState.focusedPanel)
         HStack(spacing: 2) {
-            ToolbarViewModeButton(title: "List view", icon: "list.bullet", tint: .systemBlue,
-                                  selected: tabManager.activeViewMode == .list) { tabManager.setActiveViewMode(.list) }
-            ToolbarViewModeButton(title: "Thumbnail view", icon: "square.grid.2x2", tint: .systemPurple,
-                                  selected: tabManager.activeViewMode == .thumbnail) { tabManager.setActiveViewMode(.thumbnail) }
-            ToolbarViewModeButton(title: "Tree view", icon: "list.bullet.indent", tint: .systemTeal,
-                                  selected: tabManager.activeViewMode == .tree) { tabManager.setActiveViewMode(.tree) }
+            ForEach(PanelViewMode.allCases, id: \.self) { mode in
+                let target = mode.toolbarColorTarget
+                ToolbarViewModeButton(title: target.title, icon: target.icon, tint: store.iconColor(for: target),
+                                      selected: tabManager.activeViewMode == mode) { tabManager.setActiveViewMode(mode) }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("File view mode")
@@ -299,7 +286,7 @@ private struct ViewModeToolbarItem: View {
 private struct ToolbarViewModeButton: View {
     let title: String
     let icon: String
-    let tint: NSColor
+    let tint: Color
     let selected: Bool
     let action: () -> Void
     @State private var hovered = false
@@ -308,10 +295,10 @@ private struct ToolbarViewModeButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: selected ? .semibold : .medium))
-                .foregroundStyle(Color(nsColor: tint))
+                .foregroundStyle(tint)
                 .frame(width: 34, height: 28)
                 .background {
-                    Capsule().fill(Color(nsColor: tint).opacity(selected ? 0.18 : 0))
+                    Capsule().fill(tint.opacity(selected ? 0.18 : 0))
                 }
                 .contentShape(Rectangle())
         }

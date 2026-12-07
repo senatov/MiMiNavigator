@@ -9,6 +9,7 @@ import SwiftUI
 
 // MARK: - Palette Cell
 struct ToolbarCustPaletteCell: View {
+    @State private var store = ToolbarStore.shared
     let item: ToolbarItemID
     let isVisible: Bool
     let onToggle: () -> Void
@@ -19,7 +20,7 @@ struct ToolbarCustPaletteCell: View {
                 Image(systemName: item.systemImage)
                     .font(.system(size: 19, weight: .regular))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(isVisible ? Color.primary : Color.secondary)
+                    .foregroundStyle(store.iconColor(for: item.colorTarget))
                     .frame(width: 42, height: 38)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.primary.opacity(0.12)))

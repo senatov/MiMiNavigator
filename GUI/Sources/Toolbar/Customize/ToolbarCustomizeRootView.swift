@@ -98,7 +98,7 @@ struct ToolbarCustomizeRootView: View {
             HStack(spacing: 10) {
                 Image(systemName: "menubar.rectangle")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(store.menuBarVisible ? DialogColors.accent : Color.secondary.opacity(0.6))
+                    .foregroundStyle(store.iconColor(for: ToolbarItemID.menuBarToggle.colorTarget))
                     .frame(width: 24, height: 24)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -174,6 +174,7 @@ struct ToolbarCustomizeRootView: View {
             Button("Use Default Set") { showResetConfirm = true }
                 .buttonStyle(.plain)
                 .font(.system(size: 11))
+            ToolbarIconColorEditor()
             Spacer()
             Button("Done") {
                 log.debug("[ToolbarCustomize] Done action invoked")

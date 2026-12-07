@@ -112,29 +112,35 @@ struct ResourceMonitorCard<Chart: View>: View {
     let tint: Color
     let helpText: String
     let compact: Bool
+    let appearance: ResourceGraphPreferences
     let scale: ClosedRange<Double>
     var detail: String? = nil
     var detailTint: Color = .secondary
     @ViewBuilder let chart: () -> Chart
 
+    private var valueSize: Double { (appearance.valueSize ?? 26) * (compact ? 20.0 / 26 : 1) }
+    private var captionSize: Double { (appearance.captionSize ?? 10) - (compact ? 1 : 0) }
+    private var valueTint: Color { appearance.valueColorHex.flatMap { Color(hex: $0) } ?? .primary }
+    private var captionTint: Color? { appearance.captionColorHex.flatMap { Color(hex: $0) } }
+
     // MARK: - Body
     var body: some View {
         chart()
             .frame(maxWidth: .infinity)
-            .frame(height: compact ? 42 : 48)
+            .frame(height: max(compact ? 42 : 48, valueSize + captionSize + 8))
             .overlay(alignment: .leading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
-                        .font(.system(size: compact ? 9 : 10, weight: .medium))
-                        .foregroundStyle(tint.opacity(0.80))
+                        .font(.system(size: captionSize, weight: .medium))
+                        .foregroundStyle((captionTint ?? tint).opacity(0.80))
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(value)
-                            .font(.system(size: compact ? 20 : 26, weight: .light, design: .rounded))
+                            .font(.system(size: valueSize, weight: .light, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(Color.primary.opacity(0.66))
+                            .foregroundStyle(valueTint.opacity(0.66))
                         if let detail {
                             Text(detail)
-                                .font(.system(size: compact ? 9 : 11, weight: .medium))
+                                .font(.system(size: captionSize + (compact ? 0 : 1), weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(detailTint.opacity(0.88))
                         }
@@ -153,9 +159,9 @@ struct ResourceMonitorCard<Chart: View>: View {
                         Spacer(minLength: 0)
                         Text(scale.lowerBound, format: .number.precision(.fractionLength(0)))
                     }
-                    .font(.system(size: 8))
+                    .font(.system(size: captionSize - 2))
                     .monospacedDigit()
-                    .foregroundStyle(Color.primary.opacity(0.60))
+                    .foregroundStyle((captionTint ?? .primary).opacity(0.60))
                     .padding(.vertical, 3)
                     .padding(.trailing, 5)
                     .allowsHitTesting(false)

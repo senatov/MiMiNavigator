@@ -285,7 +285,8 @@ struct MiMiNavigatorApp: App {
                     activeImage: "menubar.rectangle",
                     helpActive: "Hide menu bar",
                     helpInactive: "Show menu bar",
-                    isActive: Binding(get: { ToolbarStore.shared.menuBarVisible }, set: { _ in })
+                    isActive: Binding(get: { ToolbarStore.shared.menuBarVisible }, set: { _ in }),
+                    iconColor: ToolbarStore.shared.iconColorHex[ToolbarItemID.menuBarToggle.rawValue].flatMap { Color(hex: $0) }
                 ) {
                     ToolbarStore.shared.menuBarVisible.toggle()
                 }
