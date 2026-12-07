@@ -119,3 +119,6 @@ timeline.xctimeline
 Packages/
 .spm-checkouts
 *.xcbkptlist
+
+# Python bytecode
+__pycache__/

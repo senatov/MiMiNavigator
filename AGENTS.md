@@ -8,7 +8,7 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and S
 2. **NEVER add AI signatures in code** — No AI attribution comments or markers
 3. **Always run `Scripts/git_cleanup.zsh`** before any git commit
 4. **Use zsh only** — Never bash or default shell for MiMiNavigator work
-5. **Commit Packages/** submodule changes separately (cd into Packages dir first)
+5. **Commit Packages/** changes in the private MiMiKits repository separately (cd into Packages dir first)
 6. **Git commit messages**: short English, lowercase, no slangy
 
 ## 🎯 Development Guidelines
@@ -61,7 +61,7 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and S
 
 ### Private MiMiKits workflow
 - Put reusable domain and service fixes in the owning package under `Packages/`; do not duplicate them in the application as a binary-package workaround.
-- After changing private package sources, run `zsh Scripts/rebuild_private_kits.zsh`. It rebuilds the XCFramework artifacts and compiles a source-free verification copy of MiMiNavigator against those exact binaries.
+- After committing private package source changes, update `Scripts/BinaryPackages/MiMiKits.revision` to that commit and run `zsh Scripts/rebuild_private_kits.zsh`. It rebuilds the XCFramework artifacts and compiles a source-free verification copy of MiMiNavigator against those exact binaries.
 - Treat a normal app build against the checked-in remote wrappers as insufficient evidence for uncommitted MiMiKits changes.
 - Keep `Packages/` and the main repository changes separate for review and commit them separately under the Git rule above.
 
@@ -133,7 +133,7 @@ GUI/Sources/
 ├── HotKeys/            # Keyboard shortcuts
 └── Settings/           # Preferences UI
 
-Packages/               # git submodule → github.com/senatov/MiMiKits
+Packages/               # ignored maintainer checkout of github.com/senatov/MiMiKits
 ├── ArchiveKit/
 ├── FavoritesKit/
 ├── FileModelKit/       # CustomFile model
@@ -169,7 +169,7 @@ zsh Scripts/stamp_version.zsh
 - **Over-Engineering**: Adding "defensive" code not requested. Three similar lines > premature abstraction
 - **Guessing Before Reading**: Always read the file before suggesting changes
 - **Wrong shell**: Must use zsh, not bash
-- **Forgetting Packages/**: Submodule changes need separate commit
+- **Forgetting Packages/**: Private source changes need a separate commit and an updated MiMiKits revision pin
 - **Firmlinks**: Never trust `URL.resourceValues` for `/tmp`, `/var`, `/etc` — use FileManager fallback
 - **Scanner race conditions**: Always call `scanner.clearCooldown(for:)` before explicit `refreshFiles` after file operations
 - **Panel detection**: When both panels show same directory, `panelForPath` is ambiguous — pass `panel: PanelSide` explicitly

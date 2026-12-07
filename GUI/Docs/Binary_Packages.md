@@ -35,17 +35,23 @@ UI presentation and interaction policies.
 
 ## Maintainer build
 
-On the maintainer's Mac, with the private `Packages` checkout present:
+On the maintainer’s Mac, with Git access to the private MiMiKits repository:
 
 ```zsh
 zsh Scripts/rebuild_private_kits.zsh
 ```
 
-This single entry point rebuilds the private XCFrameworks from the current
-`Packages` sources and then compiles an isolated, source-free copy of
-MiMiNavigator against those exact local artifacts. Use it after every private-kit
-change; a normal application build still resolves the checked-in published
-binary wrappers and cannot validate an unpublished library modification.
+This entry point rebuilds the private XCFrameworks from the exact commit in
+`Scripts/BinaryPackages/MiMiKits.revision`, then compiles an isolated, source-free
+copy of MiMiNavigator against those artifacts. It uses the local Git object if
+available, or fetches the commit into an ignored bare repository. The active
+branch and local edits in `Packages` are left untouched.
+
+To incorporate a private-kit change, commit it in MiMiKits and update
+`MiMiKits.revision` with that full hash before rebuilding. Make the source commit
+available on the private remote before distributing the corresponding app
+revision so other maintainers can fetch it. Normal app builds use the checked-in
+binary wrappers.
 
 The builder stages sources under ignored `build/binary-packages/work`, enables
 library evolution for private modules, and packages only each module's own object
@@ -57,8 +63,8 @@ Artifacts are in `build/binary-packages/artifacts`. `build-info.json` records th
 compiler, source revision, source-content digest, and archive-set identifier.
 The archive digest determines an immutable `kits-<identifier>` release tag.
 Changing an archive requires a new identifier and regenerated SPM checksums.
-The source revision may have local changes; the source digest records the staged
-Swift source content actually built.
+The source revision identifies the commit used to stage the source. Verification
+and wrapper generation reject artifacts that report a different revision.
 
 The verification script copies tracked application files into an isolated folder,
 omits `Packages` and `.gitmodules`, extracts the distributable ZIP archives, generates local binary package wrappers, and
@@ -100,4 +106,4 @@ zsh Scripts/use_source_packages.zsh
 This is a local project-file override; do not commit it. To return to the checked-in
 binary configuration without regenerating artifacts, restore only the project
 file after preserving any unrelated project edits. A regular contributor needs
-neither this command nor access to the private submodule.
+neither this command nor access to the private source checkout.

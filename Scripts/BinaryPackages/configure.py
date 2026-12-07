@@ -3,12 +3,11 @@
 import argparse
 import hashlib
 import json
-import pathlib
 import re
 import shutil
 import subprocess
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+from source import ROOT, archive_set_id, pinned_revision
 OUT = ROOT / 'build' / 'binary-packages'
 EXTERNAL = {
     'SwiftyBeaver': ('https://github.com/SwiftyBeaver/SwiftyBeaver', '2.1.1', 'SwiftyBeaver'),
@@ -16,10 +15,23 @@ EXTERNAL = {
 }
 
 
-def configure(destination, local):
+def build_inputs():
     graph = json.loads((OUT / 'dependencies.json').read_text())
-    revision = json.loads((OUT / 'artifacts' / 'build-info.json').read_text())['releaseID']
-    tag = 'kits-' + revision
+    metadata = json.loads((OUT / 'artifacts' / 'build-info.json').read_text())
+    if metadata['sourceRevision'] != pinned_revision():
+        raise SystemExit('The private artifacts were built from a different MiMiKits commit. Run Scripts/rebuild_private_kits.zsh first.')
+    if sorted(graph) != sorted(metadata['modules']):
+        raise SystemExit('The private artifact set is incomplete. Run Scripts/rebuild_private_kits.zsh first.')
+    try:
+        release_id = archive_set_id(OUT / 'artifacts', graph)
+    except FileNotFoundError:
+        raise SystemExit('A private archive is missing. Run Scripts/rebuild_private_kits.zsh first.') from None
+    if release_id != metadata['releaseID']:
+        raise SystemExit('The private archives do not match their build metadata. Run Scripts/rebuild_private_kits.zsh first.')
+    return graph, 'kits-' + release_id
+
+
+def configure(destination, local, graph, tag):
     for kit, dependencies in graph.items():
         folder = destination / 'BinaryPackages' / kit
         folder.mkdir(parents=True, exist_ok=True)
@@ -63,7 +75,6 @@ let package = Package(
     text = project.read_text()
     text = re.sub(r'(?<!Binary)Packages/(' + '|'.join(graph) + r')\b', r'BinaryPackages/\1', text)
     project.write_text(text)
-    return tag
 
 
 def verification_checkout():
@@ -91,11 +102,12 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.stage and args.verify:
         parser.error('--stage and --verify are mutually exclusive')
+    graph, tag = build_inputs()
     destination = verification_checkout() if args.verify else ROOT
     if args.stage:
         destination = OUT / 'public-staging'
         project = destination / 'MiMiNavigator.xcodeproj'
         project.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / 'MiMiNavigator.xcodeproj' / 'project.pbxproj', project / 'project.pbxproj')
-    tag = configure(destination, args.verify)
+    configure(destination, args.verify, graph, tag)
     print(f'Configured {destination}; release tag: {tag}')
