@@ -20,6 +20,7 @@ enum FileOperationOutcomePresenter {
         case remoteDelete
         case rename
         case pack
+        case photoMetadata
         case shareLink
         var completedVerb: String {
             switch self {
@@ -30,6 +31,7 @@ enum FileOperationOutcomePresenter {
             case .rename: return "Renamed"
             case .pack: return "Created"
             case .shareLink: return "Share+Link ready"
+            case .photoMetadata: return "Updated photo metadata for"
             }
         }
         var failureTitle: String {
@@ -41,6 +43,7 @@ enum FileOperationOutcomePresenter {
             case .rename: return "Rename Failed"
             case .pack: return "Archive Creation Failed"
             case .shareLink: return "Share+Link Failed"
+            case .photoMetadata: return "Photo Metadata Update Failed"
             }
         }
         var actionTitle: String {
@@ -52,6 +55,7 @@ enum FileOperationOutcomePresenter {
             case .rename: return "Rename"
             case .pack: return "Archive creation"
             case .shareLink: return "Share+Link"
+            case .photoMetadata: return "Apply Photo Metadata"
             }
         }
         var icon: String {
@@ -62,6 +66,7 @@ enum FileOperationOutcomePresenter {
             case .rename: return "pencil.line"
             case .pack: return "archivebox.fill"
             case .shareLink: return "link.badge.plus"
+            case .photoMetadata: return "photo"
             }
         }
     }

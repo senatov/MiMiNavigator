@@ -10,7 +10,9 @@ Open a local or mounted cloud folder, such as OneDrive, and switch the panel to 
 
 1. In **Thumbnail view**, select the photos you want to update.
 2. Right-click a selected photo and choose **Apply Photo Metadata**.
-3. Check the result notification for updated dates, dates that already match, missing capture dates, and errors.
+3. Check the result notification or file operation history for the outcome of each named photo.
+
+Use **Undo** in the notification or file operation history to restore the previous file dates and Finder comments during the current app session. For a batch, Undo restores each eligible change and lists any files it skipped because the file or metadata changed after the update.
 
 The command sets both **Created** and **Modified** to the original EXIF capture date, or to the digitized EXIF date when the original is missing. It uses the embedded time offset when present and the Mac’s current time zone otherwise. Photos without GPS can still have both dates restored. Photos without a readable EXIF date keep their filesystem dates.
 
