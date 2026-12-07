@@ -42,16 +42,15 @@ final class PhotoMetadataUpdate {
                     log.debug("[PhotoMetadata] No readable capture date for \(url.lastPathComponent)")
                     continue
                 }
-                if metadata.creationDate == date {
-                    alreadyDated += 1
-                } else {
-                    do {
-                        try FileManager.default.setAttributes([.creationDate: date], ofItemAtPath: url.path)
+                do {
+                    if try Self.applyFileDates(date, to: url) {
                         dated += 1
-                    } catch {
-                        dateFailures += 1
-                        log.warning("[PhotoMetadata] Creation date for \(url.lastPathComponent): \(error.localizedDescription)")
+                    } else {
+                        alreadyDated += 1
                     }
+                } catch {
+                    dateFailures += 1
+                    log.warning("[PhotoMetadata] File dates for \(url.lastPathComponent): \(error.localizedDescription)")
                 }
                 if let coordinate = metadata.location {
                     formatter.timeZone = metadata.photoTimeZone
@@ -77,9 +76,18 @@ final class PhotoMetadataUpdate {
             }
             log.info("[PhotoMetadata] Comments added=\(commented), failures=\(commentFailures)")
             InAppNoticeCenter.shared.showToast(
-                "Dates updated: \(dated) · Already matched: \(alreadyDated) · Comments added: \(commented) · No capture date: \(withoutDate) · Errors: \(dateFailures + commentFailures)"
+                "Photos with updated file dates: \(dated) · Both dates already matched: \(alreadyDated) · Comments added: \(commented) · No capture date: \(withoutDate) · Errors: \(dateFailures + commentFailures)"
             )
         }
+    }
+
+    // MARK: - Set both filesystem dates to the capture time
+    private static func applyFileDates(_ date: Date, to url: URL) throws -> Bool {
+        let fileManager = FileManager.default
+        let attributes = try fileManager.attributesOfItem(atPath: url.path)
+        guard attributes[.creationDate] as? Date != date || attributes[.modificationDate] as? Date != date else { return false }
+        try fileManager.setAttributes([.creationDate: date, .modificationDate: date], ofItemAtPath: url.path)
+        return true
     }
 
     // MARK: - Resolve the city and country in English
