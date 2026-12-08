@@ -134,10 +134,7 @@ struct DirectoryTreeView: View {
         if FileManager.default.fileExists(atPath: file.urlValue.path, isDirectory: &isDirectory), isDirectory.boolValue {
             return true
         }
-        if let values = try? file.urlValue.resourceValues(forKeys: [.isDirectoryKey]), values.isDirectory == true {
-            return true
-        }
-        return false
+        return (try? file.urlValue.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
     }
 
     private func isEmptyDirectory(_ file: CustomFile) -> Bool {
@@ -169,9 +166,7 @@ struct DirectoryTreeView: View {
     }
 
     private func activate(_ file: CustomFile) {
-        if isExpandableDirectory(file) {
-            return
-        }
+        guard !isExpandableDirectory(file) else { return }
         onDoubleClick(file)
     }
 
@@ -244,19 +239,24 @@ struct DirectoryTreeView: View {
         }
     }
 
+    // MARK: - Collapse Subtree
     private func collapseSubtree(_ file: CustomFile) {
         var pathsToCollapse: Set<String> = [file.pathStr]
         collectLoadedDescendantDirectoryPaths(from: file.pathStr, into: &pathsToCollapse)
         withAnimation(.easeInOut(duration: 0.18)) {
             expandedPaths.subtract(pathsToCollapse)
+            for path in pathsToCollapse {
+                childrenByPath.removeValue(forKey: path)
+            }
         }
         scheduleTreeAutoFit(reason: "collapse-subtree")
     }
 
+    // MARK: - Collect Cached Descendants
     private func collectLoadedDescendantDirectoryPaths(from path: String, into result: inout Set<String>) {
         guard let children = childrenByPath[path] else { return }
-        for child in children where isExpandableDirectory(child) {
-            result.insert(child.pathStr)
+        for child in children where childrenByPath[child.pathStr] != nil {
+            guard result.insert(child.pathStr).inserted else { continue }
             collectLoadedDescendantDirectoryPaths(from: child.pathStr, into: &result)
         }
     }

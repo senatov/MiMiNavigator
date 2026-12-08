@@ -21,6 +21,8 @@ struct MemorySnapshot: Sendable {
 final class MemoryDiagnostics {
     static let shared = MemoryDiagnostics()
     private var timer: Timer?
+    private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+    private var isTrimmingCaches = false
     private var recentFootprints: [UInt64] = []
     private var lastSnapshot: MemorySnapshot?
     private var lastIdleTrimAt: Date?
@@ -41,12 +43,22 @@ final class MemoryDiagnostics {
         let timer = Timer(timeInterval: 60, target: self, selector: #selector(periodicCheckpoint), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                self?.trimCaches(checkpoint: "pressure.trimmed")
+            }
+        }
+        memoryPressureSource = source
+        source.activate()
     }
 
     func stop() {
         ResponsivenessDiagnostics.shared.stop()
         timer?.invalidate()
         timer = nil
+        memoryPressureSource?.cancel()
+        memoryPressureSource = nil
     }
 
     // MARK: - Checkpoint
@@ -82,14 +94,23 @@ final class MemoryDiagnostics {
         guard idleSeconds >= idleTrimDelay else { return }
         if let lastIdleTrimAt, Date().timeIntervalSince(lastIdleTrimAt) < idleTrimInterval { return }
         lastIdleTrimAt = .now
+        trimCaches(checkpoint: "idle.trimmed")
+    }
+
+    // MARK: - Release Rebuildable Caches
+    func trimCaches(checkpoint name: String) {
+        guard !isTrimmingCaches else { return }
+        isTrimmingCaches = true
+        SmartIconService.clearMemoryCache()
+        EncryptedArchiveCheck.clearMemoryCache()
         Task {
+            defer { isTrimmingCaches = false }
             await DirectoryContentCache.shared.clearAll()
             await DirectorySizeService.shared.releaseMemoryCache()
-            await MainActor.run {
-                SmartIconService.clearMemoryCache()
-                malloc_zone_pressure_relief(nil, 0)
-                self.checkpoint("idle.trimmed")
-            }
+            await Task.detached(priority: .utility) {
+                _ = malloc_zone_pressure_relief(nil, 0)
+            }.value
+            checkpoint(name)
         }
     }
 

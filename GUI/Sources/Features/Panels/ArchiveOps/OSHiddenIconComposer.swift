@@ -25,6 +25,12 @@ enum OSHiddenIconComposer {
     }()
 
 
+    // MARK: - Clear Memory Cache
+    @MainActor
+    static func clearMemoryCache() {
+        cache.removeAllObjects()
+    }
+
     // MARK: - Public
 
     @MainActor

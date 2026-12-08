@@ -16,7 +16,16 @@ import Foundation
 // MARK: - EncryptedArchiveCheck
 enum EncryptedArchiveCheck {
     // MARK: - Cache (NSCache is internally thread-safe)
-    nonisolated(unsafe) private static let cache = NSCache<NSString, NSNumber>()
+    nonisolated(unsafe) private static let cache: NSCache<NSString, NSNumber> = {
+        let cache = NSCache<NSString, NSNumber>()
+        cache.countLimit = 1_024
+        return cache
+    }()
+
+    // MARK: - Clear Memory Cache
+    static func clearMemoryCache() {
+        cache.removeAllObjects()
+    }
     // MARK: - Public API
     /// Returns true if archive is encrypted.
     /// Blocking file reads: call only from background icon inspection.

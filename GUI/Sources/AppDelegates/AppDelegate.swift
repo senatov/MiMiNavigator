@@ -260,13 +260,7 @@ import LogKit
     @objc private func handleWindowDidMiniaturize(_ notification: Notification) {
         guard isMainApplicationWindow(notification.object) else { return }
         MemoryDiagnostics.shared.checkpoint("window.miniaturized.before-trim")
-        Task {
-            await DirectoryContentCache.shared.clearAll()
-            await MainActor.run {
-                MemoryDiagnostics.shared.checkpoint("window.miniaturized.after-trim")
-                log.info("[WindowLifecycle] minimized — released directory listing cache")
-            }
-        }
+        MemoryDiagnostics.shared.trimCaches(checkpoint: "window.miniaturized.after-trim")
     }
 
     @objc private func handleWindowDidDeminiaturize(_ notification: Notification) {

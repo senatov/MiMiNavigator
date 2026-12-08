@@ -27,6 +27,8 @@ enum SmartIconService {
     @MainActor
     static func clearMemoryCache() {
         iconCache.removeAllObjects()
+        AliasIconComposer.clearMemoryCache()
+        OSHiddenIconComposer.clearMemoryCache()
     }
 
     // MARK: - Primary API: icon for CustomFile
