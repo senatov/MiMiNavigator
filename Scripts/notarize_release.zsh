@@ -158,8 +158,14 @@ if [[ ! -f "${NOTES_FILE}" ]]; then
     echo "❌ Release notes not found: ${NOTES_FILE}"
     exit 1
 fi
-# Consume all input so sed cannot fail with SIGPIPE under pipefail.
-if ! sed 's/\r$//' "${NOTES_FILE}" | grep -Fx "# MiMiNavigator ${TAG}" >/dev/null; then
+# Keep the history in the repository and publish only the requested version.
+if ! RELEASE_NOTES="$(awk -v heading="# MiMiNavigator ${TAG}" '
+    { sub(/\r$/, "") }
+    $0 == heading { found = 1; active = 1 }
+    active && $0 == "---" { active = 0 }
+    active { print }
+    END { if (!found) exit 1 }
+' "${NOTES_FILE}")"; then
     echo "❌ ${NOTES_FILE} does not describe ${TAG}."
     exit 1
 fi
@@ -506,6 +512,8 @@ if [[ "${MIMI_RELEASE_LOCAL_ONLY:-0}" == "1" ]]; then
     exit 0
 fi
 echo "[10/10] Uploading to GitHub release ${TAG}..."
+PUBLISHED_NOTES_FILE="${BUILD_DIR}/release-notes.md"
+print -r -- "${RELEASE_NOTES}" > "${PUBLISHED_NOTES_FILE}"
 
 if gh release view "${TAG}" &>/dev/null; then
     if [[ "${REPUBLISH_EXISTING_RELEASE_REFS}" == "true" ]]; then
@@ -527,7 +535,7 @@ if gh release view "${TAG}" &>/dev/null; then
     fi
     gh release edit "${TAG}" \
         --title "${TAG} — MiMiNavigator (notarized)" \
-        --notes-file "${NOTES_FILE}"
+        --notes-file "${PUBLISHED_NOTES_FILE}"
 else
     echo "   Publishing ${CURRENT_BRANCH} and ${TAG} after successful notarization..."
     git push origin "${CURRENT_BRANCH}"
@@ -540,7 +548,7 @@ else
     gh release create "${TAG}" "${DMG}" \
         --target "${CURRENT_BRANCH}" \
         --title "${TAG} — MiMiNavigator (notarized)" \
-        --notes-file "${NOTES_FILE}"
+        --notes-file "${PUBLISHED_NOTES_FILE}"
 fi
 
 assert_editable_uploaded_release

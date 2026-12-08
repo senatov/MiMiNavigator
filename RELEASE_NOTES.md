@@ -1,3 +1,31 @@
+# MiMiNavigator v0.9.2.6
+
+This release updates first-run settings, keeps Google Drive credentials out of the installer, and releases rebuildable memory automatically.
+
+## New since the December 8 rebuild of v0.9.2.5
+
+- A fresh installation starts with updated colors, panel and column layouts, toolbar buttons, shortcuts, preview rules, and resource graph settings. Existing installations retain their saved settings.
+- Google Drive Share+Link starts without OAuth credentials in a fresh user profile. Configure them in **Settings → Cloud Share+Link**. Existing local credentials remain available, and the release build checks that no Google Drive OAuth credentials file is bundled.
+- MiMiNavigator clears rebuildable directory, size, archive inspection, and icon caches when macOS reports memory pressure, after idle time, or when the main window is minimized. Collapsing a whole branch in Tree view also releases that branch’s cached listings.
+- The bundled Telegram animation renderer builds with the selected Xcode compiler and SDK. Switching Xcode versions no longer reuses a CMake cache that points to the old toolchain.
+
+## Also included since the original December 5 release of v0.9.2.5
+
+The December 8 rebuild already included these changes.
+
+- **Photo metadata.** Apply EXIF capture time to both file dates, see outcomes by filename, and undo eligible date and Finder comment changes during the same app session.
+- **Navigation and appearance.** Reopen eligible local folders with validated recent directory listings and their last view mode. Sort in Preview using the configured panel controls. Customize individual toolbar icon colors and choose colors, typography, and sampling intervals for the memory and thread graphs.
+- **File operations and reliability.** Search results report items macOS refused to move to Trash. Closing the last main window quits the app, and Git badges use a double-click to open Git clients. Find Files shares file-panel tab styling and records input diagnostics when enabled. On-device Cleanup review limits model requests, handles cancellation, and keeps reusable verdicts if the model becomes unavailable.
+- **Build and release.** Updated the vendored SSH/SFTP dependency, pinned private MiMiKits rebuilds to a recorded source commit, and improved DMG window styling and release preflight.
+
+## Compatibility and installation
+
+Requires macOS 27 or later and Apple silicon. Open the DMG and drag MiMiNavigator to Applications.
+
+[Photo metadata guide](https://github.com/senatov/MiMiNavigator/blob/v0.9.2.6/GUI/Docs/Photo_Metadata.md) · [Changes since the December 8 rebuild](https://github.com/senatov/MiMiNavigator/compare/v0.9.2.5...v0.9.2.6) · [Changes since the original December 5 build](https://github.com/senatov/MiMiNavigator/compare/77f3ffd9...v0.9.2.6)
+
+---
+
 # MiMiNavigator v0.9.2.5
 
 Restore photo creation dates from EXIF, add English GPS locations to Finder Comments, and batch-convert photos with metadata on macOS. This recap covers both releases since v0.9.2.3.

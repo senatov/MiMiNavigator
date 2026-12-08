@@ -18,6 +18,10 @@ The list uses the ordinary rendering path below 2,000 entries. At 2,000 entries 
 
 On navigation, column Autofit measures the nearby window first. A utility-priority pass then traverses the rest of the list and measures a bounded sample after scrolling settles. Stale sort and Autofit results are ignored when the list or path changes. A slow initial scan may still occur because the global sort requires all entries before final publication.
 
+## Memory
+
+`[Memory]` logs the process footprint, resident memory, changes between checkpoints, and window counts. Cache release checkpoints use `pressure.trimmed`, `idle.trimmed`, and `window.miniaturized.after-trim`. These report when the cleanup pass finished. The footprint can stay elevated while the allocator retains reusable pages. Compare repeated runs of the same workload to see whether the footprint stabilizes.
+
 ## Reading the log
 
 Start with warning and error lines, then inspect surrounding scan, size, and Autofit events. Compare `footprintMB` and `[Memory]` checkpoints across several minutes before treating an increase as a leak. View initialization is not a reliable measure of SwiftUI rendering cost, so constructor logging is intentionally omitted from the breadcrumb toolbar.

@@ -41,6 +41,12 @@ The database uses GRDB, SQLite WAL journaling, namespace-specific keys, expiry d
 
 Conflict comparison computes source and destination hashes concurrently. A later comparison can reuse a digest across sessions when file identity metadata remains unchanged.
 
+### `directory-listing-v1` and `directory-view-mode-v1`
+
+- Recent eligible local listings are keyed by standardized path and hidden-files setting. Reuse requires matching device, inode, creation time, and modification time, plus read and search access to the directory.
+- Cached rows can appear before the normal scanner reconciles the listing. Mounted-volume roots and app-managed network mounts are excluded.
+- Listings expire after three days and are capped at 256 entries and 64 MiB total. The last view mode is stored independently by path, with a three-day lifetime and a 2,048-entry limit.
+
 ## Invalidation rules
 
 A cache miss, expired row, metadata mismatch, disconnected volume, unreadable file, or removed database must fall back to normal computation. Cache failures are logged but never make file operations fail. User content, credentials, operation state, and configuration must not be stored in CacheKit.
@@ -50,5 +56,7 @@ A cache miss, expired row, metadata mismatch, disconnected volume, unreadable fi
 Automatic directory-size calculation is deliberately bounded. Home, `/Library` and its descendants, top-level cloud-storage roots, mounted-volume roots, and protected system roots are not recursively measured during normal table rendering. Other calculations use one streaming traversal, drain temporary Foundation objects in batches, and stop after 200,000 entries or eight seconds. Navigating away cancels its active traversal. A skipped or budget-limited result remains unavailable rather than risking unbounded memory and I/O pressure.
 
 Directory listings above 5,000 entries remain available to the active panel but are not retained in `DirectoryContentCache`. This prevents a large inactive table from surviving through navigation history while keeping the current directory fully accessible.
+
+macOS memory-pressure warnings, idle trimming, and main-window minimization release rebuildable in-memory listing, directory-size, archive-inspection, and icon caches. The SQLite cache remains available. Collapsing a whole tree branch releases the branch’s cached child listings.
 
 Namespace names include a schema version. Change the suffix when payload compatibility cannot be maintained. Database schema changes use GRDB migrations. Add a bounded pruning policy for every new namespace and include its expected validation keys in this document.

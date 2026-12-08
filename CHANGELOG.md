@@ -7,6 +7,22 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.6] - 2026-12-09
+
+### Changed
+
+- Seed a fresh installation with the updated appearance, panel layouts, toolbar, shortcuts, preview rules, and resource graph settings while preserving existing configurations.
+- Release rebuildable memory caches under macOS memory pressure, during idle time, and when minimizing the main window. Release cached listings for fully collapsed tree branches and limit the archive inspection cache.
+
+### Fixed
+
+- Move allocator pressure relief off the main thread and coalesce overlapping cache-trim requests.
+- Rebuild the Telegram rlottie helper against the selected Xcode toolchain after Xcode changes.
+
+### Security
+
+- Remove automatic installation of the bundled Google Drive OAuth client secret and reject release bundles containing the local OAuth credentials file.
+
 ## [0.9.2.5] - 2026-12-05
 
 ### Added
@@ -23,6 +39,15 @@ and releases now use four numeric components; each component after the major ver
 ### Fixed
 - Keep the progress window frame stable while output arrives.
 - Trim whitespace when pasting configuration values.
+
+### December 8 rebuild
+
+- Apply the EXIF capture date to both file dates, report outcomes by filename, and offer Undo for eligible photo metadata changes during the current session.
+- Restore validated recent local listings and view modes. Refine Preview sorting, graph customization, and per-icon toolbar colors.
+- Report rejected Trash moves from Find Files, add input-routing diagnostics, and share tab styling with file panels.
+- Quit on closing the last main window and require a double-click to open a Git client from a status badge.
+- Bound on-device Cleanup model requests, retain cached verdicts, and handle cancellation.
+- Update the vendored Citadel SSH/SFTP dependency, pin private MiMiKits rebuilds, and improve release preflight and DMG styling.
 
 ## [0.9.2.4] - 2026-12-03
 
@@ -1553,7 +1578,11 @@ Each release should include:
 
 ---
 
-[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.2...HEAD
+[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.6...HEAD
+[0.9.2.6]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.5...v0.9.2.6
+[0.9.2.5]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.4...v0.9.2.5
+[0.9.2.4]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.3...v0.9.2.4
+[0.9.2.3]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.2...v0.9.2.3
 [0.9.2.2]: https://github.com/senatov/MiMiNavigator/compare/090a5f36...v0.9.2.2
 [0.9.1.6]: https://github.com/senatov/MiMiNavigator/compare/v0.9.1.5...v0.9.1.6
 [0.9.1.5]: https://github.com/senatov/MiMiNavigator/compare/v0.9.1.4...v0.9.1.5
