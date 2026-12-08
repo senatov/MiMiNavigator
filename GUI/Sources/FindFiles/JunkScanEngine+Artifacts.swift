@@ -141,7 +141,7 @@ extension JunkScanEngine {
         let running = await MainActor.run {
             Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier).map { $0.lowercased() })
         }
-        var newReviews = 0
+        var reviewAttempts = 0
         // Resolved lazily on the first cache miss: cached verdicts do not need the model,
         // and a model that is still downloading gets a short grace period instead of an instant skip
         var modelReady: Bool?
@@ -164,17 +164,21 @@ extension JunkScanEngine {
                 if let cached = await JunkScanDatabase.shared.aiReview(for: child, modified: modified) {
                     recommended = cached
                 } else {
-                    guard newReviews < 40 else { continue }
+                    guard reviewAttempts < 40 else { continue }
                     if modelReady == nil {
-                        // Logs diagnostics, waits while the model is downloading, prewarms when ready
-                        modelReady = await JunkAIReviewer.prepare(timeout: .seconds(20))
+                        modelReady = try await JunkAIReviewer.prepare()
                     }
                     guard modelReady == true else { continue }
                     try await waitForIdle()
-                    guard let review = await JunkAIReviewer.review(child, category: directory.lastPathComponent) else { continue }
+                    guard JunkAIReviewer.isAvailable else {
+                        log.warning("[Cleanup] AI review stopped: \(JunkAIReviewer.statusText)")
+                        modelReady = false
+                        continue
+                    }
+                    reviewAttempts += 1
+                    guard let review = try await JunkAIReviewer.review(child, category: directory.lastPathComponent) else { continue }
                     recommended = review
                     await JunkScanDatabase.shared.saveAIReview(review, for: child, modified: modified)
-                    newReviews += 1
                 }
                 guard recommended else { continue }
                 let reason = "Possible leftover from an uninstalled app; on-device AI recommends review"
