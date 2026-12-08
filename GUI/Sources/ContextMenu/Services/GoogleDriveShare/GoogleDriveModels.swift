@@ -27,14 +27,14 @@ enum GoogleDriveOAuthConfig {
            value.isEmpty == false {
             return value
         }
-        return localCredentials?.clientSecret
+        return localClientSecret
     }
 
     // MARK: - Local Credentials
 
-    private static var localCredentials: GoogleDriveLocalCredentials? {
+    static var localClientSecret: String? {
         guard let data = try? Data(contentsOf: localCredentialsURL) else { return nil }
-        return try? JSONDecoder().decode(GoogleDriveLocalCredentials.self, from: data)
+        return (try? JSONDecoder().decode(GoogleDriveLocalCredentials.self, from: data))?.clientSecret
     }
 }
 
@@ -61,13 +61,6 @@ struct GoogleDriveLocalCredentials: Decodable {
             return
         }
         clientSecret = nil
-    }
-
-    // MARK: - Validation
-
-    static func hasClientSecret(in data: Data) -> Bool {
-        guard let credentials = try? JSONDecoder().decode(GoogleDriveLocalCredentials.self, from: data) else { return false }
-        return credentials.clientSecret?.isEmpty == false
     }
 }
 

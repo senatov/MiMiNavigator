@@ -17,17 +17,24 @@ enum DefaultMimiHomeInstaller {
     ]
 
     // MARK: - Install Missing Files
-    static func installMissingFiles() {
+    static func installMissingFiles(
+        from bundleURL: URL? = Bundle.main.url(forResource: "DefaultMimiHome", withExtension: "bundle"),
+        to targetDirectory: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".mimi", isDirectory: true),
+        defaults: UserDefaults = .standard
+    ) {
         let fileManager = FileManager.default
-        guard let bundleURL = Bundle.main.url(forResource: "DefaultMimiHome", withExtension: "bundle") else {
+        guard let bundleURL else {
             log.warning("[Defaults] DefaultMimiHome.bundle is missing")
             return
         }
         let sourceDirectory = bundleURL.appendingPathComponent(".mimi", isDirectory: true)
-        let targetDirectory = fileManager.homeDirectoryForCurrentUser
-            .appendingPathComponent(".mimi", isDirectory: true)
         do {
             try fileManager.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
+            if !fileManager.fileExists(atPath: targetDirectory.appendingPathComponent("preferences.json").path),
+                !fileManager.fileExists(atPath: targetDirectory.appendingPathComponent("defaults.json").path)
+            {
+                try seedSystemDefaults(from: bundleURL, defaults: defaults)
+            }
             for fileName in fileNames {
                 let targetURL = targetDirectory.appendingPathComponent(fileName)
                 guard !fileManager.fileExists(atPath: targetURL.path) else { continue }
@@ -41,6 +48,16 @@ enum DefaultMimiHomeInstaller {
             }
         } catch {
             log.error("[Defaults] failed to install bundled configuration: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Seed System Defaults
+    private static func seedSystemDefaults(from bundleURL: URL, defaults: UserDefaults) throws {
+        let url = bundleURL.appendingPathComponent("SettingsDefaults.plist")
+        let data = try Data(contentsOf: url)
+        let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
+        for (key, value) in values where defaults.object(forKey: key) == nil {
+            defaults.set(value, forKey: key)
         }
     }
 }

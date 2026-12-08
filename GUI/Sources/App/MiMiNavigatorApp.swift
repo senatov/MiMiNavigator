@@ -17,7 +17,7 @@ import SwiftUI
 struct MiMiNavigatorApp: App {
     // MARK: - State
 
-    @State var appState = AppState()
+    @State var appState: AppState
     @State var dragDropManager = DragDropManager()
     @State var cntMenuCoord = CntMenuCoord.shared
     @State var showAutomationOnboarding = false
@@ -48,7 +48,8 @@ struct MiMiNavigatorApp: App {
     // MARK: -
     init() {
         AppLogger.initialize()
-        GoogleDriveCredentialBootstrap.ensureLocalCredentials()
+        DefaultMimiHomeInstaller.installMissingFiles()
+        _appState = State(initialValue: AppState())
     }
 
     // MARK: - Toolbar

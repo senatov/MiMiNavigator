@@ -80,7 +80,7 @@ The file is written with `0600` permissions and can contain:
 - `dropboxRefreshToken`
 - `tinyURLAPIToken`
 
-Google Drive uses application OAuth credentials from the bundled or local configuration:
+Google Drive reads its OAuth client secret from the environment variable `MIMI_GOOGLE_DRIVE_CLIENT_SECRET` or from the local configuration entered in Settings. A fresh installation starts without OAuth credentials:
 
 ```text
 ~/.mimi/google_drive_oauth.json

@@ -54,6 +54,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				Resources/google_drive_oauth.json,
 				Tests/MiMiNavigatorTests/DiagnosticReportBuilderTests.swift,
 				Tests/MiMiNavigatorTests/DirectorySizeCalculatorTests.swift,
 				Tests/MiMiNavigatorTests/FileContentHashCacheTests.swift,

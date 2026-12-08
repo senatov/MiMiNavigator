@@ -7,10 +7,11 @@
   "archiveExtractToSubfolder": true,
   "archiveOpenOnDoubleClick": true,
   "archiveShowExtractProgress": true,
-  "autoFitColumnsOnNavigate": false,
+  "autoFitColumnsOnNavigate": true,
   "calculateSizes": false,
-  "dateFormat": "short",
+  "dateFormat": "system",
   "defaultSort": "name",
+  "excludeDirectoriesFromSorting": true,
   "expandedFolders": [],
   "favoritesMaxDepth": 2,
   "highlightBorder": true,
@@ -18,6 +19,12 @@
   "lastSelectedLeftFilePath": null,
   "lastSelectedRightFilePath": null,
   "leftPath": "/Users",
+  "memoryGraphAppearance": {
+    "captionColorHex": "71350C",
+    "lineColorHex": "A61D68",
+    "valueColorHex": "703704"
+  },
+  "memoryGraphColorHex": "C1D4FE",
   "networkAutoReconnect": false,
   "networkRetryCount": 3,
   "networkSavePasswords": true,
@@ -25,12 +32,14 @@
   "networkTimeoutSec": 15,
   "openOnSingleClick": false,
   "panelFontSize": 14,
+  "panelSortPresentation": "columnHeaders",
   "rightPath": "/Users",
   "rowDensity": "normal",
   "showExtensions": true,
   "showHiddenFiles": false,
   "showIcons": true,
   "showSizeInKB": false,
+  "sizeFormat": "binary",
   "sortAscending": false,
   "startupPath": "home",
   "tabsCloseLastKeepsPanel": true,
@@ -39,5 +48,14 @@
   "tabsPosition": "top",
   "tabsRestoreOnLaunch": true,
   "tabsShowCloseButton": true,
-  "tabsSortByName": false
+  "tabsSortByName": false,
+  "threadsGraphAppearance": {
+    "captionColorHex": "701C16",
+    "lineColorHex": "C97D17",
+    "valueColorHex": "701870"
+  },
+  "threadsGraphColorHex": "B1AAE2",
+  "thumbnailMapProvider": "appleMaps",
+  "toolbarMemoryGraphInterval": 7,
+  "toolbarThreadsGraphInterval": 7.5
 }

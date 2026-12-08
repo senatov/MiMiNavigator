@@ -141,7 +141,7 @@ struct SettingsCloudLinkPane: View {
     // MARK: - Load Settings
 
     private func loadSettings() {
-        googleClientSecret = GoogleDriveCredentialBootstrap.localClientSecret()
+        googleClientSecret = GoogleDriveClientSecretStore.localClientSecret()
         do {
             let credentials = try CloudLinkCredentialsStore.load()
             googleRefreshToken = credentials.googleDriveRefreshToken ?? ""
@@ -152,7 +152,10 @@ struct SettingsCloudLinkPane: View {
             r2PublicURL = credentials.r2PublicURL ?? ""
             r2AccessKeyID = credentials.r2AccessKeyID ?? ""
             r2SecretAccessKey = credentials.r2SecretAccessKey ?? ""
-            statusMessage = "Loaded local credentials from \(CloudLinkCredentialsStore.path)."
+            let hasCredentialsFile = FileManager.default.fileExists(atPath: CloudLinkCredentialsStore.storeURL.path)
+            statusMessage = hasCredentialsFile || !googleClientSecret.isEmpty
+                ? "Loaded local Share+Link configuration."
+                : "No local Share+Link credentials configured."
         } catch {
             statusMessage = "Failed to load local credentials: \(error.localizedDescription)"
         }
@@ -162,7 +165,7 @@ struct SettingsCloudLinkPane: View {
 
     private func saveSettings() {
         do {
-            try GoogleDriveCredentialBootstrap.saveLocalClientSecret(googleClientSecret)
+            try GoogleDriveClientSecretStore.saveLocalClientSecret(googleClientSecret)
             var credentials = try CloudLinkCredentialsStore.load()
             credentials.googleDriveRefreshToken = googleRefreshToken
             credentials.dropboxRefreshToken = dropboxRefreshToken

@@ -20,6 +20,8 @@ binary="${app}/Contents/MacOS/MiMiNavigator"
 [[ -f "${plist}" ]] || fail "missing Info.plist: ${plist}"
 [[ -f "${binary}" ]] || fail "missing executable: ${binary}"
 
+[[ ! -e "${app}/Contents/Resources/google_drive_oauth.json" ]] || fail "bundle contains local Google Drive OAuth credentials"
+
 bundle_version="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "${plist}" 2>/dev/null)" || fail "missing CFBundleShortVersionString"
 declared_minimum="$(/usr/bin/plutil -extract LSMinimumSystemVersion raw -o - "${plist}" 2>/dev/null)" || fail "missing LSMinimumSystemVersion"
 binary_build="$(xcrun vtool -show-build "${binary}" 2>/dev/null)" || fail "cannot read executable deployment target"

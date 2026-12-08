@@ -8,8 +8,16 @@ if [[ ! -x "$cmake_bin" ]]; then
     print -u2 'CMake is required to build the bundled Telegram rlottie renderer.'
     exit 1
 fi
-build_dir="${TARGET_TEMP_DIR}/rlottie-renderer"
-"$cmake_bin" -S "$project_dir/Vendor/TelegramRlottieRenderer" -B "$build_dir" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="${ARCHS}" -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}" >/dev/null
+cc="$(/usr/bin/xcrun --find clang)"
+cxx="$(/usr/bin/xcrun --find clang++)"
+sdk="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
+toolchain_key="$(print -rl -- "$cc" "$cxx" "$sdk" "${ARCHS}" "${MACOSX_DEPLOYMENT_TARGET}" | /usr/bin/cksum)"
+build_dir="${TARGET_TEMP_DIR}/rlottie-renderer-${toolchain_key%% *}"
+"$cmake_bin" -S "$project_dir/Vendor/TelegramRlottieRenderer" -B "$build_dir" \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" -DCMAKE_ASM_COMPILER="$cc" \
+    -DCMAKE_OSX_SYSROOT="$sdk" -DCMAKE_OSX_ARCHITECTURES="${ARCHS}" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET}" >/dev/null
 "$cmake_bin" --build "$build_dir" --target mimi-rlottie-render --parallel 4 >/dev/null
 helper="${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}/mimi-rlottie-render"
 /bin/cp "$build_dir/mimi-rlottie-render" "$helper"

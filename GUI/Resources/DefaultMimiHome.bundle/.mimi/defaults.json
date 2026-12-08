@@ -1,12 +1,60 @@
 {
+  "DiffToolRegistry.activeID": "auto",
+  "DiffToolRegistry.tools.v1": "W3siYXBwUGF0aCI6Ii9BcHBsaWNhdGlvbnMvQmV5b25kIENvbXBhcmUuYXBwIiwiYXJndW1lbnRzIjoiXCIlbGVmdFwiIFwiJXJpZ2h0XCIiLCJpZCI6ImJjIiwiaXNCdWlsdEluIjp0cnVlLCJpc0VuYWJsZWQiOnRydWUsIm5hbWUiOiJCZXlvbmQgQ29tcGFyZSIsInNjb3BlIjoiYm90aCJ9LHsiYXBwUGF0aCI6Ii91c3IvYmluL29wZW5kaWZmIiwiYXJndW1lbnRzIjoiXCIlbGVmdFwiIFwiJXJpZ2h0XCIiLCJpZCI6ImZpbGVtZXJnZSIsImlzQnVpbHRJbiI6dHJ1ZSwiaXNFbmFibGVkIjpmYWxzZSwibmFtZSI6IkZpbGVNZXJnZSAoWGNvZGUpIiwic2NvcGUiOiJmaWxlcyJ9LHsiYXBwUGF0aCI6Ii9BcHBsaWNhdGlvbnMvS2FsZWlkb3Njb3BlIDMuYXBwIiwiYXJndW1lbnRzIjoiXCIlbGVmdFwiIFwiJXJpZ2h0XCIiLCJpZCI6ImtzY29wZSIsImlzQnVpbHRJbiI6dHJ1ZSwiaXNFbmFibGVkIjpmYWxzZSwibmFtZSI6IkthbGVpZG9zY29wZSIsInNjb3BlIjoiYm90aCJ9LHsiYXBwUGF0aCI6Ii9BcHBsaWNhdGlvbnMvQXJheGlzIE1lcmdlLmFwcCIsImFyZ3VtZW50cyI6IlwiJWxlZnRcIiBcIiVyaWdodFwiIiwiaWQiOiJhcmF4aXMiLCJpc0J1aWx0SW4iOnRydWUsImlzRW5hYmxlZCI6ZmFsc2UsIm5hbWUiOiJBcmF4aXMgTWVyZ2UiLCJzY29wZSI6ImJvdGgifSx7ImFwcFBhdGgiOiIvQXBwbGljYXRpb25zL0JCRWRpdC5hcHAiLCJhcmd1bWVudHMiOiJcIiVsZWZ0XCIgXCIlcmlnaHRcIiIsImlkIjoiYmJlZGl0IiwiaXNCdWlsdEluIjp0cnVlLCJpc0VuYWJsZWQiOmZhbHNlLCJuYW1lIjoiQkJFZGl0Iiwic2NvcGUiOiJmaWxlcyJ9LHsiYXBwUGF0aCI6Ii9BcHBsaWNhdGlvbnMvTWVsZC5hcHAiLCJhcmd1bWVudHMiOiJcIiVsZWZ0XCIgXCIlcmlnaHRcIiIsImlkIjoibWVsZCIsImlzQnVpbHRJbiI6dHJ1ZSwiaXNFbmFibGVkIjpmYWxzZSwibmFtZSI6Ik1lbGQiLCJzY29wZSI6ImJvdGgifSx7ImFwcFBhdGgiOiIvQXBwbGljYXRpb25zL0ludGVsbGlKIElERUEgQ0UuYXBwIiwiYXJndW1lbnRzIjoiZGlmZiBcIiVsZWZ0XCIgXCIlcmlnaHRcIiIsImlkIjoiaW50ZWxsaWoiLCJpc0J1aWx0SW4iOnRydWUsImlzRW5hYmxlZCI6ZmFsc2UsIm5hbWUiOiJJbnRlbGxpSiBJREVBIiwic2NvcGUiOiJib3RoIn0seyJhcHBQYXRoIjoiL0FwcGxpY2F0aW9ucy9rZGlmZjMuYXBwIiwiYXJndW1lbnRzIjoiXCIlbGVmdFwiIFwiJXJpZ2h0XCIiLCJpZCI6ImtkaWZmMyIsImlzQnVpbHRJbiI6dHJ1ZSwiaXNFbmFibGVkIjpmYWxzZSwibmFtZSI6IktEaWZmMyIsInNjb3BlIjoiYm90aCJ9XQ==",
   "MiMiDefaults.migratedFromUserDefaults": true,
   "MiMiNavigator.sortAscending": false,
   "MiMiNavigator.sortKey": "date",
   "color.breadcrumbBgActive": "FEFCD7",
   "color.commandBarBackground": "E8EAF0",
+  "com.senatov.MiMiNavigator.hotkeyPreset": "Custom",
+  "com.senatov.MiMiNavigator.hotkeys": "W3siYWN0aW9uIjoicGFja0ZpbGVzIiwia2V5Q29kZSI6MTUsIm1vZGlmaWVycyI6M30seyJhY3Rpb24iOiJwcmV2VGFiIiwia2V5Q29kZSI6MzMsIm1vZGlmaWVycyI6OX0seyJhY3Rpb24iOiJ0b2dnbGVQYW5lbEZvY3VzIiwia2V5Q29kZSI6NDgsIm1vZGlmaWVycyI6MH0seyJhY3Rpb24iOiJjb25uZWN0VG9TZXJ2ZXIiLCJrZXlDb2RlIjo0NSwibW9kaWZpZXJzIjo0fSx7ImFjdGlvbiI6InZpZXdGaWxlIiwia2V5Q29kZSI6MTEsIm1vZGlmaWVycyI6Mn0seyJhY3Rpb24iOiJtYXJrQWxsIiwia2V5Q29kZSI6MCwibW9kaWZpZXJzIjoxfSx7ImFjdGlvbiI6Im1vdmVVcCIsImtleUNvZGUiOjEyNiwibW9kaWZpZXJzIjowfSx7ImFjdGlvbiI6InRvZ2dsZUhpZGRlbkZpbGVzIiwia2V5Q29kZSI6NDcsIm1vZGlmaWVycyI6MX0seyJhY3Rpb24iOiJjbGlwYm9hcmRDb3B5Iiwia2V5Q29kZSI6OCwibW9kaWZpZXJzIjoxfSx7ImFjdGlvbiI6InJlbmFtZUZpbGUiLCJrZXlDb2RlIjoxMjAsIm1vZGlmaWVycyI6MTZ9LHsiYWN0aW9uIjoibW92ZVRvQm90dG9tIiwia2V5Q29kZSI6MTI0LCJtb2RpZmllcnMiOjF9LHsiYWN0aW9uIjoibW92ZVRvVG9wIiwia2V5Q29kZSI6MTIzLCJtb2RpZmllcnMiOjF9LHsiYWN0aW9uIjoiY2xpcGJvYXJkQ3V0Iiwia2V5Q29kZSI6NywibW9kaWZpZXJzIjoxfSx7ImFjdGlvbiI6ImNsZWFyU2VsZWN0aW9uIiwia2V5Q29kZSI6NTMsIm1vZGlmaWVycyI6MX0seyJhY3Rpb24iOiJtb3ZlRG93biIsImtleUNvZGUiOjEyNSwibW9kaWZpZXJzIjowfSx7ImFjdGlvbiI6InVubWFya0FsbCIsImtleUNvZGUiOjUzLCJtb2RpZmllcnMiOjB9LHsiYWN0aW9uIjoib3BlblNlbGVjdGVkIiwia2V5Q29kZSI6MzYsIm1vZGlmaWVycyI6MH0seyJhY3Rpb24iOiJkZWxldGVGaWxlIiwia2V5Q29kZSI6MTE3LCJtb2RpZmllcnMiOjE2fSx7ImFjdGlvbiI6Im1vdmVGaWxlIiwia2V5Q29kZSI6OTcsIm1vZGlmaWVycyI6MTZ9LHsiYWN0aW9uIjoibmV3Rm9sZGVyIiwia2V5Q29kZSI6OTgsIm1vZGlmaWVycyI6MH0seyJhY3Rpb24iOiJyZWZyZXNoUGFuZWxzIiwia2V5Q29kZSI6MCwibW9kaWZpZXJzIjowfSx7ImFjdGlvbiI6InBhcmVudERpcmVjdG9yeSIsImtleUNvZGUiOjUxLCJtb2RpZmllcnMiOjB9LHsiYWN0aW9uIjoiY29tcGFyZUNvbnRlbnQiLCJrZXlDb2RlIjo4LCJtb2RpZmllcnMiOjR9LHsiYWN0aW9uIjoiZmluZEZpbGVzIiwia2V5Q29kZSI6MywibW9kaWZpZXJzIjoxfSx7ImFjdGlvbiI6ImNsb3NlVGFiIiwia2V5Q29kZSI6MTMsIm1vZGlmaWVycyI6MX0seyJhY3Rpb24iOiJ1bm1hcmtCeVBhdHRlcm4iLCJrZXlDb2RlIjo3OCwibW9kaWZpZXJzIjowfSx7ImFjdGlvbiI6ImNvcHlGaWxlIiwia2V5Q29kZSI6MTUsIm1vZGlmaWVycyI6MX0seyJhY3Rpb24iOiJuZXR3b3JrTmVpZ2hib3Job29kIiwia2V5Q29kZSI6MCwibW9kaWZpZXJzIjowfSx7ImFjdGlvbiI6InBhZ2VEb3duIiwia2V5Q29kZSI6MTIxLCJtb2RpZmllcnMiOjB9LHsiYWN0aW9uIjoiY2xpcGJvYXJkUGFzdGUiLCJrZXlDb2RlIjo5LCJtb2RpZmllcnMiOjF9LHsiYWN0aW9uIjoidG9nZ2xlTWFyayIsImtleUNvZGUiOjExNCwibW9kaWZpZXJzIjowfSx7ImFjdGlvbiI6Im1hcmtTYW1lRXh0ZW5zaW9uIiwia2V5Q29kZSI6MCwibW9kaWZpZXJzIjo5fSx7ImFjdGlvbiI6ImludmVydE1hcmtzIiwia2V5Q29kZSI6NjcsIm1vZGlmaWVycyI6MH0seyJhY3Rpb24iOiJ1bnBhY2tGaWxlcyIsImtleUNvZGUiOjMyLCJtb2RpZmllcnMiOjJ9LHsiYWN0aW9uIjoibmV4dFRhYiIsImtleUNvZGUiOjMwLCJtb2RpZmllcnMiOjl9LHsiYWN0aW9uIjoib3BlblNldHRpbmdzIiwia2V5Q29kZSI6NDMsIm1vZGlmaWVycyI6MX0seyJhY3Rpb24iOiJtYXJrQnlQYXR0ZXJuIiwia2V5Q29kZSI6NjksIm1vZGlmaWVycyI6MH0seyJhY3Rpb24iOiJzeW5jRGlyZWN0b3JpZXMiLCJrZXlDb2RlIjoxLCJtb2RpZmllcnMiOjR9LHsiYWN0aW9uIjoicGFnZVVwIiwia2V5Q29kZSI6MTE2LCJtb2RpZmllcnMiOjB9LHsiYWN0aW9uIjoiZWRpdEZpbGUiLCJrZXlDb2RlIjoxMTgsIm1vZGlmaWVycyI6MTZ9LHsiYWN0aW9uIjoiZXhpdEFwcCIsImtleUNvZGUiOjEyLCJtb2RpZmllcnMiOjF9LHsiYWN0aW9uIjoibmV3VGFiIiwia2V5Q29kZSI6MTcsIm1vZGlmaWVycyI6MX1d",
+  "com.senatov.MiMiNavigator.toolbar.iconColors": {
+    "compare": "5668F5",
+    "hiddenFiles": "2869FF",
+    "preview": "B57B1D",
+    "refresh": "0432FF",
+    "settings": "011892"
+  },
+  "com.senatov.MiMiNavigator.toolbar.labelStyle": "iconOnly",
   "com.senatov.MiMiNavigator.toolbar.menuBarVisible": true,
+  "com.senatov.MiMiNavigator.toolbar.order": [
+    "refresh",
+    "hiddenFiles",
+    "swapPanels",
+    "compare",
+    "network",
+    "connectServer",
+    "findFiles",
+    "preview",
+    "multiRename",
+    "settings",
+    "feedback",
+    "memory",
+    "threads"
+  ],
+  "com.senatov.MiMiNavigator.toolbar.visible": [
+    "multiRename",
+    "memory",
+    "network",
+    "preview",
+    "refresh",
+    "connectServer",
+    "settings",
+    "threads",
+    "hiddenFiles",
+    "swapPanels",
+    "compare",
+    "findFiles"
+  ],
   "commandBar.moireIntensity": 0.2,
   "panelThumbSize.left": 320,
-  "panelViewMode.left": "thumbnail",
-  "panelViewMode.right": "list"
+  "panelThumbSize.right": 230,
+  "panelViewMode.left": "list",
+  "panelViewMode.right": "list",
+  "workspace.preview.extensionRules": {
+    "fb2": "text",
+    "xml": "text"
+  },
+  "workspace.preview.isVisible": false,
+  "workspace.preview.side": "right"
 }

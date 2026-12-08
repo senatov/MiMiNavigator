@@ -1,8 +1,8 @@
 {
-  "autoCloseSeconds": 0.5,
   "autoCloseEnabled": true,
+  "autoCloseSeconds": 0.5,
   "framesByOperation": {},
-  "hexBackground": "FFF8E4",
+  "hexBackground": "FAF9E4",
   "hexBorder": "#C8B88A",
   "hexLogColor": "#0A1A6B",
   "hexStatusColor": "005392",
