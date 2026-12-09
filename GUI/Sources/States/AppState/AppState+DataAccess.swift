@@ -26,7 +26,7 @@ extension AppState {
         guard currentURL.path != "/" else {
             return files
         }
-        if currentURL.scheme == RemoteProtocol.webdav.urlScheme,
+        if [RemoteProtocol.webdav.urlScheme, RemoteProtocol.s3.urlScheme].contains(currentURL.scheme ?? ""),
            let connection = RemoteConnectionManager.shared.connection(for: currentURL),
            currentURL.path.split(separator: "/") == connection.server.remotePath.split(separator: "/") {
             return files

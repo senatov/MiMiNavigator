@@ -30,7 +30,7 @@ extension ConnToSrvrView {
     }
 
     func connectAction() {
-        saveAction()
+        guard saveAction() else { return }
         silentExport()
         connectionError = ""
 
@@ -78,8 +78,15 @@ extension ConnToSrvrView {
     }
 
     // MARK: - Save connection profile
-    func saveAction() {
-        if draft.host.contains("://") {
+    func saveAction() -> Bool {
+        if draft.remoteProtocol == .s3 {
+            if draft.host.contains("://"), !applyS3Endpoint() {
+                connectionError = "Enter an HTTPS S3 endpoint without a path or credentials."
+                showConnectionErrorBanner()
+                return false
+            }
+            draft.authType = .password
+        } else if draft.host.contains("://") {
             applyURLParserIfNeeded(draft.host, clearName: false, moveFocus: false)
         }
         draft.host = draft.host.trimmedConfigurationInput
@@ -100,6 +107,7 @@ extension ConnToSrvrView {
 
         selectedID = draft.id
         log.info("[ConnToSrvr] bookmark saved host=\(draft.host) id=\(draft.id)")
+        return true
     }
 
     func disconnectAction() {
@@ -364,7 +372,10 @@ extension ConnToSrvrView {
     }
 
     func saveActionWithFeedback() {
-        saveAction()
+        guard saveAction() else {
+            flashSaveIcon(success: false)
+            return
+        }
 
         do {
             try Self.exportToExternalSFTP(store: store)

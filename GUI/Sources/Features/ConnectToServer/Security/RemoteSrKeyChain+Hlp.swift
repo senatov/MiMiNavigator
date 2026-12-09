@@ -36,7 +36,8 @@ extension RemoteServerKeychain {
     }
 
     static func endpointDescription(for server: RemoteServer) -> String {
-        "\(server.remoteProtocol.rawValue.uppercased())://\(server.user)@\(server.host):\(server.port)"
+        let account = server.remoteProtocol == .s3 ? "" : "\(server.user)@"
+        return "\(server.remoteProtocol.rawValue.uppercased())://\(account)\(server.host):\(server.port)"
     }
 
     static func statusDescription(_ status: OSStatus) -> String {
@@ -52,6 +53,11 @@ extension RemoteServerKeychain {
         )
     }
 
+    // MARK: - Isolate S3 secrets from HTTPS login credentials
+    static func keychainAccount(for server: RemoteServer) -> String {
+        server.remoteProtocol == .s3 ? "MiMiNavigator.S3:" + server.user : server.user
+    }
+
     static func protocolAttr(_ proto: RemoteProtocol) -> CFString {
         switch proto {
             case .sftp:
@@ -62,7 +68,7 @@ extension RemoteServerKeychain {
                 return kSecAttrProtocolSMB
             case .afp:
                 return kSecAttrProtocolAFP
-            case .webdav:
+            case .webdav, .s3:
                 return kSecAttrProtocolHTTPS
         }
     }

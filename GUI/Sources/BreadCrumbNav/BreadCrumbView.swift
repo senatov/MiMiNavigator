@@ -161,7 +161,7 @@ struct BreadCrumbView: View {
         else { return raw }
 
         let protoLabel = scheme.uppercased()
-        let userPart = url.user.map { "\($0)@" } ?? ""
+        let userPart = scheme == RemoteProtocol.s3.urlScheme ? "" : (url.user.map { "\($0)@" } ?? "")
         let portPart: String
         if let port = url.port,
             !((scheme == "sftp" && port == 22) || (scheme == "ftp" && port == 21)

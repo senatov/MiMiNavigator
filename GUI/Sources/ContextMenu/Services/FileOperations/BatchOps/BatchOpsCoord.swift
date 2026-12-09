@@ -78,6 +78,7 @@ final class BatchOpsCoord {
             log.error("[BatchOperationCoordinator] move: invalid destination")
             return
         }
+        if moveTouchesS3(source: appState.url(for: sourcePanel), destination: destination) { return }
         log.info("[BatchOperationCoordinator] initiateMove: \(files.count) files to \(destination.path)")
         guard FileOperationConfirmation.isRequired(for: files.count) else {
             executeMove(files: files, destination: destination, sourcePanel: sourcePanel, appState: appState, historyOnly: true)
@@ -99,6 +100,7 @@ final class BatchOpsCoord {
         appState: AppState, moveSource: Bool, inBackground: Bool, historyOnly: Bool
     ) {
         hideTransientPopups(moveSource ? "move-execute" : "copy-execute")
+        if moveSource && moveTouchesS3(source: appState.url(for: sourcePanel), destination: destination) { return }
         let sourceIsRemote = files.contains { AppState.isRemotePath($0.urlValue) }
         let destinationIsRemote = AppState.isRemotePath(destination)
         let isRemoteTransfer = sourceIsRemote || destinationIsRemote
@@ -108,7 +110,7 @@ final class BatchOpsCoord {
                     await performRemoteToRemoteTransfer(files: files, destination: destination, sourcePanel: sourcePanel, appState: appState, moveSource: moveSource)
                 } else if sourceIsRemote {
                     await performRemoteDownload(files: files, sourcePanel: sourcePanel, destination: destination, appState: appState, moveSource: moveSource)
-                } else if ["sftp", "webdavs"].contains(destination.scheme?.lowercased() ?? ""),
+                } else if ["sftp", "webdavs", "s3"].contains(destination.scheme?.lowercased() ?? ""),
                           RemoteConnectionManager.shared.connection(for: destination) != nil {
                     let operation = FileTransferOperation(sourceFiles: files, destinationPath: destination, sourcePanelSide: sourcePanel)
                     await DragDropManager.shared.performRemoteUpload(moveSource ? .move : .copy, operation: operation, appState: appState)
@@ -122,6 +124,13 @@ final class BatchOpsCoord {
                 }
             }
         }
+    }
+
+    // MARK: - Reject moves involving an S3 panel
+    private func moveTouchesS3(source: URL, destination: URL) -> Bool {
+        guard [source, destination].contains(where: { $0.scheme == RemoteProtocol.s3.urlScheme }) else { return false }
+        FileOperationOutcomePresenter.failure(.move, message: S3FileProvider.Failure.copyOnly.localizedDescription)
+        return true
     }
 
     // MARK: - Delete Operation (F8)

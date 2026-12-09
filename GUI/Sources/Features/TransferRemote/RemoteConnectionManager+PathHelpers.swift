@@ -18,10 +18,10 @@ extension RemoteConnectionManager {
         let matches = connections.filter {
             $0.server.remoteProtocol.urlScheme == scheme
                 && $0.server.host.lowercased() == host
-                && $0.server.user == (remoteURL.user(percentEncoded: false) ?? "")
+                && $0.server.remoteURLUser == (remoteURL.user(percentEncoded: false) ?? "")
                 && $0.server.port == (remoteURL.port ?? $0.server.remoteProtocol.defaultPort)
         }
-        guard scheme == RemoteProtocol.webdav.urlScheme else { return matches.first }
+        guard scheme == RemoteProtocol.webdav.urlScheme || scheme == RemoteProtocol.s3.urlScheme else { return matches.first }
         let path = remoteURL.path.split(separator: "/")
         return matches.filter { path.starts(with: $0.server.remotePath.split(separator: "/")) }
             .max { $0.server.remotePath.split(separator: "/").count < $1.server.remotePath.split(separator: "/").count }

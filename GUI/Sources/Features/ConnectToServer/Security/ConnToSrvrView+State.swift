@@ -50,4 +50,30 @@ extension ConnToSrvrView {
             draft.name = RemoteServerURLParser.parse(newValue)?.host ?? (newValue.contains("://") ? "" : newValue)
         }
     }
+
+    // MARK: - Switch between account types from the picker
+    func selectProtocol(_ selection: RemoteProtocol) {
+        let previous = draft.remoteProtocol
+        guard previous != selection else { return }
+        if previous == .s3 || selection == .s3 {
+            draft.user = ""
+            password = ""
+            draft.authType = .password
+        }
+        draft.remoteProtocol = selection
+    }
+
+    // MARK: - Decode a pasted S3 HTTPS endpoint
+    @discardableResult
+    func applyS3Endpoint() -> Bool {
+        let host = draft.host.trimmedConfigurationInput
+        guard let endpoint = URLComponents(string: host), endpoint.scheme?.lowercased() == "https",
+              let hostname = endpoint.host, !hostname.isEmpty, endpoint.user == nil, endpoint.password == nil,
+              endpoint.query == nil, endpoint.fragment == nil, endpoint.path.isEmpty || endpoint.path == "/" else { return false }
+        draft.host = hostname
+        draft.port = endpoint.port ?? RemoteProtocol.s3.defaultPort
+        if draft.name.isEmpty || draft.name == host { draft.name = hostname }
+        return true
+    }
+
 }

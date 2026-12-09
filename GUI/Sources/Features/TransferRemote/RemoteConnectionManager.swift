@@ -39,7 +39,7 @@ final class RemoteConnectionManager {
     private func connectionKey(for server: RemoteServer) -> String {
         let normalizedHost = Self.normalizeHost(server.host)
         let normalizedPath = Self.normalizeRemotePath(server.remotePath)
-        return "\(server.remoteProtocol.rawValue)|\(normalizedHost)|\(server.port)|\(server.user)|\(normalizedPath)"
+        return "\(server.remoteProtocol.rawValue)|\(normalizedHost)|\(server.port)|\(server.remoteURLUser)|\(normalizedPath)"
     }
 
     private func beginConnectAttempt(for server: RemoteServer, source: String) -> Bool {
@@ -142,7 +142,7 @@ final class RemoteConnectionManager {
 
     private func supportsAutoConnectOnStart(for proto: RemoteProtocol) -> Bool {
         switch proto {
-            case .sftp, .ftp, .smb, .webdav:
+            case .sftp, .ftp, .smb, .webdav, .s3:
                 return true
             default:
                 return false
@@ -214,7 +214,7 @@ final class RemoteConnectionManager {
     ) async {
         do {
             log.debug(
-                "[RemoteConnectionManager] provider.connect host=\(server.host) port=\(server.port) user=\(server.user) proto=\(server.remoteProtocol.rawValue)"
+                "[RemoteConnectionManager] provider.connect host=\(server.host) port=\(server.port) user=\(server.remoteURLUser) proto=\(server.remoteProtocol.rawValue)"
             )
             try await provider.connect(
                 host: server.host,
@@ -347,6 +347,9 @@ final class RemoteConnectionManager {
         let normalizedServerPath = Self.normalizeRemotePath(server.remotePath)
 
         return connections.first { connection in
+            if server.remoteProtocol == .s3 {
+                return connection.server.remoteProtocol == .s3 && connection.server.id == server.id
+            }
             let normalizedConnectionHost = Self.normalizeHost(connection.server.host)
             let normalizedConnectionPath = Self.normalizeRemotePath(connection.server.remotePath)
 

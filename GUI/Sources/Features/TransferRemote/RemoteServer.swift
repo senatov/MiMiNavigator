@@ -14,6 +14,7 @@ enum RemoteProtocol: String, Codable, CaseIterable, Identifiable {
     case smb  = "SMB"
     case afp  = "AFP"
     case webdav = "WebDAV"
+    case s3 = "S3"
 
     var id: String { rawValue }
 
@@ -23,7 +24,7 @@ enum RemoteProtocol: String, Codable, CaseIterable, Identifiable {
         case .ftp:  return 21
         case .smb:  return 445
         case .afp:  return 548
-        case .webdav: return 443
+        case .webdav, .s3: return 443
         }
     }
 
@@ -34,6 +35,7 @@ enum RemoteProtocol: String, Codable, CaseIterable, Identifiable {
         case .smb:  return "smb"
         case .afp:  return "afp"
         case .webdav: return "webdavs"
+        case .s3: return "s3"
         }
     }
 }
@@ -85,6 +87,7 @@ struct RemoteServer: Identifiable, Codable, Hashable {
     /// full error string from last failed connect — shown in diagnostics popup
     var lastErrorDetail: String?
     var isAndroidProfile: Bool?
+    var s3Region: String?
 
     // Password is NOT stored here — it lives in Keychain
     // Use RemoteServerKeychain.loadPassword(for:) / savePassword(_:for:)
@@ -124,7 +127,7 @@ struct RemoteServer: Identifiable, Codable, Hashable {
         var c = URLComponents()
         c.scheme = remoteProtocol.urlScheme
         c.host = host
-        if !user.isEmpty { c.user = user }
+        c.user = remoteURLUser.isEmpty ? nil : remoteURLUser
         if port != remoteProtocol.defaultPort { c.port = port }
         if !remotePath.isEmpty {
             c.path = remotePath.hasPrefix("/") ? remotePath : "/\(remotePath)"
@@ -132,6 +135,13 @@ struct RemoteServer: Identifiable, Codable, Hashable {
             c.path = "/"
         }
         return c.url
+    }
+
+    var remoteURLUser: String { remoteProtocol == .s3 ? id.uuidString : user }
+
+    var s3SigningRegion: String {
+        let region = s3Region?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return region.isEmpty ? "us-east-1" : region
     }
 
     // MARK: - Display label for sidebar
@@ -143,7 +153,7 @@ struct RemoteServer: Identifiable, Codable, Hashable {
     var sessionSummary: String {
         let proto = remoteProtocol.rawValue
         let portStr = port != remoteProtocol.defaultPort ? ":\(port)" : ""
-        return "\(proto) \(user.isEmpty ? "" : "\(user)@")\(host)\(portStr)"
+        return "\(proto) \(user.isEmpty || remoteProtocol == .s3 ? "" : "\(user)@")\(host)\(portStr)"
     }
 
     // MARK: - Formatted last-connected date

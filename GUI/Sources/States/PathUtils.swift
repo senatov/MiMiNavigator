@@ -56,7 +56,7 @@ enum PathUtils {
     /// Check whether URL belongs to a remote file provider.
     static func isRemoteURL(_ url: URL) -> Bool {
         switch url.scheme?.lowercased() {
-            case "sftp", "ftp", "webdavs": return true
+            case "sftp", "ftp", "webdavs", "s3": return true
             default: return false
         }
     }

@@ -177,7 +177,7 @@ extension RemoteServerKeychain {
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,
             kSecAttrPort: server.port,
-            kSecAttrAccount: server.user,
+            kSecAttrAccount: keychainAccount(for: server),
             kSecAttrProtocol: protocolAttr(server.remoteProtocol),
             kSecAttrAccessible: keychainAccessibility(),
             kSecValueData: Data(password.utf8),
@@ -190,7 +190,7 @@ extension RemoteServerKeychain {
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,
             kSecAttrPort: server.port,
-            kSecAttrAccount: server.user,
+            kSecAttrAccount: keychainAccount(for: server),
             kSecAttrProtocol: protocolAttr(server.remoteProtocol),
         ]
     }
@@ -209,7 +209,7 @@ extension RemoteServerKeychain {
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,
             kSecAttrPort: server.port,
-            kSecAttrAccount: server.user,
+            kSecAttrAccount: keychainAccount(for: server),
             kSecAttrProtocol: protocolAttr(server.remoteProtocol),
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne,
@@ -221,7 +221,7 @@ extension RemoteServerKeychain {
         [
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,
-            kSecAttrAccount: server.user,
+            kSecAttrAccount: keychainAccount(for: server),
             kSecAttrProtocol: protocolAttr(server.remoteProtocol),
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne,

@@ -76,6 +76,10 @@ Open SFTP and FTP servers in a panel, discover SMB and AFP shares on the local n
 
 To open a WebDAV directory, select **WebDAV** in **Connect to Server** or paste the server’s HTTPS WebDAV URL into the **Host** field. Enter the server username and password or app password. Use the connected panel to browse, transfer, create, and rename files and folders according to the server’s permissions.
 
+For S3-compatible storage, select **S3** in **Connect to Server**. Enter the HTTPS endpoint host, the signing region, an existing bucket as `/bucket` or `/bucket/prefix`, and the access key ID and secret. **Keep** stores the secret in macOS Keychain. For an Amazon S3 bucket in US East (N. Virginia), use `s3.us-east-1.amazonaws.com` and `us-east-1`. The client uses path-style requests with Signature Version 4.
+
+An S3 panel supports browsing and copying objects and prefixes. Uploads use conditional writes to protect existing objects. A compatible endpoint must support `ListObjectsV2` and conditional `PutObject`. Individual uploads are limited to 5 GB. Empty local directories have no S3 object to upload. If an object and a prefix have the same display name, the panel shows the prefix. This version uses access key pairs without session tokens and supports copying only.
+
 Copy and move files between SFTP directories or connected servers. Dragging an SFTP file or folder from the list into Finder supplies the downloaded content when Finder accepts the drop. The hidden-files toggle hides dotfiles; ordinary named folders remain visible even if Finder marks them hidden.
 
 File icons appear before optional archive-header and file-type inspection runs in the background. ZIP uses the cabinet-style archive artwork, DMG uses a dedicated installable disk-image symbol, and clamp, package, and encrypted families retain their own artwork; encryption overrides the format-specific icon. Icon inspection skips CloudStorage, iCloud Drive, and dataless placeholders to avoid downloading cloud files merely to choose an icon; these items retain their standard icons.
@@ -277,7 +281,7 @@ MiMiNavigator is concentrating on file-manager work where a native two-panel int
 - saved workspaces and a command bar
 - Git status and improved Finder integration
 - duplicate search and safer cleanup assistance
-- direct S3 and B2 access
+- direct B2 access
 - CloudKit synchronization for non-secret application settings
 
 Comparison and synchronization are intentionally not roadmap promises. They remain integrations with dedicated external tools configured through Settings.

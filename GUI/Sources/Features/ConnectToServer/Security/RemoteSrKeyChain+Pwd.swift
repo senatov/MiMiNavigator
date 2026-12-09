@@ -53,7 +53,7 @@ extension RemoteServerKeychain {
         var item: CFTypeRef?
         var status = SecItemCopyMatching(query as CFDictionary, &item)
         var loadedLegacyPassword = false
-        if status == errSecItemNotFound {
+        if status == errSecItemNotFound, server.remoteProtocol != .s3 {
             let legacyQuery = legacyPasswordReadQuery(for: server)
             status = SecItemCopyMatching(legacyQuery as CFDictionary, &item)
             loadedLegacyPassword = status == errSecSuccess

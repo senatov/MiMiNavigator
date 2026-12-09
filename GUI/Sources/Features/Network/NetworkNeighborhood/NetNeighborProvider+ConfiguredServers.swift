@@ -135,7 +135,7 @@ extension NetworkNeighborhoodProvider {
             return .smb
         case .afp:
             return .afp
-        case .sftp, .ftp, .webdav:
+        case .sftp, .ftp, .webdav, .s3:
             return nil
         }
     }

@@ -225,3 +225,125 @@ struct RecentDirectoryCacheTests {
         #expect(await cache.listing(at: directory.path, showHidden: false) == nil)
     }
 }
+
+// MARK: - S3FileAccessTests
+struct S3FileAccessTests {
+    // MARK: - Match the published AWS GET signature
+    @Test
+    func signsAWSReferenceRequest() throws {
+        let endpoint = try #require(URLComponents(string: "https://examplebucket.s3.amazonaws.com"))
+        let now = try Date.ISO8601FormatStyle().parse("2013-05-24T00:00:00Z")
+        let emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        let request = try S3RequestSigner.request(
+            method: "GET", endpoint: endpoint, path: "/test.txt", region: "us-east-1",
+            accessKey: "AKIAIOSFODNN7EXAMPLE", secretKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            payloadHash: emptyHash, headers: ["range": "bytes=0-9"], now: now
+        )
+        let signature = "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"
+        #expect(request.value(forHTTPHeaderField: "Authorization")?.hasSuffix("Signature=" + signature) == true)
+    }
+
+    // MARK: - Verify pagination, exact URL encoding and conditional writes
+    @Test
+    func copiesObjectsFromAndToAPaginatedPrefix() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Fixture.self]
+        let provider = S3FileProvider(profileID: UUID(), region: "us-east-1", configuration: configuration)
+        try await provider.connect(host: "s3.invalid", port: 9443, user: "fixture-access", password: "fixture-secret", remotePath: "/backups/photos")
+        #expect(!provider.mountPath.contains("fixture-access"))
+        let files = try await provider.listDirectory("/backups/photos")
+        #expect(Set(files.map(\.name)) == ["café +#.jpg", "nested", "second.txt"])
+        #expect(files.first(where: { $0.name == "nested" })?.isDirectory == true)
+        let object = try #require(files.first(where: { $0.name == "café +#.jpg" }))
+        let downloaded = try await provider.downloadFile(remotePath: object.path)
+        defer { try? FileManager.default.removeItem(at: downloaded.deletingLastPathComponent()) }
+        #expect(try Data(contentsOf: downloaded) == Data("fixture".utf8))
+        await #expect(throws: CocoaError.self) {
+            try await provider.downloadToLocal(remotePath: object.path, localPath: downloaded.path, recursive: false)
+        }
+        try await provider.uploadToRemote(localPath: downloaded.path, remotePath: "/backups/photos/new +#.jpg", recursive: false)
+        await #expect(throws: S3FileProvider.Failure.self) {
+            try await provider.uploadToRemote(localPath: downloaded.path, remotePath: object.path, recursive: false)
+        }
+        await #expect(throws: RemoteProviderError.self) {
+            _ = try await provider.listDirectory("/backups/outside")
+        }
+        await #expect(throws: S3FileProvider.Failure.self) {
+            try await provider.deleteItem(at: object.path, recursive: false)
+        }
+        await provider.disconnect()
+        #expect(!provider.isConnected)
+    }
+
+    // MARK: - In-process HTTPS response fixture
+    private final class Fixture: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "s3.invalid" }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func stopLoading() {}
+
+        // MARK: - Respond to the signed request
+        override func startLoading() {
+            guard let url = request.url, let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  components.scheme == "https", components.port == 9443,
+                  request.value(forHTTPHeaderField: "Host") == "s3.invalid:9443",
+                  request.value(forHTTPHeaderField: "Authorization")?.contains("/us-east-1/s3/aws4_request") == true else {
+                respond(400)
+                return
+            }
+            switch (request.httpMethod, components.percentEncodedPath) {
+                case ("GET", "/backups"):
+                    respondToListing(components)
+                case ("GET", "/backups/photos/caf%C3%A9%20%2B%23.jpg"):
+                    respond(200, "fixture")
+                case ("PUT", "/backups/photos/new%20%2B%23.jpg"):
+                    let protected = request.value(forHTTPHeaderField: "If-None-Match") == "*"
+                    let signedPayload = request.value(forHTTPHeaderField: "x-amz-content-sha256")?.count == 64
+                    respond(protected && signedPayload ? 200 : 400)
+                case ("PUT", "/backups/photos/caf%C3%A9%20%2B%23.jpg"):
+                    respond(412)
+                default:
+                    respond(404)
+            }
+        }
+
+        // MARK: - Return two pages with an opaque continuation token
+        private func respondToListing(_ components: URLComponents) {
+            guard let query = components.percentEncodedQuery else { respond(400); return }
+            switch query {
+                case "delimiter=%2F&encoding-type=url&list-type=2&max-keys=1&prefix=photos%2F":
+                    respond(200, "<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>")
+                case "delimiter=%2F&encoding-type=url&list-type=2&prefix=photos%2F":
+                    respond(200, """
+                    <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+                      <IsTruncated>true</IsTruncated><NextContinuationToken>A+/=</NextContinuationToken>
+                      <EncodingType>url</EncodingType>
+                      <Contents><Key>photos%2Fcaf%C3%A9%20%2B%23.jpg</Key><Size>7</Size></Contents>
+                      <Contents><Key>photos%2F..</Key><Size>99</Size></Contents>
+                      <CommonPrefixes><Prefix>photos%2Fnested%2F</Prefix></CommonPrefixes>
+                    </ListBucketResult>
+                    """)
+                case "continuation-token=A%2B%2F%3D&delimiter=%2F&encoding-type=url&list-type=2&prefix=photos%2F":
+                    respond(200, """
+                    <ListBucketResult><IsTruncated>false</IsTruncated>
+                      <Contents><Key>photos/second.txt</Key><Size>9</Size></Contents>
+                      <Contents><Key>elsewhere/outside.txt</Key><Size>9</Size></Contents>
+                    </ListBucketResult>
+                    """)
+                default:
+                    respond(400)
+            }
+        }
+
+        // MARK: - Deliver the stub response
+        private func respond(_ status: Int, _ body: String = "") {
+            guard let url = request.url,
+                  let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}

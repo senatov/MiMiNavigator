@@ -168,6 +168,7 @@ extension CntMenuCoord {
 
         do {
             let panelURL = appState.url(for: panel)
+            if panelURL.scheme == RemoteProtocol.s3.urlScheme { throw S3FileProvider.Failure.copyOnly }
             if ["sftp", "webdavs"].contains(panelURL.scheme?.lowercased() ?? "") {
                 try await performRemoteRename(file: file, newName: newName, panel: panel, panelURL: panelURL, appState: appState)
                 return

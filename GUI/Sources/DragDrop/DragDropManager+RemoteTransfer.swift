@@ -22,6 +22,10 @@ extension DragDropManager {
             return false
         }
         let provider = connection.provider
+        if kind == .move && provider is S3FileProvider {
+            FileOperationOutcomePresenter.failure(.move, message: S3FileProvider.Failure.copyOnly.localizedDescription)
+            return false
+        }
         let destination = operation.destinationPath
         let files = operation.sourceFiles
         let panel = ProgressPanel.shared
@@ -112,6 +116,10 @@ extension DragDropManager {
         }
         let destination = operation.destinationPath
         let provider = connection.provider
+        if kind == .move && provider is S3FileProvider {
+            FileOperationOutcomePresenter.failure(.move, message: S3FileProvider.Failure.copyOnly.localizedDescription)
+            return
+        }
         let panel = ProgressPanel.shared
         let files = operation.sourceFiles
         panel.showFileOp(
@@ -135,12 +143,12 @@ extension DragDropManager {
             do {
                 if file.isDirectory {
                     try await provider.downloadToLocal(
-                        remotePath: file.urlValue.path,
+                        remotePath: file.pathStr,
                         localPath: stagingURL.path,
                         recursive: true
                     )
                 } else {
-                    let temporaryURL = try await provider.downloadFile(remotePath: file.urlValue.path)
+                    let temporaryURL = try await provider.downloadFile(remotePath: file.pathStr)
                     try FileManager.default.moveItem(at: temporaryURL, to: stagingURL)
                 }
                 try installStagedDownload(at: stagingURL, to: finalURL)

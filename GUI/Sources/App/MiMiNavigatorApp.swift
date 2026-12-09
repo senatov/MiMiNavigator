@@ -247,8 +247,18 @@ struct MiMiNavigatorApp: App {
     // MARK: - Transfer Confirmation Helpers
     @ViewBuilder
     func transferConfirmationDialog(for operation: FileTransferOperation) -> some View {
-        BatchConfirmationDialog(operation: operation) { action, inBackground in
-            executePendingTransfer(action, inBackground: inBackground)
+        let source = operation.sourcePanelSide.map { appState.url(for: $0) }
+        let scheme = RemoteProtocol.s3.urlScheme
+        if source?.scheme == scheme || operation.destinationPath.scheme == scheme {
+            BatchConfirmationDialog(
+                operationType: .copy, files: operation.sourceFiles, destination: operation.destinationPath,
+                onConfirm: { executePendingTransfer(.copy, inBackground: $0) },
+                onCancel: { executePendingTransfer(.abort) }
+            )
+        } else {
+            BatchConfirmationDialog(operation: operation) { action, inBackground in
+                executePendingTransfer(action, inBackground: inBackground)
+            }
         }
     }
 

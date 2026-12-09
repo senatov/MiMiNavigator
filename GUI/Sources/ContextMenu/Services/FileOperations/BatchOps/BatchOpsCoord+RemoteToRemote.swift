@@ -25,6 +25,10 @@ extension BatchOpsCoord {
             FileOperationOutcomePresenter.failure(operation, message: "No active SFTP/FTP connection.")
             return false
         }
+        if moveSource && (sourceConnection.provider is S3FileProvider || destinationConnection.provider is S3FileProvider) {
+            FileOperationOutcomePresenter.failure(.move, message: S3FileProvider.Failure.copyOnly.localizedDescription)
+            return false
+        }
         let destinationPath = destination.path.isEmpty ? "/" : destination.path
         let sameServer = AppState.remoteOrigin(from: appState.url(for: sourcePanel).absoluteString)
             == AppState.remoteOrigin(from: destination.absoluteString)

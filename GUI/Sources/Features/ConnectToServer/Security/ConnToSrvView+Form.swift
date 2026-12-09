@@ -23,7 +23,7 @@ extension ConnToSrvrView {
                 .textFieldStyle(.roundedBorder)
                 .focused($focusedField, equals: .name)
                 .onChange(of: draft.name) { oldValue, newValue in
-                    if RemoteServerURLParser.shouldAutoParseNameChange(from: oldValue, to: newValue) {
+                    if draft.remoteProtocol != .s3, RemoteServerURLParser.shouldAutoParseNameChange(from: oldValue, to: newValue) {
                         nameWasManuallyEdited = true
                         applyURLParserIfNeeded(newValue, clearName: false, moveFocus: false)
                         return
@@ -33,14 +33,14 @@ extension ConnToSrvrView {
                     }
                 }
                 .onSubmit {
-                    applyURLParserIfNeeded(draft.name, clearName: false)
+                    if draft.remoteProtocol != .s3 { applyURLParserIfNeeded(draft.name, clearName: false) }
                 }
         }
     }
 
     var protocolRow: some View {
         SettingsRow(label: "Protocol:", help: "Connection protocol", labelWidth: 120) {
-            Picker("", selection: $draft.remoteProtocol) {
+            Picker("", selection: Binding(get: { draft.remoteProtocol }, set: selectProtocol)) {
                 ForEach(RemoteProtocol.allCases) { proto in
                     Text(proto.rawValue).tag(proto)
                 }
@@ -57,7 +57,7 @@ extension ConnToSrvrView {
 
     var hostRow: some View {
         SettingsRow(label: "Host:", help: "Hostname, IP, or paste full URL/connection string", labelWidth: 120) {
-            DialogTextField("host  or  user@host:port  or  https://host/dav/", text: $draft.host)
+            DialogTextField(draft.remoteProtocol == .s3 ? "https://s3.us-east-1.amazonaws.com" : "host  or  user@host:port  or  https://host/dav/", text: $draft.host)
                 .foregroundStyle(Color(nsColor: .textColor))
                 .textFieldStyle(.roundedBorder)
                 .focused($focusedField, equals: .host)
@@ -65,7 +65,9 @@ extension ConnToSrvrView {
                     handleHostChanged(newValue)
                 }
                 .onSubmit {
-                    if !applyURLParserIfNeeded(draft.host, clearName: false) {
+                    if draft.remoteProtocol == .s3 {
+                        applyS3Endpoint()
+                    } else if !applyURLParserIfNeeded(draft.host, clearName: false) {
                         draft.host = Self.sanitizeHost(draft.host)
                     }
                 }
@@ -83,16 +85,26 @@ extension ConnToSrvrView {
     }
 
     var remotePathRow: some View {
-        SettingsRow(label: "Remote Path:", help: "Initial directory on server", labelWidth: 120) {
-            DialogTextField("", text: $draft.remotePath)
+        SettingsRow(label: draft.remoteProtocol == .s3 ? "Bucket / Prefix:" : "Remote Path:",
+                    help: draft.remoteProtocol == .s3 ? "A bucket and optional prefix, for example /backups/photos" : "Initial directory on server",
+                    labelWidth: 120) {
+            DialogTextField(draft.remoteProtocol == .s3 ? "/bucket/prefix" : "", text: $draft.remotePath)
                 .foregroundStyle(Color(nsColor: .textColor))
                 .textFieldStyle(.roundedBorder)
                 .focused($focusedField, equals: .remotePath)
         }
     }
 
+    // MARK: - S3 signing region
+    var s3RegionRow: some View {
+        SettingsRow(label: "Region:", help: "Signing region required by the endpoint", labelWidth: 120) {
+            DialogTextField("us-east-1", text: Binding(get: { draft.s3Region ?? "" }, set: { draft.s3Region = $0 }))
+                .textFieldStyle(.roundedBorder)
+        }
+    }
+
     var userRow: some View {
-        SettingsRow(label: "User:", help: "Login username", labelWidth: 120) {
+        SettingsRow(label: draft.remoteProtocol == .s3 ? "Access Key ID:" : "User:", help: "Account identifier", labelWidth: 120) {
             DialogTextField("", text: $draft.user)
                 .foregroundStyle(Color(nsColor: .textColor))
                 .textFieldStyle(.roundedBorder)
@@ -101,7 +113,9 @@ extension ConnToSrvrView {
     }
 
     var passwordRow: some View {
-        SettingsRow(label: "Password:", help: "Login password", labelWidth: 120) {
+        SettingsRow(label: draft.remoteProtocol == .s3 ? "Secret Key:" : "Password:",
+                    help: draft.remoteProtocol == .s3 ? "S3 secret access key. Keep stores it in Keychain." : "Login password",
+                    labelWidth: 120) {
             HStack(spacing: 6) {
                 passwordField
                 passwordVisibilityButton

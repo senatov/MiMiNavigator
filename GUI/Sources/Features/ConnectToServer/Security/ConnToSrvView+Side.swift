@@ -171,6 +171,10 @@ extension ConnToSrvrView {
                 portRow
                 Divider()
                 remotePathRow
+                if draft.remoteProtocol == .s3 {
+                    Divider()
+                    s3RegionRow
+                }
             }
         }
     }
@@ -181,12 +185,13 @@ extension ConnToSrvrView {
                 userRow
                 Divider()
                 passwordRow
-                Divider()
-                authenticateRow
-
-                if draft.authType == .privateKey {
+                if draft.remoteProtocol != .s3 {
                     Divider()
-                    keyPathRow
+                    authenticateRow
+                    if draft.authType == .privateKey {
+                        Divider()
+                        keyPathRow
+                    }
                 }
 
                 Divider()

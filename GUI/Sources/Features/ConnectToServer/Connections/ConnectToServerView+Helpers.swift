@@ -43,11 +43,12 @@ extension ConnToSrvrView {
         case .smb:  return "externaldrive.connected.to.line.below"
         case .afp:  return "desktopcomputer"
         case .webdav: return "globe"
+        case .s3: return "externaldrive.badge.icloud"
         }
     }
 
     // MARK: - exportToExternalSFTP
-    /// Writes all saved servers to ~/.mimi/external_sftp.json.
+    /// Writes remote file server profiles to ~/.mimi/external_sftp.json.
     /// Returns the file path on success.
     @discardableResult
     static func exportToExternalSFTP(store: RemoteServerStore) throws -> String {
@@ -58,9 +59,10 @@ extension ConnToSrvrView {
         let encoder = JSONEncoder()
         encoder.outputFormatting    = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        let data = try encoder.encode(store.servers)
+        let exportable = store.servers.filter { $0.remoteProtocol != .s3 }
+        let data = try encoder.encode(exportable)
         try data.write(to: fileURL, options: .atomic)
-        log.info("[ConnectToServer] exported \(store.servers.count) servers → \(fileURL.lastPathComponent)")
+        log.info("[ConnectToServer] exported \(exportable.count) servers → \(fileURL.lastPathComponent)")
         return fileURL.path
     }
 
