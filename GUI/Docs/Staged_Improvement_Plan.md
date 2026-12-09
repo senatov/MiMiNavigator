@@ -28,6 +28,17 @@ The release pipeline checks the signed app's version and macOS minimum in both `
 7. Audit the use of macOS system services before adding or retaining custom infrastructure. Start with the existing FSEvents watcher and its interaction with `fseventsd`, periodic scans, cache invalidation, and local versus remote volumes. For each relevant workflow, identify the supported system API, what it guarantees, where the app still needs its own logic, and whether the custom work duplicates macOS behavior. Apply the same review to other built-in file, metadata, preview, search, and volume services where they could simplify the app. Measure correctness and performance before replacing an implementation.
 8. Review CI, signing, notarization, update delivery, release notes, and rollback checks before each subsequent release.
 
+## Network and remote storage backlog
+
+WebDAV over HTTPS and S3-compatible browsing and copying are implemented in Connect to Server. Both connection forms were checked in Debug and their protocol operations were exercised with test responses. End-to-end verification against real WebDAV and S3 servers remains open.
+
+Remaining network work, in order:
+
+1. **NFS mounts.** Add a saved connection that uses macOS to mount an existing NFS export and opens it in the requesting panel. Verify read-only and writable exports, connection errors and disconnect behavior using a disposable export.
+2. **FTPS.** Audit the existing `ftps` URL handling. The FTP provider currently constructs `ftp` connections. Verify TLS negotiation and certificate validation through the saved profile, directory listing, download and upload before exposing a working FTPS option.
+3. **SMB diagnostics.** Show where the connection from the Mac stops. Distinguish name resolution, TCP reachability to the configured SMB port, authentication and opening the requested share. Keep this available without a monitoring server.
+4. **Backblaze B2 compatibility.** Verify browsing, download and conditional upload through the existing S3-compatible client against a disposable B2 bucket. Use the results to decide whether direct B2-specific access is needed.
+
 ## macOS 27 opportunities to assess
 
 - Recheck the compact native toolbar group, view-mode visibility priorities, and individual action labels at narrow Commander window widths. `ToolbarOverflowMenu` is unavailable on macOS in Xcode 27, so assess other platform-specific toolbar APIs before adopting them.

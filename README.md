@@ -276,15 +276,11 @@ For implementation details, start with [CONTRIBUTING.md](CONTRIBUTING.md), the d
 
 ## Roadmap
 
-MiMiNavigator is concentrating on file-manager work where a native two-panel interface adds real value:
+Planned work includes saved workspaces, a command bar, further Finder integration, and CloudKit synchronization for non-secret settings.
 
-- saved workspaces and a command bar
-- Git status and improved Finder integration
-- duplicate search and safer cleanup assistance
-- direct B2 access
-- CloudKit synchronization for non-secret application settings
+The [staged improvement plan](GUI/Docs/Staged_Improvement_Plan.md#network-and-remote-storage-backlog) tracks the remaining remote-storage work in order: NFS mounts, FTPS, SMB diagnostics, and Backblaze B2 compatibility. It also tracks live-server verification for WebDAV and S3.
 
-Comparison and synchronization are intentionally not roadmap promises. They remain integrations with dedicated external tools configured through Settings.
+Comparison and synchronization remain integrations with dedicated external tools configured through Settings.
 
 ## Contributing
 
