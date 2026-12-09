@@ -12,6 +12,26 @@ import NetworkKit
 // MARK: - Remote Path Helpers
 extension RemoteConnectionManager {
 
+    // MARK: - URL-bound Connection Lookup
+    func connection(for remoteURL: URL) -> RemoteConnection? {
+        guard let scheme = remoteURL.scheme?.lowercased(), let host = remoteURL.host?.lowercased() else { return nil }
+        let matches = connections.filter {
+            $0.server.remoteProtocol.urlScheme == scheme
+                && $0.server.host.lowercased() == host
+                && $0.server.user == (remoteURL.user(percentEncoded: false) ?? "")
+                && $0.server.port == (remoteURL.port ?? $0.server.remoteProtocol.defaultPort)
+        }
+        guard scheme == RemoteProtocol.webdav.urlScheme else { return matches.first }
+        let path = remoteURL.path.split(separator: "/")
+        return matches.filter { path.starts(with: $0.server.remotePath.split(separator: "/")) }
+            .max { $0.server.remotePath.split(separator: "/").count < $1.server.remotePath.split(separator: "/").count }
+    }
+
+    func requireConnection(for remoteURL: URL) throws -> RemoteConnection {
+        guard let connection = connection(for: remoteURL) else { throw RemoteProviderError.notConnected }
+        return connection
+    }
+
     func parentPath(for path: String) -> String {
         let parent = (path as NSString).deletingLastPathComponent
         return parent.isEmpty ? "/" : parent

@@ -157,7 +157,7 @@ struct MiMiNavigatorApp: App {
             await connectMountedShare(connectURL, for: side)
             return
         }
-        if scheme == "sftp" || scheme == "ftp" {
+        if PathUtils.isRemoteURL(url) {
             await connectRemoteProvider(for: side)
         }
     }

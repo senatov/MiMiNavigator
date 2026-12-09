@@ -42,6 +42,7 @@ extension ConnToSrvrView {
         case .ftp:  return "globe"
         case .smb:  return "externaldrive.connected.to.line.below"
         case .afp:  return "desktopcomputer"
+        case .webdav: return "globe"
         }
     }
 

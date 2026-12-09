@@ -47,7 +47,7 @@ extension ConnToSrvrView {
 
     func handleHostChanged(_ newValue: String) {
         if !nameWasManuallyEdited || draft.name.isEmpty {
-            draft.name = newValue
+            draft.name = RemoteServerURLParser.parse(newValue)?.host ?? (newValue.contains("://") ? "" : newValue)
         }
     }
 }

@@ -52,7 +52,7 @@ enum RemoteServerURLParser {
     /// Maps well-known port numbers to protocols.
     /// Returns nil for non-standard ports — caller keeps proto unset.
     static func inferProtocol(fromPort port: Int) -> RemoteProtocol? {
-        RemoteProtocol.allCases.first { $0.defaultPort == port }
+        RemoteProtocol.allCases.first { $0 != .webdav && $0.defaultPort == port }
     }
 
     // MARK: - parseSchemeURL  (sftp:// ftp:// smb:// afp://)
@@ -64,12 +64,18 @@ enum RemoteServerURLParser {
         else { return nil }
 
         var r = ParseResult()
-        r.proto = RemoteProtocol.allCases.first { $0.urlScheme == comps.scheme }
+        let scheme = comps.scheme?.lowercased()
+        if scheme == "https" {
+            r.proto = .webdav
+        } else {
+            r.proto = RemoteProtocol.allCases.first { $0.urlScheme == scheme }
+        }
+        if r.proto == .webdav, comps.query != nil || comps.fragment != nil { return nil }
         r.host  = host
         r.user  = comps.user?.nilIfEmpty
         r.password = comps.password?.nilIfEmpty
         let path = comps.path
-        if path != "/" && !path.isEmpty { r.remotePath = path }
+        if r.proto == .webdav || (path != "/" && !path.isEmpty) { r.remotePath = path.isEmpty ? "/" : path }
 
         // Explicit port in URL takes priority; else infer from scheme's default
         if let p = comps.port {

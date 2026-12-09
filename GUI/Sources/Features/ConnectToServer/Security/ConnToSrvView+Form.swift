@@ -57,7 +57,7 @@ extension ConnToSrvrView {
 
     var hostRow: some View {
         SettingsRow(label: "Host:", help: "Hostname, IP, or paste full URL/connection string", labelWidth: 120) {
-            DialogTextField("host  or  user@host:port  or  ftp://host/path", text: $draft.host)
+            DialogTextField("host  or  user@host:port  or  https://host/dav/", text: $draft.host)
                 .foregroundStyle(Color(nsColor: .textColor))
                 .textFieldStyle(.roundedBorder)
                 .focused($focusedField, equals: .host)

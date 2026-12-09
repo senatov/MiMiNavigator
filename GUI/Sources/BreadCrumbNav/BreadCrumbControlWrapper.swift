@@ -283,7 +283,7 @@ struct BreadCrumbControlWrapper: View {
 
     private func isRemoteInputURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return false }
-        return scheme == "sftp" || scheme == "ftp" || scheme == "afp" || scheme == "smb"
+        return PathUtils.isRemoteURL(url) || scheme == "afp" || scheme == "smb"
     }
 
     private func submitPathUpdate(_ path: String) {

@@ -62,6 +62,8 @@ extension RemoteServerKeychain {
                 return kSecAttrProtocolSMB
             case .afp:
                 return kSecAttrProtocolAFP
+            case .webdav:
+                return kSecAttrProtocolHTTPS
         }
     }
 }

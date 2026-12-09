@@ -26,6 +26,11 @@ extension AppState {
         guard currentURL.path != "/" else {
             return files
         }
+        if currentURL.scheme == RemoteProtocol.webdav.urlScheme,
+           let connection = RemoteConnectionManager.shared.connection(for: currentURL),
+           currentURL.path.split(separator: "/") == connection.server.remotePath.split(separator: "/") {
+            return files
+        }
         return [ParentDirectoryEntry.make(for: currentURL.path)] + files
     }
 

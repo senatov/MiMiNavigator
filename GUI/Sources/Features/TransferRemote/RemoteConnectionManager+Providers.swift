@@ -21,9 +21,11 @@ extension RemoteConnectionManager {
             return FTPFileProvider()
         case .smb:
             return SMBFileProvider()
-        default:
+        case .webdav:
+            return WebDAVFileProvider()
+        case .afp:
             log.warning("[RemoteConnectionManager] provider unavailable for protocol=\(proto.rawValue)")
-            log.warning("[RemoteConnectionManager] only FTP, SFTP, and SMB providers are currently implemented")
+            log.warning("[RemoteConnectionManager] only FTP, SFTP, SMB, and WebDAV providers are currently implemented")
             return nil
         }
     }
@@ -60,6 +62,7 @@ extension RemoteConnectionManager {
     }
 
     func detailedErrorDescription(_ error: Error) -> String {
+        if error is WebDAVFileProvider.Failure { return error.localizedDescription }
         let described = String(describing: error)
         guard !described.isEmpty else { return error.localizedDescription }
         return described

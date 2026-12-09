@@ -79,6 +79,9 @@ extension ConnToSrvrView {
 
     // MARK: - Save connection profile
     func saveAction() {
+        if draft.host.contains("://") {
+            applyURLParserIfNeeded(draft.host, clearName: false, moveFocus: false)
+        }
         draft.host = draft.host.trimmedConfigurationInput
         draft.name = draft.name.trimmedConfigurationInput
         draft.user = draft.user.trimmedConfigurationInput
@@ -323,7 +326,7 @@ extension ConnToSrvrView {
         guard let parsed = RemoteServerURLParser.parse(input) else { return false }
         guard let host = parsed.host, !host.isEmpty else { return false }
 
-        log.debug("[ConnToSrvr] URL-parsed input='\(input)' → host=\(host)")
+        log.debug("[ConnToSrvr] Parsed connection URL for host=\(host)")
 
         draft.host = host
 
@@ -345,7 +348,7 @@ extension ConnToSrvrView {
         if clearName {
             draft.name = ""
             nameWasManuallyEdited = false
-        } else if !nameWasManuallyEdited {
+        } else if draft.name == input || !nameWasManuallyEdited {
             draft.name = host
         }
 

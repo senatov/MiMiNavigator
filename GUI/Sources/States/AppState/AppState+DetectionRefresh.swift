@@ -14,12 +14,11 @@ extension AppState {
 
     nonisolated static func isRemotePath(_ url: URL) -> Bool {
         // Check direct scheme first (clean case)
-        let scheme = url.scheme ?? ""
-        if scheme == "sftp" || scheme == "ftp" { return true }
+        if PathUtils.isRemoteURL(url) { return true }
         // Catch mangled URLs like file:///...Container/Data/ftp://host
         // that happen when remote URL got wrapped in fileURLWithPath()
         let raw = url.absoluteString
-        let markers = ["ftp://", "sftp://", "/ftp:", "/sftp:"]
+        let markers = ["ftp://", "sftp://", "/ftp:", "/sftp:", "webdavs://", "/webdavs:"]
         return markers.contains { raw.contains($0) }
     }
 

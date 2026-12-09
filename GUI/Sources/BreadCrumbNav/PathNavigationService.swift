@@ -59,7 +59,7 @@ final class PathNavigationService {
     private func isRemoteURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return false }
         switch scheme {
-            case "smb", "afp", "ftp", "ftps", "sftp", "ssh":
+            case "smb", "afp", "ftp", "ftps", "sftp", "ssh", "webdavs":
                 return true
             default:
                 return false

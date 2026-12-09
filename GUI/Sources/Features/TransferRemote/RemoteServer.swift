@@ -13,6 +13,7 @@ enum RemoteProtocol: String, Codable, CaseIterable, Identifiable {
     case ftp  = "FTP"
     case smb  = "SMB"
     case afp  = "AFP"
+    case webdav = "WebDAV"
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum RemoteProtocol: String, Codable, CaseIterable, Identifiable {
         case .ftp:  return 21
         case .smb:  return 445
         case .afp:  return 548
+        case .webdav: return 443
         }
     }
 
@@ -31,6 +33,7 @@ enum RemoteProtocol: String, Codable, CaseIterable, Identifiable {
         case .ftp:  return "ftp"
         case .smb:  return "smb"
         case .afp:  return "afp"
+        case .webdav: return "webdavs"
         }
     }
 }

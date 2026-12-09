@@ -29,7 +29,7 @@ final class FindFilesViewModel {
     }
     var isRemoteLocation: Bool {
         guard let scheme = URL(string: searchDirectory)?.scheme?.lowercased() else { return false }
-        return ["sftp", "ftp", "smb"].contains(scheme)
+        return ["sftp", "ftp", "smb", "webdavs"].contains(scheme)
     }
     var caseSensitive: Bool = false
     var useRegex: Bool = false
@@ -119,7 +119,7 @@ final class FindFilesViewModel {
         log.info("[FindFiles] Starting \(activeModule.rawValue) search: preset='\(settings.activePreset?.rawValue ?? "none")' name='\(settings.fileNamePattern)' text='\(settings.searchText)' dir='\(targetPath)'")
         errorMessage = nil
         // Validate target path
-        let remoteURL = URL(string: targetPath).flatMap { ["sftp", "ftp", "smb"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
+        let remoteURL = URL(string: targetPath).flatMap { ["sftp", "ftp", "smb", "webdavs"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
         let targetURL: URL
         let remoteProvider: (any RemoteFileProvider)?
         if let remoteURL {

@@ -106,7 +106,7 @@ final class OpenWithService {
     }
 
     func isRemoteFileURL(_ fileURL: URL) -> Bool {
-        let isRemote = fileURL.scheme == "sftp" || fileURL.scheme == "ftp"
+        let isRemote = PathUtils.isRemoteURL(fileURL)
         if isRemote {
             logDebug("isRemoteFileURL=true scheme='\(fileURL.scheme ?? "nil")' path='\(fileURL.path)'")
         }

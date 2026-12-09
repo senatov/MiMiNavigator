@@ -108,7 +108,7 @@ final class BatchOpsCoord {
                     await performRemoteToRemoteTransfer(files: files, destination: destination, sourcePanel: sourcePanel, appState: appState, moveSource: moveSource)
                 } else if sourceIsRemote {
                     await performRemoteDownload(files: files, sourcePanel: sourcePanel, destination: destination, appState: appState, moveSource: moveSource)
-                } else if destination.scheme?.lowercased() == "sftp",
+                } else if ["sftp", "webdavs"].contains(destination.scheme?.lowercased() ?? ""),
                           RemoteConnectionManager.shared.connection(for: destination) != nil {
                     let operation = FileTransferOperation(sourceFiles: files, destinationPath: destination, sourcePanelSide: sourcePanel)
                     await DragDropManager.shared.performRemoteUpload(moveSource ? .move : .copy, operation: operation, appState: appState)

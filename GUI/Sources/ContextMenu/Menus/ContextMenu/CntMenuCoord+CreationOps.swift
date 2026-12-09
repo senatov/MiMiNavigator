@@ -134,7 +134,7 @@ extension CntMenuCoord {
             if completed && clipboard.isCut { clipboard.clear() }
             return
         }
-        if destination.scheme?.lowercased() == "sftp", let local = clipboard.localTransferSource() {
+        if ["sftp", "webdavs"].contains(destination.scheme?.lowercased() ?? ""), let local = clipboard.localTransferSource() {
             let operation = FileTransferOperation(sourceFiles: local.files, destinationPath: destination, sourcePanelSide: nil)
             let completed = await DragDropManager.shared.performRemoteUpload(local.operation == .cut ? .move : .copy, operation: operation, appState: appState)
             if completed && local.operation == .cut { clipboard.clear() }
