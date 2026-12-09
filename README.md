@@ -292,6 +292,14 @@ MiMiNavigator builds on excellent open-source work, including SwiftyBeaver, GRDB
 
 MiMiNavigator is developed by **Iakov Senatov** — Diplom-Ingenieur (Chemical Process Engineering), with 35 years of programming experience.
 
+## LibreNMS monitoring
+
+In **Settings → Network**, enter the HTTPS address of an existing [LibreNMS](https://www.librenms.org/) installation and an API token created for a user with access to the relevant devices. Select **Test & Save** to verify the API connection and store the address and token in macOS Keychain. **Disconnect** removes the saved connection.
+
+Open a device’s info in **Network Neighborhood** to see its LibreNMS status, last poll time when available, and a link to the device page. MiMiNavigator matches by IP address or exact hostname. The status reflects the LibreNMS server’s latest observations. **Connect to Server** provides diagnostics for the Mac’s own connection attempts.
+
+MiMiNavigator uses an independently implemented Swift client for the [LibreNMS API](https://docs.librenms.org/API/). The separately installed LibreNMS server is licensed under [GPL-3.0-or-later](https://github.com/librenms/librenms/blob/master/LICENSE.txt).
+
 ## License
 
 [AGPL-3.0](LICENSE) with an [additional permission for MiMiKits](AGPL_ADDITIONAL_PERMISSION.md) — Iakov Senatov

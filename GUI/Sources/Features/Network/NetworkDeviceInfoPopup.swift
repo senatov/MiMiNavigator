@@ -92,14 +92,17 @@ struct NetworkDeviceInfoPopup: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             popupHeader
+                .padding(.bottom, 10)
 
             if isLoading {
                 loadingSection
             } else {
                 infoRows
             }
+
+            LibreNMSDeviceSection(ip: host.hostIP, hostname: host.hostName)
         }
         .frame(width: Layout.popupWidth)
         .padding(.top, 10)

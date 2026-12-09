@@ -228,7 +228,7 @@ struct AboutView: View {
                 ForEach(AboutDependencyCatalog.libraries) { dependency in
                     AboutActionRow(title: dependency.name, subtitle: "\(dependency.description) · \(dependency.license)", systemImage: "shippingbox", iconTint: .purple, url: dependency.url)
                 }
-                Text("Optional External Tools")
+                Text("Optional External Tools and Services")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -237,6 +237,13 @@ struct AboutView: View {
                 ForEach(AboutDependencyCatalog.externalTools) { dependency in
                     AboutActionRow(title: dependency.name, subtitle: "\(dependency.description) · \(dependency.license)", systemImage: "wrench.and.screwdriver", iconTint: .purple, url: dependency.url)
                 }
+                AboutActionRow(
+                    title: "LibreNMS",
+                    subtitle: "Optional monitoring server · GPL-3.0-or-later",
+                    systemImage: "network",
+                    iconTint: .purple,
+                    url: "https://github.com/librenms/librenms/blob/master/LICENSE.txt"
+                )
             }
         }
         .padding(.vertical, 12)

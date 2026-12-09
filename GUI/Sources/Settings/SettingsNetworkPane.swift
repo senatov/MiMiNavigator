@@ -104,6 +104,8 @@ struct SettingsNetworkPane: View {
                 }
             }
 
+            LibreNMSSettingsSection()
+
             SettingsGroupBox {
                 VStack(spacing: 0) {
                     SettingsRow(label: "Passwords:", help: "Save server passwords in macOS Keychain") {
