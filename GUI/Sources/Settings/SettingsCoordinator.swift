@@ -63,6 +63,7 @@ final class SettingsCoordinator {
         panel.animationBehavior = .utilityWindow
         panel.isMovableByWindowBackground = true
         WindowPresentationPolicy.apply(.standalone, to: panel)
+        AuxiliaryWindowExpiry.shared.track(panel)
         panel.autorecalculatesKeyViewLoop = true
 
         AuxiliaryWindowFramePolicy.restoreOrCenter(

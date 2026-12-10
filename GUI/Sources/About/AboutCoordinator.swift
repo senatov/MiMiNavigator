@@ -70,6 +70,7 @@ final class AboutCoordinator: NSObject, NSWindowDelegate {
         p.backgroundColor = .windowBackgroundColor
         p.becomesKeyOnlyIfNeeded = false
         WindowPresentationPolicy.apply(.standalone, to: p)
+        AuxiliaryWindowExpiry.shared.track(p)
 
         AuxiliaryWindowFramePolicy.restoreOrCenter(
             p,

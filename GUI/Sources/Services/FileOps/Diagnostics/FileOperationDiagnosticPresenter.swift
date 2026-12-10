@@ -30,6 +30,7 @@ final class FileOperationDiagnosticPresenter: NSObject, NSWindowDelegate {
         panel.titlebarAppearsTransparent = false
         panel.toolbarStyle = .unified
         WindowPresentationPolicy.apply(.standalone, to: panel)
+        AuxiliaryWindowExpiry.shared.track(panel)
         PanelTitleHelper.applyIconTitle(to: panel, systemImage: "exclamationmark.triangle", title: "File Operation Error")
         panel.delegate = self
         return panel

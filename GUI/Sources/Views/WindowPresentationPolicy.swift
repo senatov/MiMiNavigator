@@ -52,6 +52,7 @@ enum WindowPresentationPolicy {
     // MARK: - Present Standalone
     @MainActor
     static func presentStandalone(_ panel: NSPanel) {
+        AuxiliaryWindowExpiry.shared.recordActivity(in: panel)
         let host = WindowContextResolver.presentationHost(excluding: panel, preferMain: true)
         NSApp.activate(ignoringOtherApps: true)
         order(panel, above: host, makeKey: true)

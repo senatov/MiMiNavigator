@@ -81,6 +81,9 @@ final class FindFilesCoordinator {
         window.animationBehavior = .utilityWindow
         window.isMovableByWindowBackground = false
         WindowPresentationPolicy.apply(.standalone, to: window)
+        AuxiliaryWindowExpiry.shared.track(window) { [weak viewModel] in
+            viewModel?.searchState == .searching
+        }
         window.autorecalculatesKeyViewLoop = true
 
         AuxiliaryWindowFramePolicy.restoreOrCenter(
@@ -116,6 +119,9 @@ final class FindFilesCoordinator {
         window.minSize = NSSize(width: 680, height: 260)
         window.title = "Find Files — Results"
         WindowPresentationPolicy.apply(.standalone, to: window)
+        AuxiliaryWindowExpiry.shared.track(window) { [weak viewModel] in
+            viewModel?.searchState == .searching
+        }
         AuxiliaryWindowFramePolicy.restoreOrCenter(
             window,
             autosaveName: "MiMiNavigator.FindFilesResultsWindow",

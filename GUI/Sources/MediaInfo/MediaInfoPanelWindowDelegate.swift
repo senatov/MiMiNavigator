@@ -16,11 +16,20 @@ final class MediaInfoPanelWindowDelegate: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let closedWindow = notification.object as? NSWindow else { return }
         Task { @MainActor in
-            guard MediaInfoPanel.shared.panel === closedWindow else { return }
-            MediaInfoPanel.shared.stopVideoPlayback()
+            let controller = MediaInfoPanel.shared
+            guard controller.panel === closedWindow else { return }
+            controller.stopVideoPlayback()
             closedWindow.contentView = nil
-            MediaInfoPanel.shared.panel = nil
-            MediaInfoPanel.shared.panelCreated = false
+            controller.playerView = nil
+            controller.previewImage = nil
+            controller.previewMode = .none
+            controller.currentVideoURL = nil
+            controller.currentURL = nil
+            controller.currentCoordinates = nil
+            controller.mediaFiles.removeAll()
+            controller.rawText = ""
+            controller.panel = nil
+            controller.panelCreated = false
         }
     }
 }

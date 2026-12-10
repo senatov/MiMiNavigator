@@ -21,6 +21,11 @@ extension MediaInfoPanel {
         )
         panel.isReleasedWhenClosed = false
         WindowPresentationPolicy.apply(.standalone, to: panel)
+        AuxiliaryWindowExpiry.shared.track(panel) { [weak self] in
+            self?.player?.timeControlStatus == .playing
+                || MediaConversionService.shared.phase.isActive
+                || CntMenuCoord.shared.isProcessing
+        }
         panel.isMovableByWindowBackground = false
         panel.collectionBehavior = [.fullScreenAuxiliary]
         panel.titlebarAppearsTransparent = false
