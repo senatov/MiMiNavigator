@@ -27,7 +27,7 @@ final class FindFilesCoordinator {
         if let resultsWindow, resultsWindow.isKeyWindow { return resultsWindow }
         return findWindow
     }
-    private var viewModel = FindFilesViewModel()
+    private var viewModel: FindFilesViewModel?
     /// Reference to AppState for "Show in Panel" feature
     var appState: AppState?
 
@@ -47,13 +47,14 @@ final class FindFilesCoordinator {
     // MARK: - Open
 
     func open(searchPath: String, selectedFile: CustomFile? = nil) {
-        viewModel.savePreferences()
-        viewModel.cancelSearch()
+        viewModel?.savePreferences()
+        viewModel?.cancelSearch()
         WindowReplacement.close(resultsWindow)
         resultsWindow = nil
         WindowReplacement.close(findWindow)
         findWindow = nil
-        viewModel = FindFilesViewModel()
+        let viewModel = FindFilesViewModel()
+        self.viewModel = viewModel
         viewModel.configure(searchPath: searchPath, selectedFile: selectedFile)
         log.debug(#function)
         let contentView = FindFilesWindowContent(viewModel: viewModel, appState: appState)
@@ -69,6 +70,9 @@ final class FindFilesCoordinator {
             viewModel?.selectAllResults()
         }
         window.contentView = hostingView
+        #if DEBUG
+        WindowLifetimeDiagnostics.shared.trackModel(viewModel, for: window)
+        #endif
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 680, height: 580)
         window.titlebarAppearsTransparent = false
@@ -95,6 +99,7 @@ final class FindFilesCoordinator {
 
     // MARK: - Independent Results Window
     func showResultsWindow() {
+        guard let viewModel else { return }
         if let resultsWindow {
             WindowPresentationPolicy.presentStandalone(resultsWindow)
             return
@@ -125,8 +130,6 @@ final class FindFilesCoordinator {
 
     func close() {
         findWindow?.makeFirstResponder(nil)
-        viewModel.savePreferences()
-        viewModel.cancelSearch()
         findWindow?.close()
         isVisible = false
         log.info("[FindFiles] Window closed")
@@ -144,7 +147,9 @@ final class FindFilesCoordinator {
         guard findWindow === closedWindow else { return }
         WindowReplacement.close(resultsWindow)
         resultsWindow = nil
-        viewModel.savePreferences()
+        viewModel?.savePreferences()
+        viewModel?.cancelSearch()
+        viewModel = nil
         closedWindow.contentView = nil
         closedWindow.delegate = nil
         findWindow = nil

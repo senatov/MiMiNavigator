@@ -39,6 +39,9 @@ final class MemoryDiagnostics {
     func start() {
         guard timer == nil else { return }
         ResponsivenessDiagnostics.shared.start()
+        #if DEBUG
+        WindowLifetimeDiagnostics.shared.start()
+        #endif
         checkpoint("application.start")
         let timer = Timer(timeInterval: 60, target: self, selector: #selector(periodicCheckpoint), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
@@ -55,6 +58,9 @@ final class MemoryDiagnostics {
 
     func stop() {
         ResponsivenessDiagnostics.shared.stop()
+        #if DEBUG
+        WindowLifetimeDiagnostics.shared.stop()
+        #endif
         timer?.invalidate()
         timer = nil
         memoryPressureSource?.cancel()
@@ -68,6 +74,9 @@ final class MemoryDiagnostics {
         let footprint = Self.megabytes(snapshot.footprintBytes)
         let delta = lastSnapshot.map { Int64(snapshot.footprintBytes) - Int64($0.footprintBytes) } ?? 0
         let windows = NSApp.windows
+        #if DEBUG
+        WindowLifetimeDiagnostics.shared.recordHiddenWindows(windows)
+        #endif
         let visible = windows.filter(\.isVisible).count
         let hidden = windows.filter { !$0.isVisible && $0.contentView != nil }.count
         log.info("[Memory] checkpoint=\(name) resident=\(resident)MB footprint=\(footprint)MB delta=\(Self.signedMegabytes(delta))MB windows=\(windows.count) visible=\(visible) hiddenWithContent=\(hidden) mediaPhase=\(MediaConversionService.shared.phase)")
