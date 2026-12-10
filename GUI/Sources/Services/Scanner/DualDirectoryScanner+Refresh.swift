@@ -203,6 +203,7 @@ extension DualDirectoryScanner {
         }
     }
 
+    // MARK: - Resolve directory scan candidates
     func resolvedCandidateURLs(for originalURL: URL) -> [URL] {
         let aliasResolvedURL: URL
 
@@ -223,7 +224,7 @@ extension DualDirectoryScanner {
         var seen = Set<String>()
         var candidates: [URL] = []
 
-        for candidate in [originalURL, aliasResolvedURL, symlinkResolvedURL]
+        for candidate in [aliasResolvedURL, originalURL, symlinkResolvedURL]
         where seen.insert(candidate.path).inserted {
             candidates.append(candidate)
         }

@@ -89,7 +89,7 @@ enum UpdateInstaller {
         log.info("[UpdateInstaller] verified update \(expectedVersion); replacement helper launched")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             Task { @MainActor in
-                (NSApp.delegate as? AppDelegate)?.prepareForUpdateReplacementTermination()
+                AppDelegate.prepareForUpdateReplacementTermination()
                 log.info("[Update] terminating app so helper can replace bundle")
                 NSApplication.shared.terminate(nil)
             }

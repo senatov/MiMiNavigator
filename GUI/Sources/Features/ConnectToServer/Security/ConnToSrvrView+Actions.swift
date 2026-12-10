@@ -79,6 +79,7 @@ extension ConnToSrvrView {
 
     // MARK: - Save connection profile
     func saveAction() -> Bool {
+        guard passwordLoadTask == nil else { return false }
         if draft.remoteProtocol == .s3 {
             if draft.host.contains("://"), !applyS3Endpoint() {
                 connectionError = "Enter an HTTPS S3 endpoint without a path or credentials."
@@ -159,9 +160,8 @@ extension ConnToSrvrView {
     }
 
     func connectServerAction(server: RemoteServer) {
-        applyServerToDraft(server)
         selectedID = server.id
-        connectAction()
+        applyServerToDraft(server, connectWhenReady: true)
     }
 
     func disconnectServerAction(server: RemoteServer) {

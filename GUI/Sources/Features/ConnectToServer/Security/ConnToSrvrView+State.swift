@@ -12,16 +12,33 @@ import SwiftUI
 // MARK: - Draft State
 extension ConnToSrvrView {
 
-    func applyServerToDraft(_ server: RemoteServer) {
+    // MARK: - Apply a saved profile and load its password
+    func applyServerToDraft(_ server: RemoteServer, connectWhenReady: Bool = false) {
+        cancelPasswordLoad()
         draft = server
-        password = RemoteServerKeychain.loadPassword(for: server)
-        let hasSavedPassword = !password.isEmpty
-        keepPassword = hasSavedPassword
-        log.debug("[ConnToSrvr] applyServerToDraft host=\(server.host) hasSavedPassword=\(hasSavedPassword)")
+        password = ""
+        keepPassword = false
         nameWasManuallyEdited = !server.name.isEmpty && server.name != server.host
+        passwordLoadTask = Task { @MainActor in
+            let savedPassword = await RemoteServerKeychain.loadPasswordForDialog(for: server)
+            guard !Task.isCancelled else { return }
+            password = savedPassword
+            keepPassword = !savedPassword.isEmpty
+            passwordLoadTask = nil
+            log.debug("[ConnToSrvr] applyServerToDraft host=\(server.host) hasSavedPassword=\(!savedPassword.isEmpty)")
+            if connectWhenReady { connectAction() }
+        }
     }
 
+    // MARK: - Cancel a superseded password load
+    func cancelPasswordLoad() {
+        passwordLoadTask?.cancel()
+        passwordLoadTask = nil
+    }
+
+    // MARK: - Reset the connection draft
     func resetDraftState() {
+        cancelPasswordLoad()
         draft = RemoteServer()
         password = ""
         keepPassword = true

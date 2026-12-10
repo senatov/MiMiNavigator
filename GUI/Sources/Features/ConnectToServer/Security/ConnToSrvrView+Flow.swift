@@ -60,6 +60,7 @@ extension ConnToSrvrView {
     }
 
     func handleDisappear() {
+        cancelPasswordLoad()
         cancelConnectionTask()
         InAppNoticeCenter.shared.clear(scope: .connectToServer)
         releaseDividerCursorIfNeeded()

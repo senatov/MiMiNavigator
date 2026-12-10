@@ -22,7 +22,8 @@ extension RemoteServerKeychain {
         kSecAttrAccessibleAfterFirstUnlock
     }
 
-    static func nonInteractiveAuthenticationContext() -> LAContext {
+    // MARK: - Disable authentication interaction
+    nonisolated static func nonInteractiveAuthenticationContext() -> LAContext {
         let context = LAContext()
         context.interactionNotAllowed = true
         return context
@@ -54,11 +55,12 @@ extension RemoteServerKeychain {
     }
 
     // MARK: - Isolate S3 secrets from HTTPS login credentials
-    static func keychainAccount(for server: RemoteServer) -> String {
+    nonisolated static func keychainAccount(for server: RemoteServer) -> String {
         server.remoteProtocol == .s3 ? "MiMiNavigator.S3:" + server.user : server.user
     }
 
-    static func protocolAttr(_ proto: RemoteProtocol) -> CFString {
+    // MARK: - Map the remote protocol to a Keychain protocol
+    nonisolated static func protocolAttr(_ proto: RemoteProtocol) -> CFString {
         switch proto {
             case .sftp:
                 return kSecAttrProtocolSSH

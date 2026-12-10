@@ -28,6 +28,7 @@ enum RemoteServerKeychain {
         var entries: [String: PasswordIndexEntry]
     }
 
+    static var passwordMutationGeneration = 0
     private static var runtimePasswordCache: [String: String] = [:]
     private static let passwordIndexVersion = 2
     private static let passwordIndexFileName = "remote-password-index.json"
@@ -203,7 +204,8 @@ extension RemoteServerKeychain {
         ]
     }
 
-    static func passwordReadQuery(for server: RemoteServer) -> [CFString: Any] {
+    // MARK: - Build the exact endpoint read query
+    nonisolated static func passwordReadQuery(for server: RemoteServer) -> [CFString: Any] {
         let authContext = nonInteractiveAuthenticationContext()
         return [
             kSecClass: kSecClassInternetPassword,
@@ -217,7 +219,8 @@ extension RemoteServerKeychain {
         ]
     }
 
-    static func legacyPasswordReadQuery(for server: RemoteServer) -> [CFString: Any] {
+    // MARK: - Build the legacy read query
+    nonisolated static func legacyPasswordReadQuery(for server: RemoteServer) -> [CFString: Any] {
         [
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,

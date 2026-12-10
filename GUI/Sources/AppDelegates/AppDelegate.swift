@@ -26,7 +26,7 @@ import LogKit
     private var didLogStartupCompletion = false
     private var isTerminationCleanupRunning = false
     private var didReplyToTermination = false
-    private var isUpdateReplacementTermination = false
+    private static var isUpdateReplacementTermination = false
     private var isDuplicateInstance = false
     private let standardTerminationCleanupTimeout: TimeInterval = 4.0
     private let updateTerminationCleanupTimeout: TimeInterval = 1.5
@@ -296,7 +296,8 @@ import LogKit
 
     // MARK: - Termination
 
-    func prepareForUpdateReplacementTermination() {
+    // MARK: - Prepare the running process for update replacement
+    static func prepareForUpdateReplacementTermination() {
         isUpdateReplacementTermination = true
         log.info("[Update] app delegate prepared for update replacement termination")
     }
@@ -314,8 +315,8 @@ import LogKit
 
         isTerminationCleanupRunning = true
         appState?.beginTermination()
-        let timeout = isUpdateReplacementTermination ? updateTerminationCleanupTimeout : standardTerminationCleanupTimeout
-        log.info("[AppDelegate] applicationShouldTerminate — starting async cleanup timeout=\(timeout)s update=\(isUpdateReplacementTermination)")
+        let timeout = Self.isUpdateReplacementTermination ? updateTerminationCleanupTimeout : standardTerminationCleanupTimeout
+        log.info("[AppDelegate] applicationShouldTerminate — starting async cleanup timeout=\(timeout)s update=\(Self.isUpdateReplacementTermination)")
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
             Task { @MainActor [weak self] in
                 self?.replyToTerminationOnce(reason: "cleanup timeout \(timeout)s")

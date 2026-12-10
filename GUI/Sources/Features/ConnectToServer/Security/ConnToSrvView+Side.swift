@@ -121,7 +121,7 @@ extension ConnToSrvrView {
                 connectionErrorButton
             }
 
-            if isConnecting {
+            if isConnecting || passwordLoadTask != nil {
                 ProgressView()
                     .controlSize(.small)
             }
@@ -153,9 +153,9 @@ extension ConnToSrvrView {
                 focusedField = .host
             }
             .disabled(isConnecting)
-            identityGroup
-            authenticationGroup
-            actionButtonsRow
+            identityGroup.disabled(passwordLoadTask != nil)
+            authenticationGroup.disabled(passwordLoadTask != nil)
+            actionButtonsRow.disabled(passwordLoadTask != nil)
         }
     }
 

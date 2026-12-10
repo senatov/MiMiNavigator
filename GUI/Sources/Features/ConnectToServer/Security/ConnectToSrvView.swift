@@ -23,6 +23,7 @@ struct ConnToSrvrView: View {
     @State var connectionManager = RemoteConnectionManager.shared
     @State var selectedID: RemoteServer.ID?
     @State var draft = RemoteServer()
+    @State var passwordLoadTask: Task<Void, Never>?
     @State var password: String = ""
     @State var keepPassword: Bool = true
     @State var isConnecting: Bool = false
