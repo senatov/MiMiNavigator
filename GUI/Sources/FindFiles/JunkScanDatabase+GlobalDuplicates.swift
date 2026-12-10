@@ -24,14 +24,13 @@ extension JunkScanDatabase {
 
     // MARK: - Persist Global Groups
     func saveGlobalCandidates(_ candidates: [JunkCandidate]) {
-        guard let database, let payload = try? JSONEncoder().encode(candidates) else { return }
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, "INSERT OR REPLACE INTO global_candidates(id, payload) VALUES (1, ?)", -1, &statement, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(statement) }
-        _ = payload.withUnsafeBytes { bytes in
-            sqlite3_bind_blob(statement, 1, bytes.baseAddress, Int32(bytes.count), transient)
+        writeCache("save global duplicate groups") {
+            let payload = try JSONEncoder().encode(candidates)
+            try withStatement("INSERT OR REPLACE INTO global_candidates(id, payload) VALUES (1, ?)", operation: "save global duplicate groups") { statement in
+                try bindBlob(payload, to: statement, at: 1, operation: "global duplicate groups")
+                try check(sqlite3_step(statement), expected: SQLITE_DONE, operation: "save global duplicate groups")
+            }
         }
-        sqlite3_step(statement)
     }
 
     // MARK: - Restore Global Groups

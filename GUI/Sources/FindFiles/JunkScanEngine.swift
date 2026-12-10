@@ -22,20 +22,20 @@ enum JunkScanEngine {
         var visited = try await database.beginTraversal(root: root)
         var diagnostics = JunkScanDiagnostics()
         try await waitForIdle()
-        while let directory = await database.nextDirectory(root: root) {
+        while let directory = try await database.nextDirectory(root: root) {
             try Task.checkCancellation()
             try await waitForIdle()
             let batch = try await inspectDirectory(directory, scanRoot: root, access: access, excludedPaths: excludedPaths)
-            guard await database.saveDirectory(batch, root: root) else { throw JunkScanError.unreadableLocation }
+            try await database.saveDirectory(batch, root: root)
             visited += batch.visited
             diagnostics.inaccessiblePaths += batch.diagnostics.inaccessiblePaths
             diagnostics.unreadablePaths += batch.diagnostics.unreadablePaths
             if !batch.candidates.isEmpty || visited % 256 < batch.visited {
-                let partial = await database.traversalCandidates(root: root).filter { !JunkScanScope.isProtectedMediaLibraryPath($0.url.path) }
+                let partial = try await database.traversalCandidates(root: root).filter { !JunkScanScope.isProtectedMediaLibraryPath($0.url.path) }
                 await update(JunkScanProgress(visited: visited, candidates: partial, diagnostics: diagnostics))
             }
         }
-        let traversal = await database.traversalData(root: root)
+        let traversal = try await database.traversalData(root: root)
         let files = traversal.files.filter { !JunkScanScope.isProtectedMediaLibraryPath($0.url.path) }
         let directories = traversal.directories.filter { !JunkScanScope.isProtectedMediaLibraryPath($0.path) }
         var candidates = traversal.candidates.filter { !JunkScanScope.isProtectedMediaLibraryPath($0.url.path) }
@@ -89,8 +89,7 @@ enum JunkScanEngine {
             candidates += try await JunkBrowserDataScanner.scan(access: access, authorizedRoots: authorizedRoots, excludedPaths: excludedPaths, context: browserContext)
             await update(JunkScanProgress(visited: visited, candidates: candidates, diagnostics: diagnostics))
         }
-        await JunkScanDatabase.shared.saveSnapshot(candidates, root: root)
-        try await JunkScanDatabase.shared.finishTraversal(root: root)
+        try await database.finishTraversal(root: root, candidates: candidates)
         await update(JunkScanProgress(visited: visited, candidates: candidates, diagnostics: diagnostics))
     }
 
@@ -388,7 +387,7 @@ enum JunkScanError: LocalizedError {
         switch self {
         case .unsafeLocation: "Choose a local folder inside your home directory. System and cloud folders are excluded."
         case .unreadableLocation: "The selected folder cannot be read."
-        case .databaseFailure: "The cleanup database could not save scan progress."
+        case .databaseFailure: "The cleanup database could not read or save scan progress."
         }
     }
 }

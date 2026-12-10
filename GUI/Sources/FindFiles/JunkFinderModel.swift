@@ -49,7 +49,7 @@ final class JunkFinderModel {
             await receiver.configureScanScope(roots, access: access, excludedPaths: excludedPaths, generation: currentGeneration)
             for root in roots {
                 let saved = await JunkScanDatabase.shared.loadSnapshot(root: root, access: access, excludedPaths: excludedPaths)
-                let partial = await JunkScanDatabase.shared.traversalCandidates(root: root)
+                let partial = (try? await JunkScanDatabase.shared.traversalCandidates(root: root)) ?? []
                 await receiver.restore(saved + partial, root: root, generation: currentGeneration)
             }
             let global = await JunkScanDatabase.shared.loadGlobalCandidates(roots: roots, access: access, excludedPaths: excludedPaths)

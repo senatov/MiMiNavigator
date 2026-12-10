@@ -17,25 +17,40 @@ actor JunkScanDatabase {
     init(databaseURL: URL? = nil) {
         let directory = databaseURL?.deletingLastPathComponent() ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MiMiNavigator", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let path = (databaseURL ?? directory.appendingPathComponent("Cleanup.sqlite")).path
-        guard sqlite3_open(path, &database) == SQLITE_OK else {
-            log.error("[Cleanup] Cannot open SQLite cache")
-            return
+        let url = databaseURL ?? directory.appendingPathComponent("Cleanup.sqlite")
+        var handle: OpaquePointer?
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let result = sqlite3_open(url.path, &handle)
+            try Self.check(result, database: handle, operation: "open")
+            try Self.check(sqlite3_exec(handle, "PRAGMA journal_mode=WAL", nil, nil, nil), database: handle, operation: "enable WAL")
+            try Self.check(sqlite3_exec(handle, Self.schema, nil, nil, nil), database: handle, operation: "initialize schema")
+            database = handle
+        } catch {
+            if let handle { sqlite3_close_v2(handle) }
+            log.error("[Cleanup] SQLite cache unavailable: \(error.localizedDescription)")
         }
-        sqlite3_exec(database, "PRAGMA journal_mode=WAL", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS hashes (path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL, digest TEXT NOT NULL, seen REAL NOT NULL)", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS snapshots (root TEXT PRIMARY KEY, payload BLOB NOT NULL, saved REAL NOT NULL)", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS ai_reviews (path TEXT PRIMARY KEY, modified REAL NOT NULL, recommend INTEGER NOT NULL)", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS scan_state (root TEXT PRIMARY KEY, active INTEGER NOT NULL, visited INTEGER NOT NULL)", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS scan_queue (root TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(root, path))", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS scan_files (root TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL, PRIMARY KEY(root, path))", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS scan_directories (root TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(root, path))", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS scan_candidates (root TEXT NOT NULL, path TEXT NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(root, path))", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS file_index (path TEXT PRIMARY KEY, root TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL)", nil, nil, nil)
-        sqlite3_exec(database, "CREATE INDEX IF NOT EXISTS file_index_size ON file_index(size)", nil, nil, nil)
-        sqlite3_exec(database, "CREATE TABLE IF NOT EXISTS global_candidates (id INTEGER PRIMARY KEY CHECK(id = 1), payload BLOB NOT NULL)", nil, nil, nil)
     }
+
+    isolated deinit {
+        if let database { sqlite3_close_v2(database) }
+    }
+
+    private static let schema = """
+        BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS hashes (path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL, digest TEXT NOT NULL, seen REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS snapshots (root TEXT PRIMARY KEY, payload BLOB NOT NULL, saved REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS ai_reviews (path TEXT PRIMARY KEY, modified REAL NOT NULL, recommend INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS scan_state (root TEXT PRIMARY KEY, active INTEGER NOT NULL, visited INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS scan_queue (root TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(root, path));
+        CREATE TABLE IF NOT EXISTS scan_files (root TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL, PRIMARY KEY(root, path));
+        CREATE TABLE IF NOT EXISTS scan_directories (root TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(root, path));
+        CREATE TABLE IF NOT EXISTS scan_candidates (root TEXT NOT NULL, path TEXT NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(root, path));
+        CREATE TABLE IF NOT EXISTS file_index (path TEXT PRIMARY KEY, root TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS file_index_size ON file_index(size);
+        CREATE TABLE IF NOT EXISTS global_candidates (id INTEGER PRIMARY KEY CHECK(id = 1), payload BLOB NOT NULL);
+        COMMIT;
+        """
 
     // MARK: - Cached Digest
     func digest(for url: URL, size: Int64, modified: Date) -> String? {
@@ -52,16 +67,16 @@ actor JunkScanDatabase {
 
     // MARK: - Save Digest
     func saveDigest(_ digest: String, for url: URL, size: Int64, modified: Date) {
-        guard let database else { return }
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, "INSERT OR REPLACE INTO hashes (path, size, modified, digest, seen) VALUES (?, ?, ?, ?, ?)", -1, &statement, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(statement) }
-        bind(url.path, to: statement, at: 1)
-        sqlite3_bind_int64(statement, 2, size)
-        sqlite3_bind_double(statement, 3, modified.timeIntervalSince1970)
-        bind(digest, to: statement, at: 4)
-        sqlite3_bind_double(statement, 5, Date().timeIntervalSince1970)
-        sqlite3_step(statement)
+        writeCache("save digest") {
+            try withStatement("INSERT OR REPLACE INTO hashes (path, size, modified, digest, seen) VALUES (?, ?, ?, ?, ?)", operation: "save digest") { statement in
+                try check(bind(url.path, to: statement, at: 1), operation: "bind digest path")
+                try check(sqlite3_bind_int64(statement, 2, size), operation: "bind digest size")
+                try check(sqlite3_bind_double(statement, 3, modified.timeIntervalSince1970), operation: "bind digest modification time")
+                try check(bind(digest, to: statement, at: 4), operation: "bind digest")
+                try check(sqlite3_bind_double(statement, 5, Date().timeIntervalSince1970), operation: "bind digest access time")
+                try check(sqlite3_step(statement), expected: SQLITE_DONE, operation: "save digest")
+            }
+        }
     }
 
     // MARK: - Cached AI Review
@@ -78,30 +93,40 @@ actor JunkScanDatabase {
 
     // MARK: - Save AI Review
     func saveAIReview(_ recommend: Bool, for url: URL, modified: Date) {
-        guard let database else { return }
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, "INSERT OR REPLACE INTO ai_reviews (path, modified, recommend) VALUES (?, ?, ?)", -1, &statement, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(statement) }
-        bind(url.path, to: statement, at: 1)
-        sqlite3_bind_double(statement, 2, modified.timeIntervalSince1970)
-        sqlite3_bind_int(statement, 3, recommend ? 1 : 0)
-        sqlite3_step(statement)
+        writeCache("save AI review") {
+            try withStatement("INSERT OR REPLACE INTO ai_reviews (path, modified, recommend) VALUES (?, ?, ?)", operation: "save AI review") { statement in
+                try check(bind(url.path, to: statement, at: 1), operation: "bind review path")
+                try check(sqlite3_bind_double(statement, 2, modified.timeIntervalSince1970), operation: "bind review modification time")
+                try check(sqlite3_bind_int(statement, 3, recommend ? 1 : 0), operation: "bind recommendation")
+                try check(sqlite3_step(statement), expected: SQLITE_DONE, operation: "save AI review")
+            }
+        }
     }
 
-    // MARK: - Save Candidates
+    // MARK: - Save Cached Candidates
     func saveSnapshot(_ candidates: [JunkCandidate], root: URL) {
-        guard let database, let payload = try? JSONEncoder().encode(candidates) else { return }
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, "INSERT OR REPLACE INTO snapshots (root, payload, saved) VALUES (?, ?, ?)", -1, &statement, nil) == SQLITE_OK else { return }
-        defer { sqlite3_finalize(statement) }
-        bind(root.path, to: statement, at: 1)
-        _ = payload.withUnsafeBytes { bytes in
-            sqlite3_bind_blob(statement, 2, bytes.baseAddress, Int32(bytes.count), transient)
+        writeCache("save snapshot") {
+            try writeSnapshot(candidates, root: root)
         }
-        sqlite3_bind_double(statement, 3, Date().timeIntervalSince1970)
-        sqlite3_step(statement)
-        if Date().timeIntervalSince(lastPrune) > 86_400 {
-            sqlite3_exec(database, "DELETE FROM hashes WHERE seen < strftime('%s','now') - 2592000", nil, nil, nil)
+        pruneOldDigests()
+    }
+
+    // MARK: - Write Snapshot
+    func writeSnapshot(_ candidates: [JunkCandidate], root: URL) throws {
+        let payload = try JSONEncoder().encode(candidates)
+        try withStatement("INSERT OR REPLACE INTO snapshots (root, payload, saved) VALUES (?, ?, ?)", operation: "save snapshot") { statement in
+            try check(bind(root.path, to: statement, at: 1), operation: "bind snapshot root")
+            try bindBlob(payload, to: statement, at: 2, operation: "snapshot")
+            try check(sqlite3_bind_double(statement, 3, Date().timeIntervalSince1970), operation: "bind snapshot time")
+            try check(sqlite3_step(statement), expected: SQLITE_DONE, operation: "save snapshot")
+        }
+    }
+
+    // MARK: - Prune Old Digests
+    func pruneOldDigests() {
+        guard let database, Date().timeIntervalSince(lastPrune) > 86_400 else { return }
+        writeCache("prune old digests") {
+            try check(sqlite3_exec(database, "DELETE FROM hashes WHERE seen < strftime('%s','now') - 2592000", nil, nil, nil), operation: "prune old digests")
             lastPrune = .now
         }
     }
@@ -135,7 +160,8 @@ actor JunkScanDatabase {
     }
 
     // MARK: - Bind Text
-    func bind(_ value: String, to statement: OpaquePointer?, at index: Int32) {
-        _ = value.withCString { sqlite3_bind_text(statement, index, $0, -1, transient) }
+    @discardableResult
+    func bind(_ value: String, to statement: OpaquePointer?, at index: Int32) -> Int32 {
+        value.withCString { sqlite3_bind_text(statement, index, $0, -1, transient) }
     }
 }

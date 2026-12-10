@@ -2,6 +2,7 @@ import CacheKit
 import CryptoKit
 import FileModelKit
 import Foundation
+import SQLite3
 import Testing
 
 @testable import MiMiNavigator
@@ -98,18 +99,18 @@ struct JunkScanSafetyTests {
         let databaseURL = root.appendingPathComponent("checkpoint.sqlite")
         let first = JunkScanDatabase(databaseURL: databaseURL)
         #expect(try await first.beginTraversal(root: root) == 0)
-        #expect(await first.nextDirectory(root: root) == root)
+        #expect(try await first.nextDirectory(root: root) == root)
         let record = JunkFileRecord(url: file, size: 3, modified: Date(timeIntervalSince1970: 1000))
         let batch = JunkDirectoryBatch(directory: root, childDirectories: [child], files: [record], candidates: [], visited: 2)
-        #expect(await first.saveDirectory(batch, root: root))
+        try await first.saveDirectory(batch, root: root)
         let resumed = JunkScanDatabase(databaseURL: databaseURL)
         #expect(try await resumed.beginTraversal(root: root) == 2)
-        #expect(await resumed.nextDirectory(root: root) == child)
-        #expect(await resumed.traversalData(root: root).files.map(\.url) == [file])
+        #expect(try await resumed.nextDirectory(root: root) == child)
+        #expect(try await resumed.traversalData(root: root).files.map(\.url) == [file])
         let last = JunkDirectoryBatch(directory: child, childDirectories: [], files: [], candidates: [], visited: 0)
-        #expect(await resumed.saveDirectory(last, root: root))
-        #expect(await resumed.nextDirectory(root: root) == nil)
-        try await resumed.finishTraversal(root: root)
+        try await resumed.saveDirectory(last, root: root)
+        #expect(try await resumed.nextDirectory(root: root) == nil)
+        try await resumed.finishTraversal(root: root, candidates: [])
         let otherRoot = root.appendingPathComponent("other", isDirectory: true)
         let otherFile = otherRoot.appendingPathComponent("two.bin")
         try FileManager.default.createDirectory(at: otherRoot, withIntermediateDirectories: true)
@@ -117,9 +118,47 @@ struct JunkScanSafetyTests {
         #expect(try await resumed.beginTraversal(root: otherRoot) == 0)
         let otherRecord = JunkFileRecord(url: otherFile, size: 3, modified: Date(timeIntervalSince1970: 1000))
         let otherBatch = JunkDirectoryBatch(directory: otherRoot, childDirectories: [], files: [otherRecord], candidates: [], visited: 1)
-        #expect(await resumed.saveDirectory(otherBatch, root: otherRoot))
-        try await resumed.finishTraversal(root: otherRoot)
+        try await resumed.saveDirectory(otherBatch, root: otherRoot)
+        try await resumed.finishTraversal(root: otherRoot, candidates: [])
         #expect(await resumed.globalDuplicateRecords().count == 2)
+    }
+
+    @Test func rollsBackFailedCommitAndRetriesPublishingTheSnapshot() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = JunkScanDatabase(databaseURL: directory.appendingPathComponent("cleanup.sqlite"))
+        let root = directory.appendingPathComponent("root", isDirectory: true)
+        let file = JunkFileRecord(url: root.appendingPathComponent("file"), size: 12, modified: .now)
+        let batch = JunkDirectoryBatch(directory: root, childDirectories: [], files: [file], candidates: [], visited: 1)
+        #expect(try await database.beginTraversal(root: root) == 0)
+        try await database.executeTestSQL("""
+            PRAGMA foreign_keys=ON;
+            CREATE TABLE test_parent (id INTEGER PRIMARY KEY);
+            CREATE TABLE test_child (parent INTEGER REFERENCES test_parent(id) DEFERRABLE INITIALLY DEFERRED);
+            CREATE TRIGGER fail_scan_commit AFTER INSERT ON scan_files
+            BEGIN INSERT INTO test_child VALUES (1); END;
+            """)
+        await #expect(throws: JunkScanError.self) {
+            try await database.saveDirectory(batch, root: root)
+        }
+        #expect(try await database.nextDirectory(root: root) == root)
+        #expect(try await database.beginTraversal(root: root) == 0)
+        #expect(try await database.traversalData(root: root).files.isEmpty)
+        try await database.executeTestSQL("DROP TRIGGER fail_scan_commit")
+        try await database.saveDirectory(batch, root: root)
+        try await database.executeTestSQL("""
+            CREATE TRIGGER reject_snapshot BEFORE INSERT ON snapshots
+            BEGIN SELECT RAISE(ABORT, 'snapshot write failed'); END;
+            """)
+        await #expect(throws: JunkScanError.self) {
+            try await database.finishTraversal(root: root, candidates: [])
+        }
+        #expect(try await database.beginTraversal(root: root) == 1)
+        #expect(try await database.nextDirectory(root: root) == nil)
+        #expect(try await database.traversalData(root: root).files.map(\.url) == [file.url])
+        try await database.executeTestSQL("DROP TRIGGER reject_snapshot")
+        try await database.finishTraversal(root: root, candidates: [])
+        #expect(try await database.beginTraversal(root: root) == 0)
     }
 
     @Test func rejectsDuplicateWhoseContentsChanged() async throws {
@@ -345,5 +384,14 @@ struct S3FileAccessTests {
             client?.urlProtocol(self, didLoad: Data(body.utf8))
             client?.urlProtocolDidFinishLoading(self)
         }
+    }
+}
+
+
+// MARK: - Inject Database Failures
+private extension JunkScanDatabase {
+    func executeTestSQL(_ sql: String) throws {
+        let handle = try #require(database)
+        try check(sqlite3_exec(handle, sql, nil, nil, nil), operation: "inject test database failure")
     }
 }
