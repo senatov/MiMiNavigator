@@ -1,3 +1,32 @@
+# MiMiNavigator v0.9.2.7
+
+Find Files displays results reliably across repeated searches and releases the results when the window closes.
+
+## New since the December 10 rebuild of v0.9.2.6
+
+- Find Files uses the system table appearance for rows and selection. **Autofit** still fits the columns on demand.
+- Closing Find Files dismantles its hosted content and clears the search results. Five consecutive searches with 1,200 results each confirmed that the model and result buffers were released after each close and the window reopened in the same Debug process.
+
+## Also included since the original v0.9.2.6 release
+
+The December 10 rebuild already included these changes.
+
+- **Remote storage.** Connect to HTTPS WebDAV servers to browse and transfer files, create folders, and rename items. Use S3-compatible storage to browse and copy objects. S3 uploads protect existing objects and support files up to 5 GB.
+- **Network monitoring and connections.** View the LibreNMS status and last poll time for matching devices in Network Neighborhood. Connect to Server loads saved credentials in the background.
+- **Navigation and updates.** Resolve directory URLs before scanning, including folders managed by OneDrive. Use the update-specific cleanup path when replacing the running app.
+- **Drag and drop.** Drag marked files from the file panel to another app while keeping the marks visible in MiMiNavigator.
+- **Window lifetime.** Closing Find Files cancels active searches. Settings, About, Find Files and its Results Window, Media Info, and file-operation diagnostics close after 15 minutes of inactivity. Active searches, playback, conversion, and dialogs defer closing. Media Info releases its preview resources on close. Debug logs report hidden window identities and check object lifetimes.
+- **Cleanup.** SQLite errors stop the scan at its last saved checkpoint. The final snapshot and file index are saved together, and optional cache write failures are logged.
+- **Documentation.** The network roadmap records the remaining NFS, FTPS, SMB diagnostics, and Backblaze B2 work. Live WebDAV and S3 server verification remains open.
+
+## Compatibility and installation
+
+Requires macOS 27 or later and Apple silicon. Open the DMG and drag MiMiNavigator to Applications.
+
+[Changes since the December 10 rebuild](https://github.com/senatov/MiMiNavigator/compare/v0.9.2.6...v0.9.2.7) · [Changes since the original v0.9.2.6 release](https://github.com/senatov/MiMiNavigator/compare/b5fc9269...v0.9.2.7)
+
+---
+
 # MiMiNavigator v0.9.2.6
 
 This release updates first-run settings, keeps Google Drive credentials out of the installer, and releases rebuildable memory automatically.

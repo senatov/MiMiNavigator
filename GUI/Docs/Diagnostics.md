@@ -20,6 +20,8 @@ On navigation, column Autofit measures the nearby window first. A utility-priori
 
 ## Memory
 
+Debug builds log hidden window types and identifiers under `[WindowLifetime]`. Two seconds after a close, the weak-reference check reports whether the window, its hosted content, and any registered model are still alive. Use repeated searches and heap snapshots to distinguish persistent result buffers from reusable allocator pages.
+
 `[Memory]` logs the process footprint, resident memory, changes between checkpoints, and window counts. Cache release checkpoints use `pressure.trimmed`, `idle.trimmed`, and `window.miniaturized.after-trim`. These report when the cleanup pass finished. The footprint can stay elevated while the allocator retains reusable pages. Compare repeated runs of the same workload to see whether the footprint stabilizes.
 
 ## Reading the log

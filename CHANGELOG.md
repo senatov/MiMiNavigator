@@ -7,6 +7,24 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.7] - 2026-12-11
+
+### Fixed
+
+- Find Files renders results correctly after reopening, releases its search model and result buffers on close, and retains explicit column Autofit. The results table uses native selection and row styling.
+
+### Included since the original v0.9.2.6 release
+
+The December 10 rebuild of v0.9.2.6 already included these changes.
+
+- Browse and transfer files over HTTPS WebDAV, browse and copy files with S3-compatible storage, and view LibreNMS status in Network Neighborhood.
+- Load saved server credentials in the background, prefer resolved URLs for directory scans, and restore the update-specific shutdown path.
+- Preserve marked files when dragging them from a file panel. A plain click still clears the marks.
+- Cancel active searches when Find Files closes. Debug logs identify hidden windows and check whether closed windows, hosted content, and registered models are released.
+- Close eligible auxiliary windows after 15 minutes without interaction and release Media Info preview resources on close.
+- Check SQLite errors in Cleanup, roll back failed directory transactions, and commit the final snapshot and file index together so the scan can resume after a failed write.
+- Update the network and remote-storage roadmap and record the outstanding live-server checks.
+
 ## [0.9.2.6] - 2026-12-09
 
 ### Changed
@@ -1578,7 +1596,8 @@ Each release should include:
 
 ---
 
-[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.6...HEAD
+[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.7...HEAD
+[0.9.2.7]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.6...v0.9.2.7
 [0.9.2.6]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.5...v0.9.2.6
 [0.9.2.5]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.4...v0.9.2.5
 [0.9.2.4]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.3...v0.9.2.4
