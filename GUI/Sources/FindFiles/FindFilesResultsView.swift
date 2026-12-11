@@ -299,15 +299,7 @@ struct FindFilesResultsView: View {
             }
         }
         .tableStyle(.inset(alternatesRowBackgrounds: true))
-        .background(
-            FindFilesResultsTableStyle(
-                fittedWidths: fittedWidths,
-                fitRevision: fitRevision,
-                selectionVersion: viewModel.selectedResultIDs.hashValue,
-                themeVersion: colorStore.themeVersion,
-                rowHeight: FilePanelStyle.rowHeight
-            )
-        )
+        .background(FindFilesResultsAutofit(widths: fittedWidths, revision: fitRevision))
     }
 
     // MARK: - Row Background Helper

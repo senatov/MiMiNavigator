@@ -47,11 +47,19 @@ final class FindFilesCoordinator {
     // MARK: - Open
 
     func open(searchPath: String, selectedFile: CustomFile? = nil) {
+        // A toolbar action can run inside SwiftUI's update group for the main window.
+        DispatchQueue.main.async { [self] in
+            presentSearch(searchPath: searchPath, selectedFile: selectedFile)
+        }
+    }
+
+    // MARK: - Present Search
+    private func presentSearch(searchPath: String, selectedFile: CustomFile?) {
         viewModel?.savePreferences()
-        viewModel?.cancelSearch()
         WindowReplacement.close(resultsWindow)
         resultsWindow = nil
         WindowReplacement.close(findWindow)
+        viewModel?.clearResults()
         findWindow = nil
         let viewModel = FindFilesViewModel()
         self.viewModel = viewModel
@@ -59,7 +67,7 @@ final class FindFilesCoordinator {
         log.debug(#function)
         let contentView = FindFilesWindowContent(viewModel: viewModel, appState: appState)
             .frame(minWidth: 680, minHeight: 580)
-        let hostingView = NSHostingView(rootView: contentView)
+        let hostingController = NSHostingController(rootView: AnyView(contentView))
         let window = FindFilesPanel(
             contentRect: .zero,
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .utilityWindow],
@@ -69,7 +77,7 @@ final class FindFilesCoordinator {
         window.onSelectAll = { [weak viewModel] in
             viewModel?.selectAllResults()
         }
-        window.contentView = hostingView
+        window.contentViewController = hostingController
         #if DEBUG
         WindowLifetimeDiagnostics.shared.trackModel(viewModel, for: window)
         #endif
@@ -93,7 +101,8 @@ final class FindFilesCoordinator {
         )
         shrinkPreviousDefaultFrame(window)
         window.delegate = FindFilesWindowDelegate.shared
-        WindowPresentationPolicy.presentStandalone(window)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
         window.recalculateKeyViewLoop()
         findWindow = window
         isVisible = true
@@ -113,7 +122,7 @@ final class FindFilesCoordinator {
             backing: .buffered,
             defer: false
         )
-        window.contentView = NSHostingView(rootView: FindFilesResultsView(viewModel: viewModel, appState: appState))
+        window.contentViewController = NSHostingController(rootView: AnyView(FindFilesResultsView(viewModel: viewModel, appState: appState)))
         window.onSelectAll = { [weak viewModel] in viewModel?.selectAllResults() }
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 680, height: 260)
@@ -145,7 +154,6 @@ final class FindFilesCoordinator {
 
     func windowDidClose(_ closedWindow: NSWindow) {
         if resultsWindow === closedWindow {
-            closedWindow.contentView = nil
             closedWindow.delegate = nil
             resultsWindow = nil
             return
@@ -154,9 +162,8 @@ final class FindFilesCoordinator {
         WindowReplacement.close(resultsWindow)
         resultsWindow = nil
         viewModel?.savePreferences()
-        viewModel?.cancelSearch()
+        viewModel?.clearResults()
         viewModel = nil
-        closedWindow.contentView = nil
         closedWindow.delegate = nil
         findWindow = nil
         isVisible = false
@@ -194,6 +201,19 @@ final class FindFilesCoordinator {
 @MainActor
 private final class FindFilesPanel: NSPanel {
     var onSelectAll: (() -> Void)?
+
+    // MARK: - Close
+    override func close() {
+        makeFirstResponder(nil)
+        if let host = contentViewController as? NSHostingController<AnyView> {
+            // Retire the SwiftUI tree while the window can still process its view updates.
+            host.rootView = AnyView(EmptyView())
+            host.view.layoutSubtreeIfNeeded()
+        }
+        super.close()
+        contentViewController = nil
+        contentView = nil
+    }
 
     // MARK: - Perform Key Equivalent
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
