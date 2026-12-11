@@ -6,6 +6,7 @@
 // Description: Top-level directory change detection via FSEventStreamCreate.
 
 import CoreServices
+import Darwin
 import FileModelKit
 import Foundation
 import ScannerKit
@@ -30,6 +31,7 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
 
     // MARK: - State
     private(set) var watchedPath = ""
+    private var streamPath = ""
     private var stream: FSEventStreamRef?
     private let callbackQueue = DispatchQueue(label: "mimi.fsevents", qos: .utility)
     private let onPatch: @Sendable (DirectoryPatch) -> Void
@@ -74,6 +76,12 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
         stop()
         guard !path.isEmpty else { return false }
         watchedPath = path
+        // FSEvents reports the filesystem spelling, including /private for /tmp.
+        streamPath = path
+        if let resolvedPath = realpath(path, nil) {
+            streamPath = String(cString: resolvedPath)
+            free(resolvedPath)
+        }
         visibilityPolicy = FileScannerVisibilityPolicy(directoryURL: URL(fileURLWithPath: path), showHiddenFiles: showHiddenFiles)
         var context = FSEventStreamContext(
             version: 0,
@@ -99,7 +107,7 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             kCFAllocatorDefault,
             callback,
             &context,
-            [path] as CFArray,
+            [streamPath] as CFArray,
             FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
             Self.latency,
             flags
@@ -176,9 +184,9 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             onPatch(makeFullRescanPatch(watchedPath: watched, childCounts: [:]))
             return
         }
-        let filtered = filteredEvents(paths: paths, flags: flags, watchedPath: watched)
+        let filtered = filteredEvents(paths: paths, flags: flags, watchedPath: streamPath)
         guard !filtered.paths.isEmpty else { return }
-        var classification = classifyEvents(filtered.paths, watchedPath: watched)
+        var classification = classifyEvents(filtered.paths, watchedPath: streamPath)
         if classification.watchedDirectoryChanged && classification.directChildren.isEmpty {
             log.info("[FSEvents] watched directory changed; full rescan for '\(watched)'")
             onPatch(makeFullRescanPatch(watchedPath: watched, childCounts: classification.childCountUpdates))
@@ -232,7 +240,7 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
     }
 
     private static func isIgnoredApplicationPath(_ path: String) -> Bool {
-        let normalized = path.hasSuffix("/") ? String(path.dropLast()) : path
+        let normalized = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
         return ignoredApplicationRoots.contains { normalized == $0 || normalized.hasPrefix($0 + "/") }
     }
 
@@ -342,7 +350,7 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
 
     // MARK: - Normalize Path
     private func normalizedPath(_ path: String) -> String {
-        path.hasSuffix("/") ? String(path.dropLast()) : path
+        path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
     deinit {

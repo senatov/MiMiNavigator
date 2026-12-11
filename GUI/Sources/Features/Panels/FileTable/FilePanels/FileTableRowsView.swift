@@ -35,8 +35,10 @@ struct FileTableRowsView: View {
     @State private var colorStore = ColorThemeStore.shared
 
     let rows: [CustomFile]
-    let visibleWindow: Range<Int>
-    let indexByID: [CustomFile.ID: Int]
+    let firstRow: Int
+    let trailingRows: Int
+    let isVirtualized: Bool
+    let selectedDisplayIndex: Int?
     @Binding var selectedID: CustomFile.ID?
     let panelSide: FavPanelSide
     let layout: ColumnLayoutModel
@@ -53,10 +55,6 @@ struct FileTableRowsView: View {
 
     private var themeVersion: Int {
         colorStore.themeVersion
-    }
-
-    private var selectedDisplayIndex: Int? {
-        currentSelectedID.flatMap { indexByID[$0] }
     }
 
     private var selectedRowYOffset: CGFloat? {
@@ -109,21 +107,21 @@ struct FileTableRowsView: View {
 
     @ViewBuilder
     private var rowsStack: some View {
-        if rows.count < LargeDirectoryPolicy.largeEntryCount {
+        if !isVirtualized {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(rows) { file in
-                    sizeAwareRow(index: indexByID[file.id] ?? 0, file: file)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, file in
+                    sizeAwareRow(index: index, file: file)
                 }
             }
             .padding(.top, Self.topInset)
             .transaction { $0.disablesAnimations = true }
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: CGFloat(visibleWindow.lowerBound) * FilePanelStyle.rowHeight)
-                ForEach(rows[visibleWindow]) { file in
-                    sizeAwareRow(index: indexByID[file.id] ?? 0, file: file)
+                Color.clear.frame(height: CGFloat(firstRow) * FilePanelStyle.rowHeight)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, file in
+                    sizeAwareRow(index: firstRow + index, file: file)
                 }
-                Color.clear.frame(height: CGFloat(max(0, rows.count - visibleWindow.upperBound)) * FilePanelStyle.rowHeight)
+                Color.clear.frame(height: CGFloat(trailingRows) * FilePanelStyle.rowHeight)
             }
             .padding(.top, Self.topInset)
             .transaction { $0.disablesAnimations = true }

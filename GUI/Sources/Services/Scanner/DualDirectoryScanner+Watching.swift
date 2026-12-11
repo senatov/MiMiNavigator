@@ -24,6 +24,18 @@ extension DualDirectoryScanner {
         }
     }
 
+    // MARK: - Activation Refresh
+    func refreshAfterActivation(for side: FavPanelSide, path: String) async {
+        let url = await appState.url(for: side)
+        guard !Task.isCancelled, PathUtils.areEqual(url.path, path) else { return }
+        let watchedPath = side == .left ? leftWatchedPath : rightWatchedPath
+        if let watchedPath, PathUtils.areEqual(watchedPath, path), hasActiveFSEventsWatcher(for: side, path: watchedPath) {
+            log.debug("[Scan] activation refresh skipped side=\(side): directory watcher is active")
+            return
+        }
+        await refreshFiles(currSide: side)
+    }
+
     // MARK: - FSEvents watcher setup
     /// Starts FSEventsDirectoryWatcher for a panel.
     /// Remote paths are skipped — FSEvents has no meaning for ftp:// / sftp://.

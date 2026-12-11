@@ -12,7 +12,6 @@ import SwiftUI
 struct PanelFileTableSection: View {
     @Environment(AppState.self) var appState
 
-    let files: [CustomFile]
     @Binding var selectedID: CustomFile.ID?
     let panelSide: FavPanelSide
     let onSelect: (CustomFile) -> Void
@@ -34,7 +33,6 @@ struct PanelFileTableSection: View {
     var body: some View {
         FileTableView(
             panelSide: panelSide,
-            files: files,
             selectedID: $selectedID,
             layout: columnLayout,
             onSelect: handleSelection,

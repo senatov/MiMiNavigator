@@ -16,7 +16,7 @@ struct DragOverlayView: NSViewRepresentable {
     @Environment(DragDropManager.self) var dragDropManager
     let panelSide: FavPanelSide
     let scrollView: NSScrollView?
-    let rows: [CustomFile]
+    let rows: () -> [CustomFile]
     var gridFrames: [CustomFile.ID: CGRect]? = nil
     var onMouseDownFile: ((CustomFile, ClickModifiers) -> Void)? = nil
 
@@ -26,7 +26,7 @@ struct DragOverlayView: NSViewRepresentable {
         view.panelSide = panelSide
         view.dragDropManager = dragDropManager
         view.fileScrollView = scrollView
-        view.displayedRows = rows
+        view.currentRows = rows
         view.gridFrames = gridFrames
         view.onMouseDownFile = onMouseDownFile
         return view
@@ -37,7 +37,7 @@ struct DragOverlayView: NSViewRepresentable {
         nsView.panelSide = panelSide
         nsView.dragDropManager = dragDropManager
         nsView.fileScrollView = scrollView
-        nsView.displayedRows = rows
+        nsView.currentRows = rows
         nsView.gridFrames = gridFrames
         nsView.onMouseDownFile = onMouseDownFile
     }

@@ -48,7 +48,7 @@ extension FileTableView {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            DragOverlayView(panelSide: panelSide, scrollView: nativeScrollView, rows: sortedRows) { file, modifiers in
+            DragOverlayView(panelSide: panelSide, scrollView: nativeScrollView, rows: { [rowState] in rowState.rows }) { file, modifiers in
                 onSelect(file)
                 appState.handleClickWithModifiers(on: file, modifiers: modifiers)
             }
@@ -151,6 +151,8 @@ extension FileTableView {
                 spinnerTask?.cancel()
                 sortTask?.cancel()
                 sortTask = nil
+                rowState.rows = []
+                rowState.indexByID = [:]
                 if appState.navigationCallbacks[panelSide]?.ownerID == navigationCallbackID {
                     appState.navigationCallbacks[panelSide] = nil
                 }

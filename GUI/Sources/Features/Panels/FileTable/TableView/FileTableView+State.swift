@@ -44,8 +44,8 @@ extension FileTableView {
     private func applySortedSnapshot(_ snapshot: FileTableSortedSnapshot) {
         layout.setContainsDirectories(snapshot.containsDirectories)
         layout.setContainsUsablePermissions(snapshot.containsUsablePermissions)
-        cachedSortedRows = snapshot.rows
-        cachedIndexByID = snapshot.indexByID
+        rowState.rows = snapshot.rows
+        rowState.indexByID = snapshot.indexByID
         firstVisibleRow = min(firstVisibleRow, max(0, snapshot.rows.count - 1))
         scrollToSelectionFromState()
         Self.log.debug("[FileTableState] rebuilt sorted cache panel=\(panelSide.rawValue) count=\(snapshot.rows.count) mode=\(LargeDirectoryPolicy.mode(for: snapshot.rows.count))")

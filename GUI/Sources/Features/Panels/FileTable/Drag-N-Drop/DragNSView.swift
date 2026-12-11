@@ -11,7 +11,7 @@ final class DragNSView: NSView, NSDraggingSource {
     weak var dragDropManager: DragDropManager?
     weak var appState: AppState?
     weak var fileScrollView: NSScrollView?
-    var displayedRows: [CustomFile] = []
+    var currentRows: () -> [CustomFile] = { [] }
     var gridFrames: [CustomFile.ID: CGRect]?
     var onMouseDownFile: ((CustomFile, ClickModifiers) -> Void)?
     var dragState = DragState(startPoint: nil, didStart: false, isResize: false)
@@ -97,6 +97,7 @@ final class DragNSView: NSView, NSDraggingSource {
         if let appState {
             // Finder-style: resolve file under cursor, not stale selection
             let panelFrame = panelFrameInWindowCoordinates()
+            let displayedRows = currentRows()
             if let gridFrames {
                 // SwiftUI cell anchors use a top-left origin; NSView mouse points use the bottom-left origin.
                 let gridPoint = CGPoint(x: loc.x, y: bounds.height - loc.y)

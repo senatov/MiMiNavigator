@@ -15,6 +15,14 @@ import FileModelKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - File Table Rows
+@MainActor
+@Observable
+final class FileTableRowState {
+    var rows: [CustomFile] = []
+    var indexByID: [CustomFile.ID: Int] = [:]
+}
+
 // MARK: - File Table View
 
 /// Displays file list with sortable columns, keyboard navigation, and drag-drop support
@@ -23,7 +31,6 @@ struct FileTableView: View {
     @Environment(DragDropManager.self) var dragDropManager
 
     let panelSide: FavPanelSide
-    let files: [CustomFile]
     /// NOTE: selectedID is mapped to visible row IDs (including synthetic parent row)
     @Binding var selectedID: CustomFile.ID?
     let onSelect: (CustomFile) -> Void
@@ -42,12 +49,9 @@ struct FileTableView: View {
         nonmutating set { appState.bSortAscending = newValue }
     }
 
-    /// O(1) lookup table: file.id → position in cachedSortedRows.
-    /// Rebuilt only when the file list changes.
-    @State var cachedIndexByID: [CustomFile.ID: Int] = [:]
-
-    /// Cached filesystem rows for LazyVStack; the parent strip is separate.
-    @State var cachedSortedRows: [CustomFile] = []
+    @State var rowState = FileTableRowState()
+    var cachedSortedRows: [CustomFile] { rowState.rows }
+    var cachedIndexByID: [CustomFile.ID: Int] { rowState.indexByID }
     @State var navigationCallbackID = UUID()
     @State var sortTask: Task<Void, Never>?
     @State var sortGeneration: Int = 0
@@ -90,14 +94,12 @@ struct FileTableView: View {
     // MARK: - Init
     init(
         panelSide: FavPanelSide,
-        files: [CustomFile],
         selectedID: Binding<CustomFile.ID?>,
         layout: ColumnLayoutModel,
         onSelect: @escaping (CustomFile) -> Void,
         onDoubleClick: @escaping (CustomFile) -> Void
     ) {
         self.panelSide = panelSide
-        self.files = files
         self._selectedID = selectedID
         self.layout = layout
         self.onSelect = onSelect
@@ -151,6 +153,8 @@ struct FileTableView: View {
     var filesVersion: Int {
         panelSide == .left ? appState.leftFilesVersion : appState.rightFilesVersion
     }
+
+    var files: [CustomFile] { appState.displayedFiles(for: panelSide) }
 
     var sortedRows: [CustomFile] { cachedSortedRows }
 

@@ -103,7 +103,6 @@ extension FilePanelView {
     var fileTableSection: some View {
         StableKeyView(fileContentKey) {
             PanelFileTableSection(
-                files: files,
                 selectedID: selectedIDBinding,
                 panelSide: viewModel.panelSide,
                 onSelect: { file in

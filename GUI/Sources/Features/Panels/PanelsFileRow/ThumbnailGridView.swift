@@ -91,7 +91,7 @@ struct ThumbnailGridView: View {
                     DragOverlayView(
                         panelSide: panelSide,
                         scrollView: nil,
-                        rows: files,
+                        rows: { files },
                         gridFrames: anchors.mapValues { proxy[$0] },
                         onMouseDownFile: { file, modifiers in
                             handleSelection(for: file, modifiers: modifiers)

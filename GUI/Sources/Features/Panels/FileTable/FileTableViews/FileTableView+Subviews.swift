@@ -21,16 +21,7 @@ extension FileTableView {
             PanelScrollView(hasScrollableContent: hasScrollableRows, onCapture: { nativeScrollView = $0 }) {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Section {
-                        FileTableRowsView(
-                            rows: sortedRows,
-                            visibleWindow: visibleWindow,
-                            indexByID: cachedIndexByID,
-                            selectedID: $selectedID,
-                            panelSide: panelSide,
-                            layout: layout,
-                            onSelect: onSelect,
-                            onDoubleClick: onDoubleClick
-                        )
+                        tableRowsSection
                     } header: {
                         if TableHeaderStyle.showsColumnHeaders {
                             TableHeaderView(panelSide: panelSide, layout: layout, isFocused: isFocused)
@@ -76,6 +67,26 @@ extension FileTableView {
                 AutoFitScheduler.shared.updateVisibleRows(first: newStart, count: visibleRowCount, panel: panelSide)
             }
         }
+    }
+
+    // MARK: - Table Rows
+    private var tableRowsSection: some View {
+        let count = sortedRows.count
+        let isVirtualized = count >= LargeDirectoryPolicy.largeEntryCount
+        let range = isVirtualized ? visibleWindow : 0..<count
+        // A slice would keep the entire directory alive in SwiftUI’s row graph.
+        return FileTableRowsView(
+            rows: isVirtualized ? Array(sortedRows[range]) : sortedRows,
+            firstRow: range.lowerBound,
+            trailingRows: count - range.upperBound,
+            isVirtualized: isVirtualized,
+            selectedDisplayIndex: selectedID.flatMap { cachedIndexByID[$0] },
+            selectedID: $selectedID,
+            panelSide: panelSide,
+            layout: layout,
+            onSelect: onSelect,
+            onDoubleClick: onDoubleClick
+        )
     }
 
     // MARK: - Scroll Background (Zebra)

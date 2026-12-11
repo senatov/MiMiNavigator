@@ -137,8 +137,7 @@ extension FileTableView {
             do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
             guard !Task.isCancelled, !appState.isTerminating, !isMenuTracking, !isLoading,
                   PathUtils.areEqual(currentPanelPath, path) else { return }
-            log.info("[FileTableView] app became active — refreshing panel=\(panelSide) path='\(path)'")
-            await appState.scanner.refreshFiles(currSide: panelSide, force: true)
+            await appState.scanner.refreshAfterActivation(for: panelSide, path: path)
         }
     }
 
