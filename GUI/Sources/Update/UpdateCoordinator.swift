@@ -9,46 +9,67 @@ import SwiftUI
 
 // MARK: - UpdateCoordinator
 @MainActor
-final class UpdateCoordinator {
+final class UpdateCoordinator: NSObject, NSWindowDelegate {
     static let shared = UpdateCoordinator()
 
     private var panel: NSPanel?
     private var automaticCheckTask: Task<Void, Never>?
     private let frameAutosaveName = "MiMiNavigator.UpdateWindow"
-    private let automaticCheckInterval: UInt64 = 86_400_000_000_000
+    static let automaticCheckInterval: Duration = .seconds(2 * 60 * 60)
+    private(set) var deferredUntilRelaunch = false
+    private var manualCheckTask: Task<Void, Never>?
+    private var presentation = 0
     
-    private init() {}
+    private override init() { super.init() }
 
     // MARK: - Automatic Checks
     func startAutomaticChecks() {
-        guard automaticCheckTask == nil else {
-            log.debug("[Update] automatic checks already scheduled")
-            return
-        }
-        automaticCheckTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+        guard automaticCheckTask == nil, !deferredUntilRelaunch else { return }
+        automaticCheckTask = Task {
             while !Task.isCancelled {
-                await self?.performAutomaticCheck()
-                try? await Task.sleep(nanoseconds: self?.automaticCheckInterval ?? 86_400_000_000_000)
+                await performAutomaticCheck()
+                do { try await Task.sleep(for: Self.automaticCheckInterval) }
+                catch { return }
             }
         }
-        log.info("[UpdateCoordinator] automatic checks scheduled every 24 hours")
+        log.info("[Update] checking at launch and every two hours")
     }
 
+    // MARK: - Stop Checks
+    func stopChecks() {
+        automaticCheckTask?.cancel()
+        automaticCheckTask = nil
+        manualCheckTask?.cancel()
+        manualCheckTask = nil
+    }
+
+    // MARK: - Automatic Check
     private func performAutomaticCheck() async {
-        log.info("[Update] automatic check started")
-        await UpdateChecker.shared.checkForUpdates()
-        guard UpdateChecker.shared.updateAvailable else {
-            log.info("[Update] automatic check finished: no update")
-            return
-        }
-        log.info("[Update] automatic check found update; showing panel")
+        let checker = UpdateChecker.shared
+        guard panel == nil, !checker.isInstalling, !checker.isChecking, !deferredUntilRelaunch else { return }
+        let previousPresentation = presentation
+        await checker.checkForUpdates()
+        guard !Task.isCancelled, presentation == previousPresentation, checker.updateAvailable else { return }
         showPanel(startCheck: false)
     }
-    
+
+    // MARK: - Manual Check
     func checkForUpdates() {
-        log.info("[Update] manual check requested")
+        if let panel {
+            WindowPresentationPolicy.raiseStandalone(panel)
+            return
+        }
         showPanel(startCheck: true)
+    }
+
+    // MARK: - Refresh Visible Panel
+    func refresh() {
+        guard !UpdateChecker.shared.isChecking else { return }
+        manualCheckTask?.cancel()
+        manualCheckTask = Task {
+            guard !Task.isCancelled else { return }
+            await UpdateChecker.shared.checkForUpdates()
+        }
     }
 
     // MARK: - Bring to Front
@@ -57,9 +78,10 @@ final class UpdateCoordinator {
         WindowPresentationPolicy.raiseStandalone(panel)
     }
 
-    private func showPanel(startCheck: Bool) {
-        WindowReplacement.close(panel)
-        panel = nil
+    // MARK: - Present Update Panel
+    func showPanel(startCheck: Bool) {
+        guard panel == nil else { return }
+        presentation += 1
         let updateView = UpdateView()
         let hostingView = NSHostingView(rootView: updateView)
         let p = NSPanel(
@@ -78,20 +100,33 @@ final class UpdateCoordinator {
             autosaveName: frameAutosaveName,
             designedSize: NSSize(width: 480, height: 400)
         )
-        WindowPresentationPolicy.presentStandalone(p)
+        p.delegate = self
         self.panel = p
-        if startCheck {
-            Task {
-                await UpdateChecker.shared.checkForUpdates()
-            }
-        }
-        log.info("[Update] panel shown startCheck=\(startCheck)")
+        WindowPresentationPolicy.presentStandalone(p)
+        if startCheck { refresh() }
     }
-    
+
+    // MARK: - Close Panel
     func close() {
-        log.info("[Update] panel closed")
-        panel?.close()
+        panel?.performClose(nil)
+    }
+
+    // MARK: - Keep Installation Progress Visible
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        !UpdateChecker.shared.isInstalling
+    }
+
+    // MARK: - Defer Declined Updates for This Process
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === panel else { return }
         panel = nil
+        manualCheckTask?.cancel()
+        manualCheckTask = nil
+        if UpdateChecker.shared.updateAvailable && !UpdateChecker.shared.isInstalling {
+            deferredUntilRelaunch = true
+            stopChecks()
+            log.info("[Update] automatic prompts deferred until next launch")
+        }
     }
 }
 

@@ -314,6 +314,7 @@ import LogKit
         }
 
         isTerminationCleanupRunning = true
+        UpdateCoordinator.shared.stopChecks()
         appState?.beginTermination()
         let timeout = Self.isUpdateReplacementTermination ? updateTerminationCleanupTimeout : standardTerminationCleanupTimeout
         log.info("[AppDelegate] applicationShouldTerminate — starting async cleanup timeout=\(timeout)s update=\(Self.isUpdateReplacementTermination)")
@@ -350,6 +351,7 @@ import LogKit
     private func performCleanupBeforeExit() async {
         MemoryDiagnostics.shared.checkpoint("application.termination")
         MemoryDiagnostics.shared.stop()
+        async let helpers: Void = HelperProcessCleanup.stop(HelperProcessCleanup.active())
         // 1. Save panel state and cache — synchronous, fast
         log.info("[AppDelegate] cleanup step save state begin")
         appState?.saveBeforeExit()
@@ -374,6 +376,9 @@ import LogKit
         log.info("[AppDelegate] cleanup step bookmarks stop begin")
         await BookmarkStore.shared.stopAll()
         log.info("[AppDelegate] cleanup step bookmarks stop done")
+        await helpers
+        // Catch late launches from callbacks that were already in flight.
+        await HelperProcessCleanup.stop(HelperProcessCleanup.active())
         // 6. Flush file loggers before the process exits so /tmp mirror is complete
         log.info("[AppDelegate] cleanup step log flush begin")
         LogKit.flush(timeoutSeconds: 2)

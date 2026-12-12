@@ -40,6 +40,7 @@ final class UpdateChecker: ObservableObject {
 
     // MARK: - Check for Updates
     func checkForUpdates() async {
+        guard !isChecking, !isInstalling, !Task.isCancelled else { return }
         log.info("[Update] check started current=\(currentVersion) url=\(apiURL.absoluteString)")
         isChecking = true
         updateAvailable = false
@@ -52,6 +53,7 @@ final class UpdateChecker: ObservableObject {
             request.setValue("MiMiNavigator/\(currentVersion)", forHTTPHeaderField: "User-Agent")
             request.timeoutInterval = 15
             let (data, response) = try await URLSession.shared.data(for: request)
+            guard !Task.isCancelled else { return }
             guard let httpResponse = response as? HTTPURLResponse else {
                 error = "Invalid response"
                 log.error("[Update] check failed: invalid response")
@@ -72,6 +74,7 @@ final class UpdateChecker: ObservableObject {
             log.info("[Update] check decoded tag=\(release.tagName) assets=[\(assets)]")
             log.info("[Update] current=\(currentVersion) latest=\(latestVersion) updateAvailable=\(updateAvailable) reason=\(availabilityReason?.rawValue ?? "none")")
         } catch {
+            guard !Task.isCancelled else { return }
             self.error = error.localizedDescription
             log.error("[Update] check failed: \(error.localizedDescription)")
         }
@@ -157,6 +160,7 @@ final class UpdateChecker: ObservableObject {
 
     // MARK: - Install Update
     func installUpdate() async {
+        guard updateAvailable, !isChecking, !isInstalling else { return }
         guard let release = latestRelease, let asset = dmgAsset else {
             error = "No installable DMG was found"
             log.error("[Update] install requested but no DMG asset is available")

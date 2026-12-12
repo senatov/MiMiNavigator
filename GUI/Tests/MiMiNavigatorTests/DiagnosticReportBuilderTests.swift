@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 @testable import MiMiNavigator
@@ -42,5 +43,59 @@ final class DiagnosticReportBuilderTests: XCTestCase {
         let result = DiagnosticReportBuilder.sanitize("version 0.9.9.6.3 host 192.168.1.42")
         XCTAssertTrue(result.contains("0.9.9.6.3"))
         XCTAssertTrue(result.contains("[IP]"))
+    }
+}
+
+// MARK: - Application Lifecycle Tests
+@MainActor
+final class ApplicationLifecycleTests: XCTestCase {
+    // MARK: - Worker Ownership
+    func testShutdownStopsOnlyOwnedTools() async throws {
+        let worker = Process()
+        let input = Pipe()
+        worker.executableURL = URL(fileURLWithPath: "/usr/bin/gzip")
+        worker.standardInput = input
+        worker.standardOutput = FileHandle.nullDevice
+        worker.arguments = ["-c"]
+        try worker.run()
+        defer { if worker.isRunning { worker.terminate() } }
+        let other = Process()
+        other.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        other.arguments = ["5"]
+        try other.run()
+        defer { if other.isRunning { other.terminate() } }
+        XCTAssertNil(HelperProcessCleanup.Worker(other.processIdentifier))
+        XCTAssertNil(HelperProcessCleanup.Worker(getpid()))
+        let child = try XCTUnwrap(HelperProcessCleanup.active().first { $0.pid == worker.processIdentifier })
+        await HelperProcessCleanup.stop([child])
+        XCTAssertNil(HelperProcessCleanup.Worker(worker.processIdentifier))
+        XCTAssertTrue(other.isRunning)
+    }
+
+    // MARK: - Prompt Deferral
+    func testDeclineAndManualReopen() async throws {
+        let coordinator = UpdateCoordinator.shared
+        XCTAssertEqual(UpdateCoordinator.automaticCheckInterval, .seconds(7200))
+        coordinator.stopChecks()
+        let checker = UpdateChecker.shared
+        for _ in 0..<50 where checker.isChecking { try await Task.sleep(for: .milliseconds(20)) }
+        let previous = checker.latestRelease
+        defer {
+            checker.updateAvailable = false
+            checker.latestRelease = previous
+            coordinator.close()
+        }
+        checker.latestRelease = GitHubRelease(tagName: "v1.0", name: "Test", body: "Test", htmlURL: "", publishedAt: "", assets: [])
+        checker.updateAvailable = true
+        coordinator.showPanel(startCheck: false)
+        try await Task.sleep(for: .milliseconds(300))
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Software Update" && $0.isVisible })
+        XCTAssertFalse(coordinator.deferredUntilRelaunch)
+        window.performClose(nil)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(window.isVisible)
+        XCTAssertTrue(coordinator.deferredUntilRelaunch)
+        coordinator.checkForUpdates()
+        XCTAssertTrue(NSApp.windows.contains { $0.title == "Software Update" && $0.isVisible })
     }
 }

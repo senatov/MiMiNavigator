@@ -9,7 +9,6 @@ import SwiftUI
 // MARK: - UpdateView
 struct UpdateView: View {
     @ObservedObject var checker = UpdateChecker.shared
-    @Environment(\.dismiss) private var dismiss
     
     var body: some View {
         VStack(spacing: 0) {
@@ -155,12 +154,19 @@ struct UpdateView: View {
     private var buttonSection: some View {
         HStack(spacing: 12) {
             if checker.updateAvailable {
-                DownToolbarButtonView(title: "View on GitHub", systemImage: "safari") {
+                DownToolbarButtonView(title: "GitHub", systemImage: "safari") {
                     checker.openReleasePage()
                 }
                 
                 Spacer()
                 
+                if !checker.isInstalling {
+                    DownToolbarButtonView(title: "Not Now", systemImage: "clock") {
+                        UpdateCoordinator.shared.close()
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .help("Ask again next time MiMiNavigator starts")
+                }
                 DownToolbarButtonView(title: checker.isInstalling ? "Installing..." : "Install Update", systemImage: "arrow.down.app") {
                     Task { await checker.installUpdate() }
                 }
@@ -170,12 +176,12 @@ struct UpdateView: View {
                 Spacer()
                 
                 DownToolbarButtonView(title: "Check Again", systemImage: "arrow.clockwise") {
-                    Task { await checker.checkForUpdates() }
+                    UpdateCoordinator.shared.refresh()
                 }
                 .disabled(checker.isChecking)
                 
                 DownToolbarButtonView(title: "Close", systemImage: "xmark") {
-                    dismiss()
+                    UpdateCoordinator.shared.close()
                 }
                 .keyboardShortcut(.cancelAction)
             }

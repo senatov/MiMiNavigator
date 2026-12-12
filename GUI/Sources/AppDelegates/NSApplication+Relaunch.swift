@@ -22,10 +22,11 @@ extension NSApplication {
         let script = """
         old_pid="$1"
         app_path="$2"
-        while /bin/kill -0 "$old_pid" 2>/dev/null; do
+        for attempt in {1..150}; do
+            /bin/kill -0 "$old_pid" 2>/dev/null || exec /usr/bin/open "$app_path"
             /bin/sleep 0.1
         done
-        exec /usr/bin/open "$app_path"
+        exit 1
         """
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/zsh")
