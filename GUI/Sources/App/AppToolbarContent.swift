@@ -212,8 +212,8 @@ private struct AppWindowTitle: View {
             Text("MiMiNavigator")
                 .font(.custom("Academy Engraved LET", size: 16))
                 .foregroundStyle(.primary)
-            Text("V \(version)  \(AppBuildInfo.buildDetails)")
-                .font(.custom("Academy Engraved LET", size: 15))
+            Text("V \(version) \(AppBuildInfo.buildDetails)")
+                .font(.system(size: 14, design: .serif))
                 .foregroundStyle(.secondary)
         }
         .fixedSize()

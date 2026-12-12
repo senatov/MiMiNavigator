@@ -116,8 +116,8 @@ struct ResourceMonitorCard<Chart: View>: View {
     let scale: ClosedRange<Double>
     var detail: String? = nil
     var detailTint: Color = .secondary
+    let showDiagnostics: () -> Void
     @ViewBuilder let chart: () -> Chart
-
     private var valueSize: Double { (appearance.valueSize ?? 26) * (compact ? 20.0 / 26 : 1) }
     private var captionSize: Double { (appearance.captionSize ?? 10) - (compact ? 1 : 0) }
     private var valueTint: Color { appearance.valueColorHex.flatMap { Color(hex: $0) } ?? .primary }
@@ -125,6 +125,16 @@ struct ResourceMonitorCard<Chart: View>: View {
 
     // MARK: - Body
     var body: some View {
+        Button(action: showDiagnostics) {
+            cardContent.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(helpText + " · Show advanced diagnostics")
+        .accessibilityLabel("Show advanced diagnostics for \(title)")
+        .accessibilityValue(value)
+    }
+
+    private var cardContent: some View {
         chart()
             .frame(maxWidth: .infinity)
             .frame(height: max(compact ? 42 : 48, valueSize + captionSize + 8))
@@ -169,10 +179,7 @@ struct ResourceMonitorCard<Chart: View>: View {
             }
             .modifier(ResourceChartFrameStyle())
             .padding(3)
-        .background { ResourceMonitorCardSurface() }
-        .help(helpText)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(helpText)
+            .background { ResourceMonitorCardSurface() }
     }
 }
 

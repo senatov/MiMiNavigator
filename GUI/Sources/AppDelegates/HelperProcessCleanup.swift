@@ -36,11 +36,16 @@ enum HelperProcessCleanup {
     }
 
     // MARK: - Enumerate App and Package Workers
-    static func active() -> [Worker] {
+    static func childPIDs() -> [pid_t] {
         let capacity = max(64, Int(proc_listchildpids(getpid(), nil, 0)))
         var ids = [pid_t](repeating: 0, count: capacity)
         let count = proc_listchildpids(getpid(), &ids, Int32(capacity * MemoryLayout<pid_t>.stride))
-        return ids.prefix(max(0, Int(count))).compactMap(Worker.init)
+        return Array(ids.prefix(max(0, Int(count))))
+    }
+
+    // MARK: - Owned Workers Eligible for Shutdown
+    static func active() -> [Worker] {
+        childPIDs().compactMap(Worker.init)
     }
 
     // MARK: - Stop Remaining Helpers

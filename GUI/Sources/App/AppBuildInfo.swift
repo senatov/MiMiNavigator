@@ -12,12 +12,12 @@ enum AppBuildInfo {
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
         let date = stamp?.split(whereSeparator: \.isWhitespace).first.map(String.init)
         let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-        return [date, build.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")
+        return [build.map { "(\($0))" }, date].compactMap { $0 }.joined(separator: "  ")
     }()
 
     // MARK: - Version String
     static func versionString() -> String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        return "V \(version)  \(buildDetails)"
+        return "V \(version) \(buildDetails)"
     }
 }

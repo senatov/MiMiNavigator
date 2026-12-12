@@ -99,3 +99,34 @@ final class ApplicationLifecycleTests: XCTestCase {
         XCTAssertTrue(NSApp.windows.contains { $0.title == "Software Update" && $0.isVisible })
     }
 }
+
+// MARK: - Resource Diagnostics Tests
+final class ResourceDiagnosticsTests: XCTestCase {
+    // MARK: - Per Core CPU Accounting
+    func testCPUUsesElapsedTimeAndAllowsMultipleCores() throws {
+        let first = ProcessCPUSample(elapsed: 14, consumed: 3)
+        let next = ProcessCPUSample(elapsed: 16, consumed: 6)
+        XCTAssertNil(first.percent(since: nil))
+        XCTAssertNil(first.percent(since: first))
+        XCTAssertNil(first.percent(since: next))
+        XCTAssertEqual(try XCTUnwrap(next.percent(since: first)), 150, accuracy: 0.001)
+    }
+
+    // MARK: - Read a Live Snapshot
+    @MainActor
+    func testLiveProcessCountersIncludeUnmanagedChild() async throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["5"]
+        try child.run()
+        defer { if child.isRunning { child.terminate() } }
+        let scanner = try XCTUnwrap(AppState().scanner)
+        let sample = await ResourceDiagnostics.read(scanner: scanner)
+        XCTAssertTrue(sample.children.contains("sleep (\(child.processIdentifier))"))
+        XCTAssertGreaterThan(sample.memory.footprintBytes, 0)
+        XCTAssertGreaterThan(sample.threads, 0)
+        XCTAssertNotNil(sample.cpu)
+        XCTAssertEqual(sample.scans, 0)
+        XCTAssertNil(HelperProcessCleanup.Worker(child.processIdentifier))
+    }
+}

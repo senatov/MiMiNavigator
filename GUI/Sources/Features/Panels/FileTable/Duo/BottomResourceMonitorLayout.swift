@@ -2,6 +2,9 @@ import SwiftUI
 
 // MARK: - Bottom Resource Monitor Layout
 struct BottomResourceMonitorLayout<Actions: View>: View {
+    @Environment(AppState.self) private var appState
+    @State private var showsDiagnostics = false
+    @State private var diagnosticsAnchor = UnitPoint.topLeading
     @State private var model = ResourceMonitorModel.shared
     @State private var preferences = UserPreferences.shared
     @ViewBuilder let actions: () -> Actions
@@ -36,6 +39,9 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
                 actions()
             }
         }
+        .popover(isPresented: $showsDiagnostics, attachmentAnchor: .point(diagnosticsAnchor), arrowEdge: .bottom) {
+            AdvancedDiagnosticsView(appState: appState)
+        }
         .onAppear(perform: configureSamplers)
         .onChange(of: memoryInterval) { _, _ in configureSamplers() }
         .onChange(of: threadsInterval) { _, _ in configureSamplers() }
@@ -67,7 +73,11 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
                 appearance: appearance,
                 scale: 0...ResourceChartScale.memoryCeiling(model.memoryHistory),
                 detail: model.memoryHistory.last.map { $0.compressed > 0 } == true ? "↓ \(model.compressedLabel)" : nil,
-                detailTint: ResourceChartDrawing.compressed
+                detailTint: ResourceChartDrawing.compressed,
+                showDiagnostics: {
+                    diagnosticsAnchor = UnitPoint(x: 0.08, y: 0)
+                    showsDiagnostics = true
+                }
             ) {
                 MemoryResourceChart(samples: model.memoryHistory, tint: tint,
                                     lineTint: appearance.lineColorHex.flatMap { Color(hex: $0) } ?? tint)
@@ -93,7 +103,11 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
                 appearance: appearance,
                 scale: ResourceChartScale.threadBounds(model.threadHistory.map(\.count)),
                 detail: delayed ? "Stall" : nil,
-                detailTint: ResourceChartDrawing.delayed
+                detailTint: ResourceChartDrawing.delayed,
+                showDiagnostics: {
+                    diagnosticsAnchor = UnitPoint(x: 0.92, y: 0)
+                    showsDiagnostics = true
+                }
             ) {
                 ThreadResourceChart(samples: model.threadHistory, tint: tint,
                                     lineTint: appearance.lineColorHex.flatMap { Color(hex: $0) } ?? tint)
