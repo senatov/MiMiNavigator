@@ -144,30 +144,25 @@ extension AppState {
             activateResolvedDirectory(target, originalFile: file, on: panel)
             return
         }
-        let resolvedTarget = resolvedActivationTarget(for: file)
-        if file.isBrowsableArchive && !AppState.isRemotePath(panelURL) {
-            Task { await enterArchive(at: file.urlValue, on: panel) }
-            return
-        }
-        let ext = file.fileExtension.lowercased()
-        if ext == "app" {
-            NSWorkspace.shared.openApplication(at: file.urlValue, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-                if let error { log.error("[AppState] launch app failed: \(error.localizedDescription)") }
-            }
-            return
-        }
-        if let resolvedTarget, resolvedTarget.isDirectory {
-            activateResolvedDirectory(resolvedTarget.url, originalFile: file, on: panel)
-            return
-        }
-        // --- Remote file: download to tmp, open locally ---
+        // Resolve remote targets before any local alias or application handling.
         if AppState.isRemotePath(panelURL) {
             let remotePath = file.pathStr
-            log.info("[AppState] activateItem: remote file '\(remotePath)' — downloading to tmp")
             Task {
                 do {
                     let connection = try RemoteConnectionManager.shared.requireConnection(for: panelURL)
-                    let localURL = try await RemoteConnectionManager.shared.downloadFile(remotePath: remotePath, on: connection)
+                    let localURL: URL
+                    if let sftp = connection.provider as? SFTPFileProvider {
+                        guard let downloaded = try await sftp.prepareForOpening(remotePath: remotePath) else {
+                            guard url(for: panel) == panelURL,
+                                  RemoteConnectionManager.shared.connection(for: panelURL)?.id == connection.id,
+                                  let target = Self.remoteURL(for: remotePath, relativeTo: panelURL) else { return }
+                            await navigateToDirectory(target.absoluteString, on: panel)
+                            return
+                        }
+                        localURL = downloaded
+                    } else {
+                        localURL = try await RemoteConnectionManager.shared.downloadFile(remotePath: remotePath, on: connection)
+                    }
                     let configuration = NSWorkspace.OpenConfiguration()
                     NSWorkspace.shared.open(localURL, configuration: configuration) { _, error in
                         if let error {
@@ -182,6 +177,22 @@ extension AppState {
                     InAppNoticeCenter.shared.showError(title: "Download Failed", message: "\(file.nameStr): \(error.localizedDescription)")
                 }
             }
+            return
+        }
+        let resolvedTarget = resolvedActivationTarget(for: file)
+        if file.isBrowsableArchive {
+            Task { await enterArchive(at: file.urlValue, on: panel) }
+            return
+        }
+        let ext = file.fileExtension.lowercased()
+        if ext == "app" {
+            NSWorkspace.shared.openApplication(at: file.urlValue, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                if let error { log.error("[AppState] launch app failed: \(error.localizedDescription)") }
+            }
+            return
+        }
+        if let resolvedTarget, resolvedTarget.isDirectory {
+            activateResolvedDirectory(resolvedTarget.url, originalFile: file, on: panel)
             return
         }
         let openURL = resolvedTarget?.url ?? file.urlValue

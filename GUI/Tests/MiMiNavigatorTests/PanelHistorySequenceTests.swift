@@ -133,6 +133,22 @@ final class SFTPFileOperationsIntegrationTests: XCTestCase {
         try FileManager.default.createDirectory(at: local, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: local) }
         let appState = AppState()
+        let rootURL = try XCTUnwrap(URL(string: "sftp://mimi-test@127.0.0.1:\(port)"))
+        appState.leftURL = rootURL
+        let rootItems = try await provider.listDirectory("/")
+        let link = try XCTUnwrap(rootItems.first { $0.name == "tmp" })
+        XCTAssertFalse(link.isDirectory)
+        appState.activateItem(CustomFile(remoteItem: link), on: .left)
+        for _ in 0..<50 {
+            if appState.leftURL.path == "/tmp" { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(appState.leftURL.absoluteString, rootURL.absoluteString + "/tmp")
+        XCTAssertTrue(appState.displayedLeftFiles.contains { $0.nameStr == "marker" })
+        let linkedFile = try await provider.prepareForOpening(remotePath: "/file-link")
+        let linkedDownload = try XCTUnwrap(linkedFile)
+        defer { try? FileManager.default.removeItem(at: linkedDownload.deletingLastPathComponent()) }
+        XCTAssertEqual(try Data(contentsOf: linkedDownload), Data())
         appState.leftURL = baseURL
         appState.rightURL = local
         let coordinator = CntMenuCoord.shared

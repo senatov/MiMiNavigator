@@ -17,15 +17,35 @@ extension SFTPFileProvider {
 
     @concurrent
     func downloadFile(remotePath: String) async throws -> URL {
+        guard let url = try await prepareForOpening(remotePath: remotePath) else {
+            throw RemoteProviderError.downloadFailed("Directory download requires recursive=true")
+        }
+        return url
+    }
+
+    // MARK: - Resolve links only for opening, never during recursive traversal
+    /// Returns nil for a directory so the panel can navigate using the original link path.
+    @concurrent
+    func prepareForOpening(remotePath: String) async throws -> URL? {
         let normalizedRemotePath = normalizedDownloadRemotePath(remotePath)
+        let sftp = try requireSFTPClient()
+        let mode = try? await sftp.getAttributes(at: normalizedRemotePath).permissions
+        try Task.checkCancellation()
+        switch (mode ?? 0) & 0o170000 {
+        case 0o040000: return nil
+        case 0o100000: break
+        default:
+            // Some servers omit type bits or do not implement STAT.
+            if (try? await listDirectory(normalizedRemotePath)) != nil { return nil }
+            try Task.checkCancellation()
+        }
         let temporaryURL = try makeTemporaryDownloadURL(for: normalizedRemotePath)
-
-        try await downloadToLocal(
-            remotePath: normalizedRemotePath,
-            localPath: temporaryURL.path,
-            recursive: false
-        )
-
+        do {
+            try await downloadRegularFile(at: normalizedRemotePath, to: temporaryURL, using: sftp)
+        } catch {
+            try? FileManager.default.removeItem(at: temporaryURL.deletingLastPathComponent())
+            throw error
+        }
         let downloadedSize = localFileSize(at: temporaryURL)
         log.info("[SFTP] downloaded '\(normalizedRemotePath)' → '\(temporaryURL.path)' size=\(downloadedSize)")
         return temporaryURL

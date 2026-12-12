@@ -16,6 +16,10 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$fixture/source" "$fixture/destination"
+mkdir "$fixture/source/private" "$fixture/source/private/tmp"
+ln -s private/tmp "$fixture/source/tmp"
+touch "$fixture/source/private/tmp/marker"
+ln -s private/tmp/marker "$fixture/source/file-link"
 cat > "$fixture/server.py" <<'PY'
 import asyncio
 import pathlib
