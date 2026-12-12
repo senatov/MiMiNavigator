@@ -1,3 +1,25 @@
+# MiMiNavigator v0.9.2.8
+
+This release improves SFTP navigation, update prompts and live resource monitoring.
+
+## Added
+
+- Click **Memory** or **Threads** to open **Advanced Diagnostics**. Live readings include CPU, memory, child processes, directory watchers, SFTP sessions and file cache counts for each panel.
+- Choose 16, 20 or 24 pt file icons in Settings and customize the Parent control.
+
+## Changed
+
+- The window title groups the build number with the version and shows the build date. Long filenames keep their endings visible.
+- MiMiNavigator checks for updates at launch and every two hours. Decline an update to pause prompts until the next launch.
+
+## Fixed
+
+- SFTP directory links open in the originating panel. When a saved remote connection is unavailable, the panel can return to a previous local folder.
+- Panel messages distinguish empty folders, access errors, unavailable servers and filters with no matches.
+- Git status checks avoid starting background file monitors. Shutdown now cleans up app-owned helper processes.
+
+---
+
 # MiMiNavigator v0.9.2.7
 
 Find Files displays results reliably across repeated searches and releases the results when the window closes.

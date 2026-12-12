@@ -7,6 +7,24 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.8] - 2026-12-12
+
+### Added
+
+- Click **Memory** or **Threads** to open **Advanced Diagnostics**. Live readings include CPU, memory, child processes, directory watchers, SFTP sessions and file cache counts for each panel.
+- Choose 16, 20 or 24 pt file icons in Settings and customize the Parent control.
+
+### Changed
+
+- The window title groups the build number with the version and shows the build date. Long filenames keep their endings visible.
+- MiMiNavigator checks for updates at launch and every two hours. Decline an update to pause prompts until the next launch.
+
+### Fixed
+
+- SFTP directory links open in the originating panel. When a saved remote connection is unavailable, the panel can return to a previous local folder.
+- Panel messages distinguish empty folders, access errors, unavailable servers and filters with no matches.
+- Git status checks avoid starting background file monitors. Shutdown now cleans up app-owned helper processes.
+
 ## [0.9.2.7] - 2026-12-11
 
 ### Fixed
@@ -1596,7 +1614,8 @@ Each release should include:
 
 ---
 
-[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.7...HEAD
+[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.8...HEAD
+[0.9.2.8]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.7...v0.9.2.8
 [0.9.2.7]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.6...v0.9.2.7
 [0.9.2.6]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.5...v0.9.2.6
 [0.9.2.5]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.4...v0.9.2.5
