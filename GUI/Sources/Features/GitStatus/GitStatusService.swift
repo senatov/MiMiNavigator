@@ -56,7 +56,9 @@ actor GitStatusService: GitStatusProviding {
     // MARK: - Run Git Data
     private func runGitData(_ arguments: [String], gitPath: String) async -> Data? {
         do {
-            let result = try await Subprocess.run(.path(.init(gitPath)), arguments: Arguments(arguments), output: .bytes(limit: .max))
+            // Panel badges must not start a persistent monitor or refresh the user's index.
+            let options = ["--no-optional-locks", "-c", "core.fsmonitor=false"]
+            let result = try await Subprocess.run(.path(.init(gitPath)), arguments: Arguments(options + arguments), output: .bytes(limit: .max))
             guard result.terminationStatus.isSuccess else { return nil }
             return Data(result.standardOutput)
         } catch {

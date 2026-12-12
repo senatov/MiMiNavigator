@@ -191,11 +191,18 @@ struct GitStatusSubprocessTests {
         try git.run()
         git.waitUntilExit()
         #expect(git.terminationStatus == 0)
+        let config = directory.appendingPathComponent(".git/config")
+        let original = try String(contentsOf: config, encoding: .utf8)
+        let enabled = original + "\n[core]\n\tfsmonitor = true\n"
+        try enabled.write(to: config, atomically: true, encoding: .utf8)
         let fileName = "a name with a\nnewline.txt"
         try Data("content".utf8).write(to: directory.appendingPathComponent(fileName))
         let snapshot = await GitStatusService.shared.snapshot(for: directory)
         #expect(snapshot?.repositoryRoot == directory.standardizedFileURL)
         #expect(snapshot?.statesByRelativePath[fileName] == .untracked)
+        let socket = directory.appendingPathComponent(".git/fsmonitor--daemon.ipc")
+        #expect(!FileManager.default.fileExists(atPath: socket.path))
+        #expect(try String(contentsOf: config, encoding: .utf8) == enabled)
     }
 
     @MainActor @Test func showsRepositoryRootFromItsParentDirectory() async throws {
