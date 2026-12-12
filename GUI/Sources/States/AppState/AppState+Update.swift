@@ -12,26 +12,15 @@ import Foundation
 // MARK: - Path Updates
 extension AppState {
 
-    private func fallbackLocalRestoreURL() -> URL {
-        FileManager.default.homeDirectoryForCurrentUser
-    }
-
+    // MARK: - Local History Restoration
     private func resolvedRestoreLocalURL(for panel: FavPanelSide) -> URL {
-        let fallbackURL = fallbackLocalRestoreURL()
-        let savedURL = self[panel: panel].savedLocalURL
-
-        guard let savedURL else {
-            log.warning("[AppState] savedLocalURL missing for \(panel), restoring to home")
-            return fallbackURL
-        }
-
-        let savedPath = savedURL.path
-        guard !savedPath.isEmpty, savedPath != "/", savedPath != "/private" else {
-            log.warning("[AppState] savedLocalURL invalid/root for \(panel), restoring to home")
-            return fallbackURL
-        }
-
-        return savedURL
+        let history = navigationHistory(for: panel)
+        if let previous = history.nearestLocalDirectory() { return previous }
+        let saved = self[panel: panel].savedLocalURL
+        let target = saved.flatMap { PanelNavigationHistory.canRestoreLocal($0) ? $0 : nil }
+            ?? FileManager.default.homeDirectoryForCurrentUser
+        history.navigateTo(target)
+        return target
     }
 
     private func clearDisplayedFiles(for panel: FavPanelSide) {
@@ -63,32 +52,8 @@ extension AppState {
         }
     }
 
-    private func displayedFileCount(for panel: FavPanelSide) -> Int {
-        displayedFiles(for: panel).count
-    }
-
-    private func displayedFilesBecameVisible(for panel: FavPanelSide, attempts: Int = 8) async -> Bool {
-        for _ in 0..<attempts {
-            if displayedFileCount(for: panel) > 0 {
-                return true
-            }
-            await Task.yield()
-        }
-        return displayedFileCount(for: panel) > 0
-    }
-
     func updatePath(_ pathString: String, for panel: FavPanelSide) {
-        // remote strings must go through URL(string:) — not fileURLWithPath, that mangles them
-        if pathString.hasPrefix("sftp://") || pathString.hasPrefix("ftp://") {
-            guard let remoteURL = URL(string: pathString) else {
-                log.error("\(#function) bad remote URL string: \(pathString)")
-                return
-            }
-            log.debug("\(#function) remote path detected, using URL(string:) for \(pathString)")
-            updatePath(remoteURL, for: panel)
-            return
-        }
-        updatePath(URL(fileURLWithPath: pathString), for: panel)
+        updatePath(Self.url(fromPathString: pathString), for: panel)
     }
 
     func updateKnownDirectoryPath(_ url: URL, for panel: FavPanelSide, displayPath: String? = nil) {
@@ -151,6 +116,8 @@ extension AppState {
     /// Apply resolved path — pure MainActor UI update, no IO
     private func applyPathUpdate(_ normalizedURL: URL, isDir: Bool, for panel: FavPanelSide, displayPath: String? = nil) {
         log.debug("\(#function) \(panel) → \(normalizedURL.path) isDir=\(isDir)")
+        self[panel: panel].listingFailure = nil
+        self[panel: panel].parentHighlighted = false
         focusedPanel = panel
         updateTabPath(normalizedURL, for: panel)
         if let displayPath {
@@ -199,6 +166,12 @@ extension AppState {
 
         // 1. Clear stale remote rows first.
         clearDisplayedFiles(for: panel)
+        setSelectedFile(nil, for: panel)
+        self[panel: panel].filterQuery = ""
+        self[panel: panel].parentHighlighted = false
+        unmarkAll(on: panel)
+        self[panel: panel].breadcrumbDisplayPath = nil
+        self[panel: panel].listingFailure = nil
 
         // 2. Switch panel URL state back to local without re-entering remote-specific flow.
         setPanelURL(localURL, for: panel)
@@ -207,21 +180,7 @@ extension AppState {
 
         // 3. Refresh scanner state for the restored local path.
         await scanner.clearCooldown(for: panel)
-        await setScannerDirectoryAndRefresh(localPath, for: panel)
-
-        var restoredFileCount = displayedFileCount(for: panel)
-        if restoredFileCount == 0 {
-            let becameVisible = await displayedFilesBecameVisible(for: panel)
-            restoredFileCount = displayedFileCount(for: panel)
-
-            if !becameVisible {
-                log.warning("[AppState] restore produced 0 visible files for \(panel): \(localPath) — forcing local refresh")
-                await refreshFiles(for: panel, force: true)
-                _ = await displayedFilesBecameVisible(for: panel)
-                restoredFileCount = displayedFileCount(for: panel)
-            }
-        }
-
-        log.info("[AppState] restore done \(panel): \(localPath), files=\(restoredFileCount)")
+        await setScannerDirectoryAndRefresh(localPath, for: panel, force: true)
+        log.info("[AppState] restored local directory on \(panel): \(localPath)")
     }
 }

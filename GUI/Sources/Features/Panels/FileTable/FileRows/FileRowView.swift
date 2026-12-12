@@ -19,9 +19,6 @@ struct FileRowView: View {
     let isSelected: Bool
     let isActivePanel: Bool
     var isMarked: Bool = false
-    // Optional interaction callbacks (can be ignored by caller)
-    var onSelect: (CustomFile) -> Void = { _ in }
-    var onDoubleClick: (CustomFile) -> Void = { _ in }
     private let colorStore = ColorThemeStore.shared
     @State private var gitStatusStore = GitPanelStatusStore.shared
 
@@ -31,7 +28,7 @@ struct FileRowView: View {
 
     // MARK: - View Body
     var body: some View {
-        baseContent()
+        normalFileRow
             .padding(.vertical, DesignTokens.grid / 2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -58,22 +55,6 @@ struct FileRowView: View {
     // MARK: - Icon opacity (dimming for hidden files)
     private var iconOpacity: Double {
         file.isHidden ? 0.45 : 1.0
-    }
-
-    // MARK: - Base content
-    @ViewBuilder
-    private func baseContent() -> some View {
-        if isParentEntry {
-            ParentEntryStripView(
-                file: file,
-                isSelected: isSelected,
-                parentURL: file.urlValue,
-                onSelect: onSelect,
-                onActivate: onDoubleClick
-            )
-        } else {
-            normalFileRow
-        }
     }
 
     // MARK: - Normal file row
@@ -139,7 +120,7 @@ struct FileRowView: View {
                     .font(.system(size: Self.nameFontSize, weight: Self.nameWeight))
                     .foregroundStyle(nameColor)
                     .lineLimit(1)
-                    .truncationMode(.tail)
+                    .truncationMode(.middle)
                 if let gitState, let repositoryRoot = gitStatusStore.repositoryRoot(for: file.urlValue, in: file.urlValue.deletingLastPathComponent()) {
                     FileRowGitStatusBadge(
                         state: gitState,

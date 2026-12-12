@@ -85,7 +85,7 @@ struct SettingsGeneralPane: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(maxWidth: 260)
+                        .fixedSize()
                     }
                     Divider()
                     SettingsRow(label: "Toolbar items:", help: "Choose and arrange toolbar buttons") {
@@ -182,11 +182,11 @@ struct SettingsGeneralPane: View {
 
                     Divider().padding(.leading, 0)
 
-                    SettingsRow(label: "Icon size:", help: "Size of file/folder icons in panels") {
+                    SettingsRow(label: "Icon size:", help: "List and tree icons at 100% scale. Rows expand to fit the icon.") {
                         Picker("", selection: prefBinding(\.iconSize)) {
-                            Text("Small").tag("small")
-                            Text("Medium").tag("medium")
-                            Text("Large").tag("large")
+                            Text("16 pt").tag("small")
+                            Text("20 pt").tag("medium")
+                            Text("24 pt").tag("large")
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()

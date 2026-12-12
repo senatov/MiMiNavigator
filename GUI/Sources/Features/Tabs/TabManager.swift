@@ -299,6 +299,7 @@
                 // Validate paths — keep only tabs with accessible directories.
                 // Resolve container symlinks (e.g. ~/Library/Containers/.../Data/Downloads → ~/Downloads)
                 let validTabs: [TabItem] = decoded.compactMap { tab in
+                    if AppState.isRemotePath(tab.url) { return tab.url.isFileURL ? nil : tab }
                     let realURL = tab.url.resolvingSymlinksInPath()
                     guard StatePersistence.isRestorablePanelPath(realURL.path) else {
                         log.warning("[TabManager] restoreTabs: transient tab skipped \(realURL.path)")

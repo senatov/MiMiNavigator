@@ -223,6 +223,7 @@ final class ColorThemeStore {
                 theme[keyPath: keyPath] = color
             }
         }
+        theme.inactiveCursorBorder = Color(hex: ud("color.inactiveCursorBorder"))
         theme.selectionLineWidth = CGFloat(
             udD("selection.lineWidth", fallback: Double(base.selectionLineWidth))
         )
@@ -238,7 +239,7 @@ final class ColorThemeStore {
     private func countOverrides() -> Int {
         let keys = [
             "color.panelBackground", "color.panelText", "color.dirName", "color.fileName",
-            "color.symlink", "color.selectionActive", "color.selectionInactive", "color.selectionBorder",
+            "color.symlink", "color.inactiveCursorBorder", "color.selectionActive", "color.selectionInactive", "color.selectionBorder",
             "color.separator", "color.dialogBase", "color.dialogStripe", "color.accent", "color.dialogBackground",
             "color.hiddenFile", "color.markedFile", "color.parentEntry", "color.archivePath", "color.markedCount",
             "color.columnName", "color.columnSize", "color.columnKind", "color.columnDate",
@@ -278,6 +279,9 @@ final class ColorThemeStore {
         hexColumnDivider = ""
         hexDividerNormal = ""; hexDividerActive = ""
         hexPanelBorderActive = ""; hexPanelBorderInactive = ""
+        UserDefaults.standard.removeObject(forKey: "color.inactiveCursorBorder")
+        UserDefaults.standard.removeObject(forKey: "panel.fullFrame")
+        UserDefaults.standard.removeObject(forKey: "panel.systemAccent")
         storedPanelBorderWidth = 0
         hexWarmWhite = ""
         hexZebraActiveEven = ""; hexZebraActiveOdd = ""

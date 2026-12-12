@@ -187,6 +187,19 @@ final class PanelNavigationHistory {
         return Array(history[start..<currentIndex].reversed())
     }
 
+    // MARK: - Local Return Target
+    static func canRestoreLocal(_ url: URL) -> Bool {
+        guard url.isFileURL, !AppState.isRemotePath(url), StatePersistence.isRestorablePanelPath(url.path),
+              !AppState.isAppManagedNetworkMountPath(url), AppState.isExistingDirectory(url.path) else { return false }
+        return FileManager.default.isReadableFile(atPath: url.path)
+    }
+
+    // MARK: - Skip Remote and Missing History Entries
+    func nearestLocalDirectory() -> URL? {
+        if let currentPath, Self.canRestoreLocal(currentPath) { return currentPath }
+        return nearestPreviousEntry { Self.canRestoreLocal($0) }
+    }
+
     // MARK: - Nearest Previous Entry
     func nearestPreviousEntry(matching predicate: (URL) -> Bool) -> URL? {
         guard currentIndex > 0 else { return nil }

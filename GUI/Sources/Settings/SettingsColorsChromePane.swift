@@ -3,7 +3,7 @@
 //
 // Created by Iakov Senatov on 17.03.2026.
 // Copyright © 2026 Senatov. All rights reserved.
-// Description: Colors › "Chrome & Borders" — panel borders, dividers,
+// Description: Colors › "Chrome & Borders" — dividers,
 //   zebra stripes, warm white, filter bar highlight.
 
 import SwiftUI
@@ -15,9 +15,6 @@ struct SettingsColorsChromePane: View, ColorPaneHelpers {
 
     @AppStorage("color.dividerNormal")       private var hexDividerNormal: String = ""
     @AppStorage("color.dividerActive")       private var hexDividerActive: String = ""
-    @AppStorage("color.panelBorderActive")   private var hexBorderActive: String = ""
-    @AppStorage("color.panelBorderInactive") private var hexBorderInactive: String = ""
-    @AppStorage("panel.borderWidth")         private var panelBorderWidth: Double = 0
     @AppStorage("color.warmWhite")           private var hexWarmWhite: String = ""
     @AppStorage("color.zebraActiveEven")     private var hexZebraActiveEven: String = ""
     @AppStorage("color.zebraActiveOdd")      private var hexZebraActiveOdd: String = ""
@@ -79,25 +76,6 @@ struct SettingsColorsChromePane: View, ColorPaneHelpers {
                 }
             }
 
-            // ── Panel Border ───────────────────────────────
-            paneGroupBox {
-                VStack(spacing: 0) {
-                    sectionHeader("Panel Border")
-                    colorRow("Focused panel", help: "Border — active (focused) panel",
-                             preset: preset.panelBorderActive, hex: $hexBorderActive, store: store)
-                    Divider()
-                    colorRow("Unfocused panel", help: "Border — inactive panel",
-                             preset: preset.panelBorderInactive, hex: $hexBorderInactive, store: store)
-                    Divider()
-                    sliderRow("Width", help: "Panel border thickness (default 0.5)",
-                              value: panelBorderWidthBinding, range: 0.25...4.0, step: 0.25,
-                              displayFormat: "%.2f", unit: " pt") {
-                        store.storedPanelBorderWidth = panelBorderWidth
-                        store.reloadOverrides()
-                    }
-                }
-            }
-
             // ── Table Background ───────────────────────────
             paneGroupBox {
                 VStack(spacing: 0) {
@@ -132,7 +110,6 @@ struct SettingsColorsChromePane: View, ColorPaneHelpers {
 
             resetButton {
                 hexDividerNormal = ""; hexDividerActive = ""
-                hexBorderActive  = ""; hexBorderInactive = ""; panelBorderWidth = 0
                 hexWarmWhite = ""
                 hexZebraActiveEven   = ""; hexZebraActiveOdd = ""
                 hexZebraInactiveEven = ""; hexZebraInactiveOdd = ""
@@ -142,7 +119,6 @@ struct SettingsColorsChromePane: View, ColorPaneHelpers {
                 windowToolbarBackgroundHex = ""
                 windowToolbarBorderHex = ""
                 windowToolbarBorderWidth = WindowToolbarAppearanceDefaults.borderWidth
-                store.storedPanelBorderWidth = 0
                 store.reloadOverrides()
             }
         }
@@ -186,13 +162,6 @@ struct SettingsColorsChromePane: View, ColorPaneHelpers {
             set: { newColor in
                 hexCommandBarBackground = newColor.toHex() ?? ""
             }
-        )
-    }
-
-    private var panelBorderWidthBinding: Binding<Double> {
-        Binding(
-            get: { panelBorderWidth > 0 ? panelBorderWidth : Double(preset.panelBorderWidth) },
-            set: { panelBorderWidth = $0 }
         )
     }
 }

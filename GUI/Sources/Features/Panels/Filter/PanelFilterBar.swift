@@ -36,12 +36,6 @@ struct PanelFilterBar: View {
                 .foregroundStyle(.secondary)
                 .padding(.leading, 7)
 
-            Text("LOCAL")
-                .font(.system(size: 8.5, weight: .semibold, design: .default))
-                .tracking(0.35)
-                .foregroundStyle(Color.accentColor.opacity(0.82))
-                .padding(.leading, 4)
-
             // Text input
             TextField("Filter this folder", text: $query)
                 .textFieldStyle(.plain)

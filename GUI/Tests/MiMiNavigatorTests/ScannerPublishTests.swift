@@ -75,7 +75,7 @@ final class ScannerPublishTests: XCTestCase {
         for side in [FavPanelSide.left, .right] {
             let layout = ColumnLayoutModel(panelSide: side)
             let bundled = try XCTUnwrap(bundledLayouts[side.rawValue.lowercased()])
-            XCTAssertEqual(layout.configuredVisibleColumns.map(\.id), [.name, .dateModified, .size, .owner, .childCount])
+            XCTAssertEqual(layout.configuredVisibleColumns.map(\.id), [.name, .dateModified, .size, .kind, .childCount])
             XCTAssertEqual(bundled.configuredVisibleColumns.map(\.id), layout.configuredVisibleColumns.map(\.id))
         }
     }
@@ -90,5 +90,51 @@ final class ScannerPublishTests: XCTestCase {
         XCTAssertEqual(layout.makeSnapshot().nameWidth, 450)
         layout.containerWidth = 900
         XCTAssertEqual(layout.nameWidth, 450)
+    }
+}
+
+// MARK: - Panel Recovery Tests
+@MainActor
+final class PanelRecoveryTests: XCTestCase {
+    // MARK: - Restore the Last Existing Local Visit
+    func testDisconnectedHistorySkipsRemoteAndDeletedFolders() throws {
+        let key = "PanelReturn.\(UUID().uuidString)"
+        defer { MiMiDefaults.shared.removeObject(forKey: key) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let deleted = root.appendingPathComponent("removed", isDirectory: true)
+        try FileManager.default.createDirectory(at: deleted, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try XCTUnwrap(URL(string: "sftp://other@example.test/tmp"))
+        let last = try XCTUnwrap(URL(string: "sftp://test@example.test/Users"))
+        let history = PanelNavigationHistory(panel: .left, storageKey: key)
+        for url in [root, deleted, first, last] { history.navigateTo(url) }
+        history.flush()
+        let restored = PanelNavigationHistory(panel: .left, storageKey: key)
+        try FileManager.default.removeItem(at: deleted)
+        XCTAssertEqual(restored.currentPath, last)
+        XCTAssertEqual(restored.nearestLocalDirectory(), root)
+        XCTAssertEqual(restored.currentPath, root)
+        restored.flush()
+    }
+
+    // MARK: - Remote Paths Do Not Require Local Counterparts
+    func testRemoteTabAndParentKeepServerIdentity() throws {
+        let remote = try XCTUnwrap(URL(string: "sftp://test@example.test:2222/no-local-\(UUID().uuidString)/books"))
+        let tabs = TabManager(panelSide: .right, initialURL: FileManager.default.homeDirectoryForCurrentUser)
+        tabs.restoreTabs(from: try JSONEncoder().encode([TabItem.directory(url: remote)]))
+        XCTAssertEqual(tabs.activeTab.url, remote)
+        let parent = try XCTUnwrap(DragDropTargetResolver.parentDestination(currentURL: remote))
+        XCTAssertEqual(parent.host, remote.host)
+        XCTAssertEqual(parent.port, 2222)
+        XCTAssertEqual(parent.user, remote.user)
+        XCTAssertNil(DragDropTargetResolver.parentDestination(currentURL: try XCTUnwrap(URL(string: "sftp://test@example.test"))))
+    }
+
+    // MARK: - Failure Messages
+    func testListingFailuresDistinguishAccessAndConnectivity() {
+        XCTAssertEqual(PanelListingFailure.classify(CocoaError(.fileReadNoPermission)), .denied)
+        XCTAssertEqual(PanelListingFailure.classify(URLError(.networkConnectionLost)), .disconnected)
+        XCTAssertEqual(PanelListingFailure.classify(RemoteProviderError.notConnected), .disconnected)
+        XCTAssertEqual(PanelListingFailure.classify(RemoteProviderError.listingFailed), .unreadable)
     }
 }

@@ -46,8 +46,6 @@ struct ToolbarCustomizeRootView: View {
     private var currentToolbarStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                ToolbarCustChip(item: .buildInfo, isInToolbar: true, isDragging: false)
-                Rectangle().fill(.primary.opacity(0.12)).frame(width: 1, height: 44).padding(.horizontal, 8)
                 let items = store.customizableVisibleItems
                 ForEach(Array(items.enumerated()), id: \.element) { index, item in
                     insertionZone(at: index)

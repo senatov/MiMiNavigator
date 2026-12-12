@@ -1,7 +1,5 @@
 // FileTableRowsView.swift
 // MiMiNavigator — Renders LazyVStack of file rows with optimized re-rendering.
-//   Parent ".." strip is now a separate panel (ParentNavigationStripPanel) —
-//   this view only renders real filesystem entries.
 
 import FileModelKit
 import SwiftUI
@@ -32,6 +30,7 @@ struct FileTableRowsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.displayScale) private var displayScale
     private var onePixel: CGFloat { 1.0 / displayScale }
+    @AppStorage("panel.systemAccent") private var useSystemAccent = false
     @State private var colorStore = ColorThemeStore.shared
 
     let rows: [CustomFile]
@@ -156,7 +155,8 @@ struct FileTableRowsView: View {
 
     private var selectionBorderColor: Color {
         let base = colorStore.activeTheme.selectionBorder
-        return isActivePanel ? base : base.opacity(0.5)
+        if !isActivePanel { return colorStore.activeTheme.inactiveCursorBorder ?? base.opacity(0.5) }
+        return useSystemAccent ? Color(nsColor: .controlAccentColor) : base
     }
 
     private var selectionBorderLineWidth: CGFloat {

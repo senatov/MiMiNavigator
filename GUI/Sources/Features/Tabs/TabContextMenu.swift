@@ -65,7 +65,7 @@
                 Button {
                     log.debug("[TabContextMenu] copy path '\(tab.url.path)'")
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(tab.url.path, forType: .string)
+                    NSPasteboard.general.setString(AppState.pathString(for: tab.url), forType: .string)
                 } label: {
                     ContextMenuLabel("Copy Path", systemImage: "doc.on.doc")
                 }
@@ -77,6 +77,7 @@
                 } label: {
                     ContextMenuLabel("Show in Finder", systemImage: "folder.badge.gearshape")
                 }
+                .disabled(!tab.url.isFileURL)
             }
         }
     }

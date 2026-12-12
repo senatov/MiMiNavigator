@@ -24,6 +24,8 @@ struct PanelState {
 
     // MARK: - Filter
     var filterQuery: String = ""
+    var parentHighlighted = false
+    var listingFailure: PanelListingFailure?
 
     // MARK: - Marks (Total Commander style)
     var markedFiles: Set<String> = []

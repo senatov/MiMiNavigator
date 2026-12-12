@@ -22,24 +22,7 @@ extension FileTableView {
     // MARK: - View Composition
     var contentView: some View {
         ZStack {
-            VStack(spacing: 0) {
-                ParentNavigationStripPanel(
-                    panelSide: panelSide,
-                    isHighlighted: isParentStripHighlighted,
-                    showsSortMenu: !TableHeaderStyle.showsColumnHeaders,
-                    showsColumnOptions: true,
-                    onSelect: { file in
-                        isParentStripHighlighted = true
-                        selectedID = nil
-                        onSelect(file)
-                    },
-                    onActivate: { file in
-                        isParentStripHighlighted = false
-                        onDoubleClick(file)
-                    }
-                )
-                mainScrollView
-            }
+            mainScrollView
 
             AppKitDropView(
                 panelSide: panelSide,

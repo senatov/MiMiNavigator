@@ -63,7 +63,7 @@ struct DirectoryTreeRow: View {
             disclosureControl
             Image(nsImage: NSWorkspace.shared.icon(forFile: file.urlValue.path))
                 .resizable()
-                .frame(width: 16, height: 16)
+                .frame(width: FilePanelStyle.iconSize, height: FilePanelStyle.iconSize)
                 .opacity(isEmptyDirectory ? 0.55 : 1)
             nameView
             Spacer(minLength: 0)
@@ -96,7 +96,7 @@ struct DirectoryTreeRow: View {
 
     // MARK: - Inline Rename Width
     private var inlineRenameWidth: CGFloat {
-        max(0, layout.nameWidth - CGFloat(depth) * 16 - 48)
+        max(0, layout.nameWidth - CGFloat(depth) * 16 - 32 - FilePanelStyle.iconSize)
     }
 
     // MARK: - Commit Inline Rename

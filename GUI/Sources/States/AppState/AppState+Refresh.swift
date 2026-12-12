@@ -26,6 +26,7 @@ extension AppState {
 
     /// Unified scanner directory setter — eliminates left/right branching at call sites.
     func setScannerDirectory(_ path: String, for panel: FavPanelSide) async {
+        guard path.hasPrefix("/"), !isRemotePanel(panel) else { return }
         log.info("[Refresh] setScannerDirectory panel=\(panel) path='\(path)'")
 
         if panel == .left {

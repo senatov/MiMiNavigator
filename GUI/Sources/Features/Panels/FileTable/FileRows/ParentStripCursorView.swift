@@ -6,13 +6,17 @@
 // Description: AppKit cursor rect and hover tracking for the parent-navigation strip.
 
 import AppKit
+import FileModelKit
 import SwiftUI
 
 // MARK: - ParentStripCursorView
 struct ParentStripCursorView: NSViewRepresentable {
+    @Environment(DragDropManager.self) private var manager
+    let side: FavPanelSide
     @Binding var isHovering: Bool
     func makeNSView(context: Context) -> ParentStripCursorNSView {
         let view = ParentStripCursorNSView()
+        if side == .left { manager.leftParentButton = view } else { manager.rightParentButton = view }
         view.onHoverChange = { hovering in
             isHovering = hovering
         }

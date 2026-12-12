@@ -191,7 +191,11 @@ private static func loadPersistentState() -> PersistentState? {
             log.warning("[StatePersistence] transient saved path: \(path) → fallback \(fallback.path)")
             return fallback
         }
-        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        let candidate = AppState.url(fromPathString: path)
+        if AppState.isRemotePath(candidate) {
+            return candidate.isFileURL ? fallback : candidate
+        }
+        let url = candidate.resolvingSymlinksInPath()
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else {
             log.warning("[StatePersistence] saved path missing/not dir: \(url.path) → fallback \(fallback.path)")

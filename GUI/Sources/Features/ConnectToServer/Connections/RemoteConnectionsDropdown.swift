@@ -252,7 +252,7 @@ struct RemoteConnectionsDropdown: View {
     private func nearestHistoryFallback(for side: FavPanelSide, server: RemoteServer, disconnectedMountPath: String) -> URL? {
         let history = appState.navigationHistory(for: side)
         return history.nearestPreviousEntry { candidate in
-            !isURLMatchingServer(
+            PanelNavigationHistory.canRestoreLocal(candidate) && !isURLMatchingServer(
                 candidate,
                 scheme: server.remoteProtocol.urlScheme,
                 host: server.host.lowercased(),

@@ -88,7 +88,16 @@ final class RemoteConnectionManager {
     }
 
     // MARK: - Auto-connect
+    @ObservationIgnored private var startupTask: Task<Void, Never>?
     func connectOnStartIfNeeded() async {
+        if let startupTask { return await startupTask.value }
+        let task = Task { await connectStartupServers() }
+        startupTask = task
+        await task.value
+    }
+
+    // MARK: - Connect Configured Servers
+    private func connectStartupServers() async {
         let serversToConnect = RemoteServerStore.shared.servers.filter { shouldAutoConnectOnStart($0) }
         log.info("\(#function) auto-connecting \(serversToConnect.count) server(s)")
         guard !serversToConnect.isEmpty else { return }
@@ -272,13 +281,13 @@ final class RemoteConnectionManager {
     }
 
     // MARK: - Disconnect
-    func disconnect(id: UUID) async {
+    func disconnect(id: UUID, manual: Bool = true) async {
         guard let connectionIndex = indexOfConnection(id: id) else { return }
 
         let connection = connections[connectionIndex]
         removeConnection(at: connectionIndex)
         updateActiveConnectionAfterDisconnect(id: id)
-        disableConnectOnStartAfterManualDisconnect(for: connection.server)
+        if manual { disableConnectOnStartAfterManualDisconnect(for: connection.server) }
         await disconnectConnection(connection)
         await AppState.cleanupStaleAppManagedMounts()
 

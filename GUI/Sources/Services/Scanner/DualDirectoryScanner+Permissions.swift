@@ -12,7 +12,7 @@ extension DualDirectoryScanner {
     func isPermissionDeniedError(_ error: NSError) -> Bool {
         log.debug("[Permissions] domain=\(error.domain) code=\(error.code)")
         if error.domain == NSCocoaErrorDomain && error.code == 257 { return true }
-        if error.domain == NSPOSIXErrorDomain && error.code == 13 { return true }
+        if error.domain == NSPOSIXErrorDomain && [Int(EACCES), Int(EPERM)].contains(error.code) { return true }
         if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
             return isPermissionDeniedError(underlying)
         }

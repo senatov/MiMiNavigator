@@ -13,7 +13,8 @@ extension FilePanelView {
         if files.isEmpty && !appState.isLoading(viewModel.panelSide) {
             let query = viewModel.panelSide == .left ? appState.leftFilterQuery : appState.rightFilterQuery
             PanelEmptyStateView(
-                isFiltered: !query.isEmpty,
+                failure: appState[panel: viewModel.panelSide].listingFailure,
+                isFiltered: !query.trimmingCharacters(in: .whitespaces).isEmpty,
                 onClearFilter: {
                     if viewModel.panelSide == .left {
                         appState.leftFilterQuery = ""
@@ -29,13 +30,23 @@ extension FilePanelView {
 
 // MARK: - Panel Empty State View
 private struct PanelEmptyStateView: View {
+    let failure: PanelListingFailure?
     let isFiltered: Bool
     let onClearFilter: () -> Void
 
     var body: some View {
+        if let failure {
+            StatusCard(title: failure.rawValue, message: "Check access and refresh the folder.",
+                       systemImage: "exclamationmark.triangle", kind: .warning) { EmptyView() }
+        } else {
+            emptyCard
+        }
+    }
+
+    private var emptyCard: some View {
         StatusCard(
             title: isFiltered ? "No matching items" : "This folder is empty",
-            message: isFiltered ? "Change or clear the local folder filter." : "Drop files here or use New Folder to get started.",
+            message: isFiltered ? "Change or clear the folder filter." : "Drop files here or use New Folder to get started.",
             systemImage: isFiltered ? "line.3.horizontal.decrease.circle" : "folder",
             kind: isFiltered ? .warning : .empty
         ) {

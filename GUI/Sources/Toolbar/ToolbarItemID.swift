@@ -27,7 +27,7 @@ enum ToolbarItemID: String, CaseIterable, Identifiable, Codable, Sendable {
     case preview        = "preview"
     case memory         = "memory"
     case threads        = "threads"
-    case buildInfo      = "buildInfo"  // reserved for migration; badge stays centered
+    case buildInfo      = "buildInfo"  // reserved for legacy configurations
     case menuBarToggle  = "menuBarToggle"  // fixed — cannot be removed from toolbar
 
     var id: String { rawValue }

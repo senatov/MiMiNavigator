@@ -15,6 +15,12 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
     @State private var selectedPresetID = ColorThemeStore.shared.activeTheme.id
     @State private var useDarkVariant = ColorThemeStore.shared.useDarkVariant
 
+    @AppStorage("color.panelBorderActive")   private var hexBorderActive: String = ""
+    @AppStorage("color.panelBorderInactive") private var hexBorderInactive: String = ""
+    @AppStorage("panel.borderWidth")         private var panelBorderWidth: Double = 0
+    @AppStorage("panel.systemAccent") private var useSystemAccent = false
+    @AppStorage("panel.fullFrame") private var fullFrame = false
+    @AppStorage("color.inactiveCursorBorder") private var inactiveBorder = ""
     @AppStorage("color.panelBackground") private var hexPanelBg: String = ""
     @AppStorage("color.panelText") private var hexPanelText: String = ""
     @AppStorage("color.dirName") private var hexDirName: String = ""
@@ -28,7 +34,6 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
     @AppStorage("color.dialogBackground") private var hexDialogBg: String = ""
     @AppStorage("color.hiddenFile") private var hexHiddenFile: String = ""
     @AppStorage("color.markedFile") private var hexMarkedFile: String = ""
-    @AppStorage("color.parentEntry") private var hexParentEntry: String = ""
     @AppStorage("color.archivePath") private var hexArchivePath: String = ""
     @AppStorage("color.markedCount") private var hexMarkedCount: String = ""
     @AppStorage("color.columnName") private var hexColumnName: String = ""
@@ -104,13 +109,38 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
                 }
             }
 
+            // ── Panel Border ───────────────────────────────
+            paneGroupBox {
+                VStack(spacing: 0) {
+                    sectionHeader("Panel focus")
+                    Toggle("Outline the entire active panel", isOn: $fullFrame)
+                        .toggleStyle(.checkbox).padding(.vertical, 5)
+                    Toggle("Use macOS accent for active panel and cursor borders", isOn: $useSystemAccent)
+                        .toggleStyle(.checkbox).padding(.vertical, 5)
+                    Divider()
+                    colorRow("Focused panel", help: "Border — active (focused) panel",
+                             preset: preset.panelBorderActive, hex: $hexBorderActive, store: store)
+                        .disabled(useSystemAccent)
+                    Divider()
+                    colorRow("Unfocused panel", help: "Border — inactive panel",
+                             preset: preset.panelBorderInactive, hex: $hexBorderInactive, store: store)
+                    Divider()
+                    sliderRow("Width", help: "Panel outline or top indicator thickness",
+                              value: panelBorderWidthBinding, range: 0.25...4.0, step: 0.25,
+                              displayFormat: "%.2f", unit: " pt") {
+                        store.storedPanelBorderWidth = panelBorderWidth
+                        store.reloadOverrides()
+                    }
+                }
+            }
+
             // ── Selection ──────────────────────────────────
             paneGroupBox {
                 VStack(spacing: 0) {
-                    sectionHeader("Selection")
+                    sectionHeader("File cursor")
                     selectionColorRow(
                         .init(
-                            title: "Active",
+                            title: "Active fill",
                             help: "Selected row — focused panel",
                             fallback: preset.selectionActive,
                             hex: $hexSelActive
@@ -119,7 +149,7 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
                     Divider()
                     selectionColorRow(
                         .init(
-                            title: "Inactive",
+                            title: "Inactive fill",
                             help: "Selected row — unfocused panel",
                             fallback: preset.selectionInactive,
                             hex: $hexSelInactive
@@ -128,14 +158,29 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
                     Divider()
                     selectionColorRow(
                         .init(
-                            title: "Border",
-                            help: "Top/bottom lines of selected row",
+                            title: "Active border",
+                            help: "Outline of the current file",
                             fallback: preset.selectionBorder,
                             hex: $hexSelBorder
                         )
                     )
+                    .disabled(useSystemAccent)
+                    Divider()
+                    colorRow("Inactive border", help: "Cursor outline on the unfocused side",
+                             preset: preset.selectionBorder.opacity(0.5), hex: $inactiveBorder, store: store)
                     Divider()
                     selectionLineWidthRow
+                }
+            }
+
+            paneGroupBox {
+                VStack(spacing: 0) {
+                    sectionHeader("Multiple selection")
+                    colorRow("Marked files", help: "TC-style marked text (Insert key)",
+                             preset: preset.markedFileColor, hex: $hexMarkedFile, store: store)
+                    Divider()
+                    colorRow("Marked count", help: "Status bar marked-files counter",
+                             preset: preset.markedCountColor, hex: $hexMarkedCount, store: store)
                 }
             }
 
@@ -146,17 +191,8 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
                     colorRow("Hidden files", help: ".dotfile dimmed text",
                              preset: preset.hiddenFileColor, hex: $hexHiddenFile, store: store)
                     Divider()
-                    colorRow("Marked files", help: "TC-style marked text (Insert key)",
-                             preset: preset.markedFileColor, hex: $hexMarkedFile, store: store)
-                    Divider()
-                    colorRow("Parent entry", help: "'..' row color",
-                             preset: preset.parentEntryColor, hex: $hexParentEntry, store: store)
-                    Divider()
                     colorRow("Archive path", help: "Files inside open archives",
                              preset: preset.archivePathColor, hex: $hexArchivePath, store: store)
-                    Divider()
-                    colorRow("Marked count", help: "Status bar marked-files counter",
-                             preset: preset.markedCountColor, hex: $hexMarkedCount, store: store)
                 }
             }
 
@@ -251,6 +287,13 @@ struct SettingsColorsPanelsPane: View, ColorPaneHelpers {
                 }
             }
         }
+    }
+
+    private var panelBorderWidthBinding: Binding<Double> {
+        Binding(
+            get: { panelBorderWidth > 0 ? panelBorderWidth : Double(preset.panelBorderWidth) },
+            set: { panelBorderWidth = $0 }
+        )
     }
 
     private var selectionLineWidthRow: some View {

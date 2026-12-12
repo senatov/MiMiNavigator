@@ -212,13 +212,13 @@ private struct AppWindowTitle: View {
             Text("MiMiNavigator")
                 .font(.custom("Academy Engraved LET", size: 16))
                 .foregroundStyle(.primary)
-            Text("V \(version)")
+            Text("V \(version)  \(AppBuildInfo.buildDetails)")
                 .font(.custom("Academy Engraved LET", size: 15))
                 .foregroundStyle(.secondary)
         }
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("MiMiNavigator version \(version)")
+        .accessibilityLabel("MiMiNavigator version \(version), \(AppBuildInfo.buildDetails)")
     }
 }
 

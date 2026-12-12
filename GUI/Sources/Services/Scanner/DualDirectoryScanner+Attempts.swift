@@ -25,6 +25,12 @@ extension DualDirectoryScanner {
             )
             if result == .stop { return }
         }
+        guard isCurrentGeneration(context.generation, for: context.side) else { return }
+        let denied = FileManager.default.fileExists(atPath: originalURL.path) && !FileManager.default.isReadableFile(atPath: originalURL.path)
+        await MainActor.run {
+            guard appState.url(for: context.side) == originalURL else { return }
+            appState[panel: context.side].listingFailure = denied ? .denied : .unreadable
+        }
         let durationText = String(format: "%.3f", Date().timeIntervalSince(context.scanStart))
         log.debug("[Scan] finished without access side=\(context.side) path='\(originalURL.path)' gen=\(context.generation) in \(durationText)s")
     }
@@ -98,7 +104,12 @@ extension DualDirectoryScanner {
             if isPermissionDeniedError(error) {
                 outcome = "permission"
                 log.debug("[Scan] permission denied; trying bookmark recovery for \(url.path)")
-                _ = await requestAndRetryAccess(for: url, side: context.side)
+                if !(await requestAndRetryAccess(for: url, side: context.side)) {
+                    await MainActor.run {
+                        if appState.url(for: context.side) == url { appState[panel: context.side].listingFailure = .denied }
+                        InAppNoticeCenter.shared.showError(title: "Access denied", message: url.path)
+                    }
+                }
                 return .stop
             }
             log.error("[Scan] attempt \(attemptNumber) failed: \(error.localizedDescription)")

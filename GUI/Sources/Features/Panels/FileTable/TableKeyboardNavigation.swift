@@ -16,7 +16,7 @@ import SwiftUI
 
 /// Handles keyboard-based file selection and navigation.
 /// Uses an O(1) index lookup via a pre-built dictionary for large directories.
-/// Parent ".." entry is NOT in the files array — it lives in ParentNavigationStripPanel.
+/// Parent ".." entry is NOT in the files array — it is represented by the breadcrumb up button.
 @MainActor
 struct TableKeyboardNavigation {
     let files: [CustomFile]

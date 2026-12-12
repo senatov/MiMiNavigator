@@ -13,6 +13,8 @@ import SwiftUI
 struct FilePanelView: View {
     @Environment(AppState.self) var appState
     @Environment(DragDropManager.self) var dragDropManager
+    @AppStorage("panel.systemAccent") private var useSystemAccent = false
+    @AppStorage("panel.fullFrame") private var fullFrame = false
     @State private var colorStore = ColorThemeStore.shared
     @State var viewModel: FilePanelViewModel
     @State var viewModeStore = PanelViewModeStore.shared
@@ -41,8 +43,6 @@ struct FilePanelView: View {
     }
 
     var files: [CustomFile] {
-        // Parent ".." strip is now a separate panel (ParentNavigationStripPanel)
-        // inside FileTableView — no longer prepended to file rows.
         rawFiles
     }
 
@@ -198,17 +198,17 @@ struct FilePanelView: View {
     // MARK: - Panel background with focus indicator
     private var panelBackground: some View {
         let focused = appState.focusedPanel == viewModel.panelSide
-        return ZStack {
-            RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous)
-                .fill(focused ? DesignTokens.warmWhite : DesignTokens.card.opacity(0.92))
-            RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous)
-                .stroke(colorStore.activeTheme.panelBorderInactive.opacity(focused ? 0.72 : 0.42), lineWidth: 0.75)
-            VStack(spacing: 0) {
+        let theme = colorStore.activeTheme
+        let active = useSystemAccent ? Color(nsColor: .controlAccentColor) : theme.panelBorderActive
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous)
+        return ZStack(alignment: .top) {
+            shape.fill(focused ? DesignTokens.warmWhite : DesignTokens.card.opacity(0.92))
+            shape.strokeBorder(focused && fullFrame ? active : theme.panelBorderInactive, lineWidth: theme.panelBorderWidth)
+            if focused && !fullFrame {
                 Capsule()
-                    .fill(focused ? colorStore.activeTheme.panelBorderActive : Color.clear)
-                    .frame(height: 2)
+                    .fill(active)
+                    .frame(height: max(1, theme.panelBorderWidth))
                     .padding(.horizontal, DesignTokens.radius)
-                Spacer(minLength: 0)
             }
         }
         .shadow(color: Color.black.opacity(focused ? 0.08 : 0.035), radius: focused ? 3 : 1, x: 0, y: 1)

@@ -28,9 +28,18 @@ struct BreadCrumbPathControl: View {
     // MARK: - Body
     var body: some View {
         HStack(spacing: 2) {
-            breadcrumbMenuSection
+            breadcrumbMenuSection.fixedSize()
+            ParentFolderButton(panelSide: panelSide)
+                .fixedSize()
             breadcrumbPathSection
-            ellipsisSection
+            ellipsisSection.fixedSize()
+            let mode = appState.tabManager(for: panelSide).activeViewMode
+            if mode == .thumbnail || !TableHeaderStyle.showsColumnHeaders {
+                PanelSortMenu(panelSide: panelSide, showsColumnOptions: mode != .thumbnail)
+                    .fixedSize()
+            }
+            BreadCrumbToolBar(selectedSide: panelSide, content: .utilities)
+                .fixedSize()
         }
         .frame(height: 30)
         // Background is managed by BreadCrumbControlWrapper — dont overlay here
@@ -49,7 +58,7 @@ struct BreadCrumbPathControl: View {
         BreadCrumbView(selectedSide: panelSide)
             .environment(appState)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
+            .clipped()
     }
 
     private var ellipsisSection: some View {

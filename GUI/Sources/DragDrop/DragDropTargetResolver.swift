@@ -11,7 +11,7 @@ enum DragDropTargetResolver {
     // MARK: - Parent Destination
     static func parentDestination(currentURL: URL, archiveURLAtRoot: URL? = nil) -> URL? {
         let sourceURL = archiveURLAtRoot ?? currentURL
-        guard sourceURL.path != "/" else { return nil }
+        guard !sourceURL.path.isEmpty, sourceURL.path != "/" else { return nil }
         return sourceURL.deletingLastPathComponent()
     }
 

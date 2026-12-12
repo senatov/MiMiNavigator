@@ -14,7 +14,7 @@ final class ColumnLayoutModel: Codable {
     }
 
     static let defaultOrder: [ColumnID] = [
-        .name, .dateModified, .size, .owner, .childCount, .kind, .permissions,
+        .name, .dateModified, .size, .kind, .childCount, .owner, .permissions,
         .dateCreated, .dateLastOpened, .dateAdded, .group,
         .finderVersion, .finderComment, .finderTags,
     ]

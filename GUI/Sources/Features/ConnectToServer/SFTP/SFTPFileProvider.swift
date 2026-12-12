@@ -61,7 +61,7 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
     }
 
     func requireSFTPClient(function: String = #function) throws -> SFTPClient {
-        guard let sftpClient else {
+        guard let sftpClient, sftpClient.isActive else {
             log.error("[SFTP] \(function) failed: SFTP client is not connected")
             throw RemoteProviderError.notConnected
         }

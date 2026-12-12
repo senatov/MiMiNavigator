@@ -39,7 +39,7 @@ enum ColumnID: String, CaseIterable, Codable, Identifiable, Transferable {
     var title: String {
         switch self {
         case .name:           "Name"
-        case .dateModified:   "Date Mod."
+        case .dateModified:   "Modified"
         case .size:           "Size"
         case .kind:           "Kind"
         case .permissions:    "Permiss."
@@ -81,7 +81,7 @@ enum ColumnID: String, CaseIterable, Codable, Identifiable, Transferable {
 
     var defaultVisible: Bool {
         switch self {
-        case .kind, .permissions, .dateCreated, .dateLastOpened, .dateAdded, .group,
+        case .owner, .permissions, .dateCreated, .dateLastOpened, .dateAdded, .group,
              .finderVersion, .finderComment, .finderTags: false
         default: true
         }

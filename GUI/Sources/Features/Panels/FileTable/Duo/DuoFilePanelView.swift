@@ -9,6 +9,7 @@ import AppKit
 import FileModelKit
 import SwiftUI
 
+// MARK: - Dual File Panels
 struct DuoFilePanelView: View {
     // MARK: - Environment & State
     @Environment(AppState.self) var appState
@@ -38,9 +39,7 @@ struct DuoFilePanelView: View {
             if toolbarStore.menuBarVisible {
                 DuoPanelTopMenuBarSection(isFinderSidebarVisible: $isFinderSidebarVisible)
             }
-
             geometrySection
-
             DuoPanelBottomToolbarSection(
                 onRename: { actions.performRename() },
                 onBackup: { actions.performBackup() },
@@ -61,10 +60,6 @@ struct DuoFilePanelView: View {
             guard newValue > 0, isInitialized else { return }
             MiMiDefaults.shared.set(newValue, forKey: "leftPanelWidth")
             MiMiDefaults.shared.set(savedLeftPanelRatio(for: newValue, containerWidth: lastContainerWidth), forKey: "leftPanelWidthRatio")
-        }
-        .toolbar {
-            AppBuildInfo.toolBarItem()
-                .sharedBackgroundVisibility(.hidden)
         }
     }
 
@@ -138,11 +133,9 @@ struct DuoFilePanelView: View {
 
     private func scheduleGeometryWidthUpdate(_ width: CGFloat) {
         guard width > 0 else { return }
-
         pendingContainerWidth = width
         guard !isGeometryUpdateScheduled else { return }
         isGeometryUpdateScheduled = true
-
         DispatchQueue.main.async {
             let resolvedWidth = pendingContainerWidth
             pendingContainerWidth = 0
@@ -153,12 +146,10 @@ struct DuoFilePanelView: View {
 
     private func applyGeometryWidthUpdate(_ width: CGFloat) {
         guard width > 0 else { return }
-
         if !isInitialized {
             handleInitialLayout(containerWidth: width)
             return
         }
-
         handleResize(oldWidth: lastContainerWidth, newWidth: width)
     }
 

@@ -233,7 +233,7 @@ final class DragNSView: NSView, NSDraggingSource {
             windowPoint: window.convertPoint(fromScreen: dragContext.cursorScreenPoint),
             panelSide: dropSide,
             appState: appState,
-            panelFrame: panelFrame
+            manager: dragDropManager
         )
         let dirUnderCursor = dragDropManager.resolveDirectoryUnderCursor(
             windowPoint: dragContext.windowPoint,
@@ -252,20 +252,11 @@ final class DragNSView: NSView, NSDraggingSource {
         windowPoint: NSPoint,
         panelSide: FavPanelSide,
         appState: AppState,
-        panelFrame: NSRect
+        manager: DragDropManager
     ) -> URL? {
-        guard panelSide == self.panelSide else { return nil }
-        let mode = appState.tabManager(for: panelSide).activeViewMode
-        let trailingWidth = ParentNavigationStripPanel.trailingWidth(
-            showsSortMenu: mode == .thumbnail || !TableHeaderStyle.showsColumnHeaders
-        )
-        let stripFrame = NSRect(
-            x: panelFrame.minX,
-            y: panelFrame.maxY - ParentEntryStripView.rowHeight,
-            width: max(0, panelFrame.width - trailingWidth),
-            height: ParentEntryStripView.rowHeight
-        )
-        guard stripFrame.contains(windowPoint) else { return nil }
+        let button = panelSide == .left ? manager.leftParentButton : manager.rightParentButton
+        guard let button, button.window === window, !button.isHiddenOrHasHiddenAncestor,
+              button.bounds.contains(button.convert(windowPoint, from: nil)) else { return nil }
         let state = appState.archiveState(for: panelSide)
         let currentURL = appState.url(for: panelSide)
         let archiveURLAtRoot = state.isInsideArchive && state.isAtArchiveRoot(currentPath: currentURL.path)

@@ -21,8 +21,13 @@ enum FilePanelStyle {
     }
 
     // MARK: - Layout - Finder style (standard macOS sizes)
-    /// Base icon size - 18pt for clear file-type details beside the row label
-    private static let baseIconSize: CGFloat = 18
+    @MainActor private static var baseIconSize: CGFloat {
+        switch UserPreferences.shared.snapshot.iconSize {
+        case "small": 16
+        case "large": 24
+        default: 20
+        }
+    }
 
     // MARK: - Row Density
     /// Supported row density presets
@@ -61,5 +66,5 @@ enum FilePanelStyle {
     @MainActor static var iconSize: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(baseIconSize)) }
 
     /// Row height - scaled by InterfaceScaleStore
-    @MainActor static var rowHeight: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(baseRowHeight)) }
+    @MainActor static var rowHeight: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(max(baseRowHeight, baseIconSize + 2))) }
 }

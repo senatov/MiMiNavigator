@@ -121,7 +121,7 @@ private struct TabTooltipView: View {
             }
             .font(.system(size: 10.5, weight: .medium))
             .foregroundStyle(Color(nsColor: InfoPopupController.labelColor))
-            Text(tab.url.path)
+            Text(AppState.pathString(for: tab.url))
                 .font(.system(size: 10.5, weight: .regular, design: .monospaced))
                 .foregroundStyle(Color(nsColor: .black))
                 .lineLimit(2)

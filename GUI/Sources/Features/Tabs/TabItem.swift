@@ -66,7 +66,10 @@
         /// Uses FileManager.displayName for the last path component,
         /// consistent with Finder's tab naming convention.
         var displayName: String {
-            FileManager.default.displayName(atPath: url.path)
+            if !url.isFileURL {
+                return url.path.isEmpty || url.path == "/" ? url.host ?? "/" : url.lastPathComponent
+            }
+            return FileManager.default.displayName(atPath: url.path)
         }
 
         /// Parent folder name used as a hint when multiple tabs share the same displayName

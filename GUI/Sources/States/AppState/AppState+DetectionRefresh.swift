@@ -98,7 +98,7 @@ extension AppState {
         let manager = RemoteConnectionManager.shared
         guard let connection = manager.connection(for: panelURL) else {
             log.error("[AppState] refreshRemoteFiles — no active connection")
-            resetRemotePanelState(panel)
+            await recoverDisconnectedPanel(panel, target: panelURL)
             return
         }
         guard beginRemoteRefresh(for: panel) else { return }
@@ -122,12 +122,14 @@ extension AppState {
             }
             log.debug("[AppState] remote hidden filter: showHidden=\(showHidden) raw=\(allFiles.count) visible=\(files.count)")
             let sorted = applySorting(files)
+            self[panel: panel].listingFailure = nil
             applyRemoteFiles(sorted, to: panel)
             restoreRemoteSelection(from: sorted, on: panel)
             log.info("[AppState] refreshRemoteFiles done panel=\(panel) path=\(remotePath) items=\(sorted.count)")
         } catch {
             guard url(for: panel) == panelURL else { return }
             log.error("[AppState] remote listing failed panel=\(panel): \(error.localizedDescription)")
+            if await handleRemoteFailure(error, target: panelURL, panel: panel, connection: connection) { return }
             resetRemotePanelState(panel)
         }
     }

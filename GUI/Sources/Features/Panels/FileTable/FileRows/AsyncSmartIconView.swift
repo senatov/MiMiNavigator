@@ -13,13 +13,18 @@ import UniformTypeIdentifiers
 
 // MARK: - Async icon loader
 struct AsyncSmartIconView: View {
+    // MARK: - Icon Request
+    private struct IconKey: Equatable {
+        let url: URL
+        let size: CGFloat
+    }
     let file: CustomFile
     @State private var icon: NSImage?
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Group {
                 if let icon {
-                    Image(nsImage: icon)
+                    Image(nsImage: icon).resizable().scaledToFit()
                 } else {
                     Image(systemName: "doc")
                         .symbolRenderingMode(.hierarchical)
@@ -30,7 +35,7 @@ struct AsyncSmartIconView: View {
                 lockOverlay
             }
         }
-        .task(id: file.urlValue.path) {
+        .task(id: IconKey(url: file.urlValue, size: DesignTokens.Row.iconSize)) {
             let iconSize = DesignTokens.Row.iconSize
             icon = SmartIconService.icon(for: file, size: iconSize)
             let url = file.urlValue

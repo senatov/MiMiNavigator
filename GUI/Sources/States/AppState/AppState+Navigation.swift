@@ -23,10 +23,10 @@ extension AppState {
         let tabManager = tabManager(for: panel)
         let activeTabID = tabManager.activeTabID
         let retainTabMode = isNavigatingFromHistory || (
-            !tabManager.activeTabNeedsDirectoryMode && PathUtils.areEqual(tabManager.activeTab.url.path, newPath)
+            !tabManager.activeTabNeedsDirectoryMode && PathUtils.areEqual(Self.pathString(for: tabManager.activeTab.url), newPath)
         )
         if previousPath != newPath && !isNavigatingFromHistory,
-           PathUtils.areEqual(tabManager.activeTab.url.path, previousPath) {
+           PathUtils.areEqual(Self.pathString(for: tabManager.activeTab.url), previousPath) {
             captureHistoryState(for: panel)
         }
         // --- Remote navigation handling ---
@@ -58,7 +58,9 @@ extension AppState {
         let memoryFiles = usesPersistentCache ? nil : await DirectoryContentCache.shared.lookup(newPath, showHidden: showHidden)?.files
         let (storedFiles, mode) = await (diskFiles, savedMode)
         let files = storedFiles ?? memoryFiles
-        await DirectorySizeService.shared.cancelRequests(under: URL(fileURLWithPath: previousPath))
+        if previousPath.hasPrefix("/") {
+            await DirectorySizeService.shared.cancelRequests(under: URL(fileURLWithPath: previousPath))
+        }
         guard directoryNavigationIDs[panel] == navigationID, tabManager.activeTabID == activeTabID else { return }
 
         rememberCurrentSelection(for: panel)
@@ -191,7 +193,7 @@ extension AppState {
         log.info("[Navigate] \(panel): remote: \(remoteURL.absoluteString)")
         let manager = RemoteConnectionManager.shared
         guard let conn = manager.connection(for: remoteURL) else {
-            log.error("[Navigate] \(panel): remote nav requested but no active connection")
+            await recoverDisconnectedPanel(panel, target: remoteURL)
             return
         }
         let target = remoteURL.absoluteString
@@ -220,6 +222,7 @@ extension AppState {
             let files = showHidden ? allFiles : allFiles.filter { !$0.nameStr.hasPrefix(".") }
             let sorted = applySorting(files)
             await synchronizeArchiveState(for: target, on: panel)
+            self[panel: panel].listingFailure = nil
             updatePath(remoteURL, for: panel)
             if panel == .left { displayedLeftFiles = sorted } else { displayedRightFiles = sorted }
             setSelectedFile(firstRealFile(in: sorted), for: panel)
@@ -227,6 +230,7 @@ extension AppState {
         } catch {
             guard remoteNavigationTargets[panel] == target else { return }
             log.error("[Navigate] \(panel): remote FAILED '\(remotePath)' error=\(error.localizedDescription)")
+            if await handleRemoteFailure(error, target: remoteURL, panel: panel, connection: conn) { return }
             if path(for: panel) == previousPath {
                 if panel == .left { displayedLeftFiles = previousFiles } else { displayedRightFiles = previousFiles }
                 setSelectedFile(previousSelection, for: panel)

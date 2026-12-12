@@ -34,18 +34,6 @@ extension FilePanelView {
 
     var thumbnailSection: some View {
         VStack(spacing: 0) {
-            ParentNavigationStripPanel(
-                panelSide: viewModel.panelSide,
-                isHighlighted: false,
-                showsSortMenu: true,
-                onSelect: { file in
-                    selectedIDBinding.wrappedValue = nil
-                    viewModel.select(file)
-                },
-                onActivate: { file in
-                    handleDoubleClick(file)
-                }
-            )
             ThumbnailGridView(
                 files: files,
                 selectedID: selectedIDBinding.wrappedValue,
@@ -65,19 +53,6 @@ extension FilePanelView {
 
     var treeSection: some View {
         VStack(spacing: 0) {
-            ParentNavigationStripPanel(
-                panelSide: viewModel.panelSide,
-                isHighlighted: false,
-                showsSortMenu: !TableHeaderStyle.showsColumnHeaders,
-                showsColumnOptions: true,
-                onSelect: { file in
-                    selectedIDBinding.wrappedValue = nil
-                    viewModel.select(file)
-                },
-                onActivate: { file in
-                    handleDoubleClick(file)
-                }
-            )
             if TableHeaderStyle.showsColumnHeaders { tableHeaderSection }
             DirectoryTreeView(
                 files: files,

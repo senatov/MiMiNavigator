@@ -27,6 +27,7 @@ extension AppState {
         syncPanelPathsToRestoredTabs()
         StatePersistence.restoreSorting(into: self)
         Task { @MainActor in
+            await resolveStartupConnections()
             let showHidden = UserPreferences.shared.snapshot.showHiddenFiles
             let initialLeftPath = leftPath
             let initialRightPath = rightPath
@@ -88,8 +89,8 @@ extension AppState {
     }
 
     private func configurationAutosaveFingerprint() -> String {
-        let leftTabs = leftTabManager.tabs.map { "\($0.id.uuidString):\($0.url.path):\($0.viewMode.rawValue)" }.joined(separator: "|")
-        let rightTabs = rightTabManager.tabs.map { "\($0.id.uuidString):\($0.url.path):\($0.viewMode.rawValue)" }
+        let leftTabs = leftTabManager.tabs.map { "\($0.id.uuidString):\(Self.pathString(for: $0.url)):\($0.viewMode.rawValue)" }.joined(separator: "|")
+        let rightTabs = rightTabManager.tabs.map { "\($0.id.uuidString):\(Self.pathString(for: $0.url)):\($0.viewMode.rawValue)" }
             .joined(separator: "|")
         return [
             leftPath,
@@ -105,12 +106,28 @@ extension AppState {
         .joined(separator: "\u{1F}")
     }
 
+    // MARK: - Resolve Restored Connections
+    private func resolveStartupConnections() async {
+        let remotePanels = FavPanelSide.allCases.filter { isRemotePanel($0) }
+        let initial = Dictionary(uniqueKeysWithValues: remotePanels.map { ($0, url(for: $0)) })
+        guard !remotePanels.isEmpty else { return }
+        let manager = RemoteConnectionManager.shared
+        for side in remotePanels { setLoading(side, true) }
+        await manager.connectOnStartIfNeeded()
+        for side in remotePanels {
+            defer { setLoading(side, false) }
+            let target = url(for: side)
+            guard initial[side] == target, manager.connection(for: target) == nil else { continue }
+            await recoverDisconnectedPanel(side, target: target)
+        }
+    }
+
     // MARK: - Restore Tab Paths
     private func syncPanelPathsToRestoredTabs() {
         leftURL = leftTabManager.activeTab.url
         rightURL = rightTabManager.activeTab.url
         leftNavigationHistory.navigateTo(leftURL)
         rightNavigationHistory.navigateTo(rightURL)
-        log.info("[AppState] restored active tab paths L=\(leftURL.path) R=\(rightURL.path)")
+        log.info("[AppState] restored active tab paths L=\(leftPath) R=\(rightPath)")
     }
 }

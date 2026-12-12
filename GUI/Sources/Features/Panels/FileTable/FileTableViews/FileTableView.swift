@@ -77,7 +77,10 @@ struct FileTableView: View {
     @State var navigationScrollPending: Bool = true
 
     /// True when keyboard nav moved above the first file row → parent strip is highlighted
-    @State var isParentStripHighlighted: Bool = false
+    var isParentStripHighlighted: Bool {
+        get { appState[panel: panelSide].parentHighlighted }
+        nonmutating set { appState[panel: panelSide].parentHighlighted = newValue }
+    }
     @State var lastTopEdgeKeyPressAt: Date? = nil
 
     /// Throttle for PgUp/PgDown — prevents overwhelming with rapid keypresses

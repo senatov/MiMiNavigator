@@ -15,6 +15,8 @@ import UniformTypeIdentifiers
 @Observable
 final class DragDropManager {
     static let shared = DragDropManager()
+    @ObservationIgnored weak var leftParentButton: NSView?
+    @ObservationIgnored weak var rightParentButton: NSView?
 
     /// Currently pending transfer (shown in confirmation dialog)
     var pendingOperation: FileTransferOperation?
@@ -123,10 +125,10 @@ final class DragDropManager {
     ) -> URL? {
         let rowHeight = FilePanelStyle.rowHeight
         let yInPanel = panelFrame.maxY - windowPoint.y
-        let rowY = yInPanel - ParentEntryStripView.rowHeight - TableHeaderStyle.visibleHeight - FileTableRowsView.topInset
+        let rowY = yInPanel - TableHeaderStyle.visibleHeight - FileTableRowsView.topInset
         guard rowY >= 0 else { return nil }
         let rowIndex = Int(floor(rowY / rowHeight))
-        let files = appState.displayedRows(for: panelSide)
+        let files = appState.displayedFiles(for: panelSide)
         guard rowIndex >= 0, rowIndex < files.count else { return nil }
         let file = files[rowIndex]
         guard !ParentDirectoryEntry.isParentEntry(file) else { return nil }

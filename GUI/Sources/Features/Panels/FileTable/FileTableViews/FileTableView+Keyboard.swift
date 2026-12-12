@@ -125,14 +125,15 @@ extension FileTableView {
     }
 
     private var isAtTopEdge: Bool {
-        guard currentPanelPath != "/" else { return false }
+        let path = appState.url(for: panelSide).path
+        guard !path.isEmpty, path != "/" else { return false }
         guard !cachedSortedRows.isEmpty else { return true }
         guard let selectedID else { return true }
         return cachedIndexByID[selectedID] == 0
     }
 
     private func highlightParentFromTopEdge() {
-        let parentFile = CustomFile.parentLink(from: currentPanelPath)
+        let parentFile = CustomFile.parentLink(from: appState.url(for: panelSide).path)
         selectedID = nil
         isParentStripHighlighted = true
         onSelect(parentFile)
@@ -149,7 +150,7 @@ extension FileTableView {
             }
             return
         }
-        let parentFile = CustomFile.parentLink(from: currentPanelPath)
+        let parentFile = CustomFile.parentLink(from: appState.url(for: panelSide).path)
         selectedID = nil
         isParentStripHighlighted = false
         log.info("[Nav] top edge parent activated panel=\(panelSide.rawValue) path='\(parentFile.urlValue.path)'")

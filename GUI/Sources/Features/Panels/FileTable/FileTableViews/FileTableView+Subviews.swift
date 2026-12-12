@@ -93,11 +93,11 @@ extension FileTableView {
 
     private var emptyAreaHeight: CGFloat {
         let rowsHeight = CGFloat(sortedRows.count) * FilePanelStyle.rowHeight
-        return max(viewHeight - ParentEntryStripView.rowHeight - TableHeaderStyle.visibleHeight - rowsHeight - onePixel - bottomScrollInset, 0)
+        return max(viewHeight - TableHeaderStyle.visibleHeight - rowsHeight - onePixel - bottomScrollInset, 0)
     }
 
     private var hasScrollableRows: Bool {
-        let availableHeight = viewHeight - ParentEntryStripView.rowHeight - TableHeaderStyle.visibleHeight - bottomScrollInset - onePixel
+        let availableHeight = viewHeight - TableHeaderStyle.visibleHeight - bottomScrollInset - onePixel
         return CGFloat(sortedRows.count) * FilePanelStyle.rowHeight > max(availableHeight, 0)
     }
 

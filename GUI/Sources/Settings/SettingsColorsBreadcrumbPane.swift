@@ -13,6 +13,8 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
 
     @State private var store = ColorThemeStore.shared
 
+    @AppStorage("color.parentEntry") private var hexParentEntry = ""
+    @AppStorage("breadcrumb.parentFontSize") private var parentFontSize = 0.0
     @AppStorage("color.breadcrumbTextActive")   private var hexTextActive:   String = ""
     @AppStorage("color.breadcrumbTextInactive") private var hexTextInactive: String = ""
     @AppStorage("color.breadcrumbBgActive")     private var hexBgActive:     String = ""
@@ -38,6 +40,9 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
             paneGroupBox {
                 VStack(spacing: 0) {
                     sectionHeader("Text")
+                    colorRow("Parent", help: "Text and arrow on the parent folder button",
+                             preset: store.effectivePreset(id: preset.id).parentEntryColor, hex: $hexParentEntry, store: store)
+                    Divider()
                     colorRow("Active panel",   help: "Path text color — focused panel",
                              preset: preset.breadcrumbTextActive,   hex: $hexTextActive,   store: store)
                     Divider()
@@ -75,6 +80,11 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
                         store.breadcrumbFontSize = storedFontSize
                         store.reloadOverrides()
                     }
+                    Divider()
+                    sliderRow("Parent size", help: "Parent label size. Reset to follow path text.",
+                              value: Binding(get: { parentFontSize > 0 ? parentFontSize : Double(previewFontSize) },
+                                             set: { parentFontSize = $0 }),
+                              range: 9...18, step: 0.5, displayFormat: "%.1f", unit: " pt") {}
                     Divider()
                     sliderRow("Hover font size", help: "Text size of the expanded, raised path segment under the pointer",
                               value: hoverFontSizeBinding, range: 9...20, step: 0.5,
@@ -118,6 +128,8 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
                 hexVariable = ""
                 hexHoverText = ""; hexHoverBackground = ""; hexHoverBorder = ""
                 hexBgActive   = ""; hexBgInactive   = ""
+                hexParentEntry = ""
+                parentFontSize = 0
                 storedFontSize = 0
                 storedHoverFontSize = 0
                 variableItalic = true

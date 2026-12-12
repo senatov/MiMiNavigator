@@ -26,6 +26,7 @@ struct ColorTheme: Identifiable, Equatable {
     var selectionInactive: Color
     var selectionBorder: Color
     var selectionLineWidth: CGFloat
+    var inactiveCursorBorder: Color? = nil
     // UI chrome
     var separatorColor: Color
     var dialogBase: Color
@@ -104,7 +105,7 @@ extension ColorTheme {
         dialogBackground: Color(red: 239 / 255, green: 239 / 255, blue: 239 / 255),
         hiddenFileColor: Color(red: 0.38, green: 0.38, blue: 0.38),
         markedFileColor: Color(red: 0.45, green: 0.0, blue: 0.0),
-        parentEntryColor: Color(red: 0.2, green: 0.2, blue: 0.7),
+        parentEntryColor: Color(#colorLiteral(red: 0.48, green: 0.14, blue: 0.54, alpha: 1)),
         archivePathColor: Color(red: 0.1, green: 0.1, blue: 0.55),
         markedCountColor: Color(red: 0.7, green: 0.0, blue: 0.0),
         columnNameColor: Color(red: 0.05, green: 0.10, blue: 0.30),

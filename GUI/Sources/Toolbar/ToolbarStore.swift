@@ -61,7 +61,7 @@ final class ToolbarStore {
 
     /// Ordered items that are currently visible in the toolbar.
     var visibleItems: [ToolbarItemID] {
-        orderedIDs.filter { visibleIDs.contains($0) }
+        orderedIDs.filter { $0 != .buildInfo && visibleIDs.contains($0) }
     }
 
     /// Ordered items that can be customized in the dialog.

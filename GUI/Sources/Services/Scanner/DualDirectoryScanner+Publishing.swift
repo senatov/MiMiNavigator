@@ -68,6 +68,7 @@ extension DualDirectoryScanner {
 
     @MainActor
     func publishDisplayedFiles(_ files: [CustomFile], for side: FavPanelSide) {
+        appState[panel: side].listingFailure = nil
         let current = displayedFilesBinding(for: side)
         // Keep deferred row metadata before comparing a fresh scanner object with the displayed one.
         transferCachedSizes(from: current, to: files)
