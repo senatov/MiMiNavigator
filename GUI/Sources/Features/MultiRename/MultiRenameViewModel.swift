@@ -30,8 +30,9 @@ final class MultiRenameViewModel {
 
     var canUseSelection: Bool { !selectedSources.isEmpty }
     var activeSources: [MultiRenameSource] { scope == .selection ? selectedSources : allSources }
-    var previewItems: [MultiRenamePreviewItem] { MultiRenameEngine.preview(sources: activeSources, rule: rule) }
-    var canRename: Bool { !isRenaming && previewItems.contains(where: \.isChanged) && previewItems.allSatisfy { $0.issue == nil } }
+    var preview: MultiRenamePreview {
+        MultiRenamePreview(items: MultiRenameEngine.preview(sources: activeSources, rule: rule))
+    }
 
     func configure(allSources: [MultiRenameSource], selectedSources: [MultiRenameSource], panel: FavPanelSide, appState: AppState) {
         configurationID = UUID()
@@ -59,9 +60,12 @@ final class MultiRenameViewModel {
         completionMessage = nil
     }
 
+    // MARK: - Recheck destinations before applying the current rule
     func rename() {
-        let items = previewItems
-        guard canRename else { return }
+        guard !isRenaming else { return }
+        let current = preview
+        guard current.canRename else { return }
+        let items = current.items
         let operationAppState = appState
         let operationPanel = panel
         let operationConfigurationID = configurationID

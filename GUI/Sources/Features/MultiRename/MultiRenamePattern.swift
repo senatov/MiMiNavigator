@@ -16,7 +16,8 @@ enum MultiRenamePattern {
         newName = replace(in: newName, rule: rule)
         let transformedName = applyCase(newName, mode: rule.caseMode)
         let transformedExtension = applyCase(newExtension, mode: rule.caseMode)
-        return transformedExtension.isEmpty ? transformedName : "\(transformedName).\(transformedExtension)"
+        let proposal = transformedExtension.isEmpty ? transformedName : "\(transformedName).\(transformedExtension)"
+        return EditedNamePolicy.normalized(proposal)
     }
 
     private static func expand(_ mask: String, name: String, extension ext: String, counter: String) -> String {

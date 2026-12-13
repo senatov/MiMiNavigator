@@ -55,3 +55,23 @@ struct MultiRenamePreviewItem: Identifiable, Sendable {
 struct MultiRenameResult: Sendable {
     let renamedCount: Int
 }
+
+// MARK: - Multi Rename Preview
+struct MultiRenamePreview {
+    let items: [MultiRenamePreviewItem]
+    let hasIssues: Bool
+    let canRename: Bool
+
+    init(items: [MultiRenamePreviewItem]) {
+        self.items = items
+        hasIssues = items.contains { $0.issue != nil }
+        canRename = !hasIssues && items.contains(where: \.isChanged)
+    }
+
+    var countText: String { items.count == 1 ? "1 item" : "\(items.count) items" }
+
+    var statusText: String {
+        if hasIssues { return "\(countText), check highlighted names" }
+        return canRename ? "\(countText), ready" : "\(countText), no changes"
+    }
+}

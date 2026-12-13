@@ -20,12 +20,10 @@ enum InlineRenameCommitter {
 
     // MARK: - Commit
     static func commit(file: CustomFile, panel: FavPanelSide, appState: AppState) {
-        guard let result = appState.inlineRename.commit() else { return }
-        let resultPanel = panelSide(for: result.panelTag)
-        guard resultPanel == panel else {
-            log.warning("[Rename] inline commit panel mismatch: expected=\(panel) result=\(resultPanel)")
-            return
-        }
+        guard isActive(file: file, panel: panel, appState: appState) else { return }
+        let editor = appState.inlineRename
+        editor.editedName = EditedNamePolicy.normalized(editor.editedName)
+        guard let result = editor.commit() else { return }
         let targetURL = file.urlValue.deletingLastPathComponent().appendingPathComponent(result.newName)
         if targetURL.standardizedFileURL != file.urlValue.standardizedFileURL,
            FileManager.default.fileExists(atPath: targetURL.path) {
@@ -48,10 +46,5 @@ enum InlineRenameCommitter {
     // MARK: - Panel Tag
     private static func panelTag(for panel: FavPanelSide) -> Int {
         panel == .left ? 0 : 1
-    }
-
-    // MARK: - Panel Side
-    private static func panelSide(for tag: Int) -> FavPanelSide {
-        tag == 0 ? .left : .right
     }
 }

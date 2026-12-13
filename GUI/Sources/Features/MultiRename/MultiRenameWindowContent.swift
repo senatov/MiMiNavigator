@@ -18,23 +18,13 @@ struct MultiRenameWindowContent: View {
         static let borderLineWidth: CGFloat = 0.8
     }
 
-    private var itemCountText: String {
-        let count = viewModel.previewItems.count
-        return count == 1 ? "1 item" : "\(count) items"
-    }
-
-    private var statusText: String {
-        if viewModel.isRenaming { return "Renaming…" }
-        if viewModel.canRename { return "\(itemCountText), ready" }
-        return "\(itemCountText), no changes"
-    }
-
     var body: some View {
+        let preview = viewModel.preview
         VStack(spacing: Layout.outerSpacing) {
-            headerBar
+            headerBar(preview)
             rulesSection
-            previewSection
-            footerBar
+            previewSection(preview)
+            footerBar(preview)
         }
         .frame(minWidth: Layout.minWidth, minHeight: Layout.minHeight)
         .keyboardFocusSection()
@@ -59,12 +49,12 @@ struct MultiRenameWindowContent: View {
 
     // MARK: - Header Bar
 
-    private var headerBar: some View {
+    private func headerBar(_ preview: MultiRenamePreview) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Multi-Rename Tool")
                     .font(.headline)
-                Text(statusText)
+                Text(viewModel.isRenaming ? "Renaming…" : preview.statusText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -93,13 +83,13 @@ struct MultiRenameWindowContent: View {
 
     // MARK: - Preview Section
 
-    private var previewSection: some View {
+    private func previewSection(_ preview: MultiRenamePreview) -> some View {
         VStack(spacing: 0) {
             sectionHeader("Preview")
                 .padding(.top, 10)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 4)
-            MultiRenamePreviewView(items: viewModel.previewItems)
+            MultiRenamePreviewView(items: preview.items)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
         }
@@ -112,9 +102,9 @@ struct MultiRenameWindowContent: View {
 
     // MARK: - Footer Bar
 
-    private var footerBar: some View {
+    private func footerBar(_ preview: MultiRenamePreview) -> some View {
         HStack {
-            Text(itemCountText)
+            Text(preview.countText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -123,7 +113,7 @@ struct MultiRenameWindowContent: View {
                 .keyboardShortcut(.cancelAction)
             DownToolbarButtonView(title: "Rename", systemImage: "pencil", iconTint: .blue) { viewModel.rename() }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!viewModel.canRename)
+                .disabled(viewModel.isRenaming || !preview.canRename)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
