@@ -34,7 +34,6 @@ struct FileContextMenu: View {
     enum SectionKind: CaseIterable {
         case media
         case open
-        case edit
         case operations
         case navigation
         case danger
@@ -81,7 +80,6 @@ struct FileContextMenu: View {
         .danger,
         .media,
         .open,
-        .edit,
         .operations,
         .navigation,
         .cloud,

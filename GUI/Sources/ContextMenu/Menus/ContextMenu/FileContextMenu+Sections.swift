@@ -24,7 +24,6 @@ extension FileContextMenu {
         switch section {
         case .media: mediaSection
         case .open: openSection
-        case .edit: editSection
         case .operations: operationsSection
         case .navigation: navigationSection
         case .danger: dangerSection
@@ -62,13 +61,6 @@ extension FileContextMenu {
     }
 
     // MARK: - Edit
-    @ViewBuilder
-    var editSection: some View {
-        menuButton(.copyAsPathname)
-        sectionDivider(after: .edit)
-    }
-
-    // MARK: - Operations
     @ViewBuilder
     var operationsSection: some View {
         menuButton(.compress)

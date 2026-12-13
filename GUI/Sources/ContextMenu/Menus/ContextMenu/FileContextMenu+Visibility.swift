@@ -29,7 +29,7 @@ extension FileContextMenu {
             return isMediaFile
         case .danger:
             return true
-        case .open, .edit, .operations, .navigation, .info:
+        case .open, .operations, .navigation, .info:
             return true
         case .cloud:
             return true

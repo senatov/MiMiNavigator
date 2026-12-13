@@ -32,11 +32,13 @@ final class BatchOpsCoord {
     /// Remote source: downloads files via SFTP/FTP provider directly to destination.
     /// Local source: shows confirmation dialog then copies via FileOpsEngine.
     func initiateCopy(appState: AppState) {
+        let panel = appState.focusedPanel
+        initiateCopy(files: appState.filesForOperation(on: panel), sourcePanel: panel, appState: appState)
+    }
+
+    // MARK: - Copy explicit selection
+    func initiateCopy(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         hideTransientPopups("copy")
-        let sourcePanel = appState.focusedPanel
-        let files = appState.filesForOperation(on: sourcePanel)
-        let selectedFile = sourcePanel == .left ? appState.selectedLeftFile : appState.selectedRightFile
-        log.info("[BatchOps] initiateCopy: panel=\(sourcePanel) selectedFile=\(selectedFile?.nameStr ?? "nil")")
         guard !files.isEmpty else {
             log.warning("[BatchOps] copy: no files selected")
             return
@@ -66,9 +68,13 @@ final class BatchOpsCoord {
 
     /// Initiate batch move from focused panel to opposite panel
     func initiateMove(appState: AppState) {
+        let panel = appState.focusedPanel
+        initiateMove(files: appState.filesForOperation(on: panel), sourcePanel: panel, appState: appState)
+    }
+
+    // MARK: - Move explicit selection
+    func initiateMove(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         hideTransientPopups("move")
-        let sourcePanel = appState.focusedPanel
-        let files = appState.filesForOperation(on: sourcePanel)
         guard !files.isEmpty else {
             log.warning("[BatchOperationCoordinator] move: no files selected")
             return

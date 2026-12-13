@@ -14,22 +14,27 @@ struct FileItemContextMenu: View {
     @Environment(AppState.self) private var appState
     let file: CustomFile
     let panelSide: FavPanelSide
-    var showsPhotoMetadataAction = false
+    var showsPhotoMetadataAction = true
 
     // MARK: - Body
     @ViewBuilder
     var body: some View {
         let optionHeld = NSEvent.modifierFlags.contains(.option)
-        if shouldUseMultiSelectionMenu {
+        let files = appState.filesForContextAction(clicked: file, on: panelSide)
+        if !file.isParentEntry {
+            PanelItemCommands(files: files, clicked: file, panel: panelSide)
+            Divider()
+        }
+        if files.count > 1 {
             MultiSelectionContextMenu(
-                markedCount: appState.markedCount(for: panelSide),
+                markedCount: files.count,
                 panelSide: panelSide,
                 isOptionHeld: optionHeld
             ) { action in
                 log.debug("[ContextMenu] multi action=\(action.rawValue) panel=\(panelSide)")
-                CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState)
+                CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState, selection: files)
             }
-            BatchMediaConversionMenu(files: appState.markedCustomFiles(for: panelSide), appState: appState)
+            BatchMediaConversionMenu(files: files, appState: appState)
         } else if isDirectory {
             DirectoryContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld) { action in
                 log.debug("[ContextMenu] directory action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
@@ -41,18 +46,12 @@ struct FileItemContextMenu: View {
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }
         }
-        if showsPhotoMetadataAction && appState.filesForContextAction(clicked: file, on: panelSide).contains(where: PhotoMetadataUpdate.supports) {
+        if showsPhotoMetadataAction && !appState.archiveState(for: panelSide).isInsideArchive && files.contains(where: PhotoMetadataUpdate.supports) {
             Button("Apply Photo Metadata", systemImage: "calendar.badge.clock") {
-                let files = appState.filesForContextAction(clicked: file, on: panelSide)
                 PhotoMetadataUpdate.shared.apply(to: files, on: panelSide, appState: appState)
             }
             .disabled(PhotoMetadataUpdate.shared.isRunning)
         }
-    }
-
-    // MARK: - Selection Routing
-    private var shouldUseMultiSelectionMenu: Bool {
-        appState.markedCount(for: panelSide) > 1 && appState.isMarked(file, on: panelSide)
     }
 
     // MARK: - Directory Detection

@@ -13,8 +13,8 @@ import Foundation
 extension CntMenuCoord {
 
     /// Handles multi-selection context menu actions
-    func handleMultiSelectionAction(_ action: MultiSelectionAction, panel: FavPanelSide, appState: AppState) {
-        let files = appState.filesForOperation(on: panel)
+    func handleMultiSelectionAction(_ action: MultiSelectionAction, panel: FavPanelSide, appState: AppState, selection: [CustomFile]? = nil) {
+        let files = selection ?? appState.filesForOperation(on: panel)
         guard !files.isEmpty else {
             log.warning("[MultiSelectionActionsHandler] no files for operation")
             return

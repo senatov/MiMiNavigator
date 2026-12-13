@@ -23,8 +23,6 @@ struct DirectoryContextMenu: View {
         Divider()
         navigationSection
         Divider()
-        editSection
-        Divider()
         operationsSection
         Divider()
         crossPanelSection
@@ -104,13 +102,7 @@ struct DirectoryContextMenu: View {
         menuButton(.openInNewTab)
         menuButton(.openInFinder)
         menuButton(.openInTerminal)
-        menuButton(.console)
         menuButton(.viewLister)
-    }
-
-    @ViewBuilder
-    private var editSection: some View {
-        menuButton(.copyAsPathname)
     }
 
     @ViewBuilder
@@ -125,22 +117,11 @@ struct DirectoryContextMenu: View {
     @ViewBuilder
     private var moreFolderOperationsMenu: some View {
         Menu {
-            menuButton(.rename)
-            Divider()
             menuButton(.cut)
             menuButton(.copy)
             menuButton(.duplicate)
             Divider()
             menuButton(.createLink)
-            Divider()
-            Menu {
-                Button { } label: { ContextMenuLabel("Make Finder Alias", systemImage: "arrow.turn.up.right") }
-                .disabled(true)
-                Button { } label: { ContextMenuLabel("Make Symbolic Link", systemImage: "link") }
-                .disabled(true)
-            } label: {
-                ContextMenuLabel("Make Alias", systemImage: "link")
-            }
             Divider()
             menuButton(.delete)
         } label: {

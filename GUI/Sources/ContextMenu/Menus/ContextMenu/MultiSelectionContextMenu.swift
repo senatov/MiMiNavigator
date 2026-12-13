@@ -35,8 +35,6 @@ struct MultiSelectionContextMenu: View {
         Divider()
         moreSelectionOperationsMenu
         Divider()
-        menuButton(.copyAsPathname)
-        Divider()
         menuButton(.compress)
         menuButton(.share)
         Divider()

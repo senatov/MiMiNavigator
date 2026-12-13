@@ -21,12 +21,12 @@ final class MultiRenameCoordinator {
         open(panel: panel, appState: appState)
     }
 
-    func open(panel: FavPanelSide, appState: AppState) {
+    func open(panel: FavPanelSide, appState: AppState, selection: [CustomFile]? = nil) {
         WindowReplacement.close(window)
         window = nil
         viewModel = MultiRenameViewModel()
         let allFiles = appState.displayedFiles(for: panel).filter { !$0.isParentEntry }
-        let selectedFiles = appState.filesForOperation(on: panel).filter { !$0.isParentEntry }
+        let selectedFiles = (selection ?? appState.filesForOperation(on: panel)).filter { !$0.isParentEntry }
         let allSources = allFiles.map { MultiRenameSource(url: $0.urlValue, isDirectory: $0.isDirectory) }
         let selectedSources = selectedFiles.map { MultiRenameSource(url: $0.urlValue, isDirectory: $0.isDirectory) }
         viewModel.configure(allSources: allSources, selectedSources: selectedSources, panel: panel, appState: appState)

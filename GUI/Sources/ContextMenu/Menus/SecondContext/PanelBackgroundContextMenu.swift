@@ -53,6 +53,7 @@ struct PanelBackgroundContextMenu: View {
             // SECTION 2: Clipboard
             // ═══════════════════════════════════════════
             menuButton(.paste)
+            PasteSpecialMenu(panel: panelSide, directory: currentPath)
             menuButton(.copyAsPathname)
             
             Divider()

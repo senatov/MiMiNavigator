@@ -14,8 +14,6 @@ extension FileContextMenu {
     @ViewBuilder
     var moreFileOperationsMenu: some View {
         Menu {
-            menuButton(.rename)
-            Divider()
             menuButton(.cut)
             menuButton(.copy)
             menuButton(.duplicate)
