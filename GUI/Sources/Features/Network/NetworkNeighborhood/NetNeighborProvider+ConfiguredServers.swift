@@ -3,7 +3,7 @@
 //
 // Created by Iakov Senatov on 02.06.2026.
 // Copyright © 2026 Senatov. All rights reserved.
-// Description: Adds saved local SMB/AFP server configurations to Network Neighborhood.
+// Description: Adds saved local file server configurations to Network Neighborhood.
 
 import Foundation
 import NetworkKit
@@ -15,7 +15,8 @@ extension NetworkNeighborhoodProvider {
     func mergeConfiguredLocalServers() {
         let servers = RemoteServerStore.shared.servers.filter(shouldShowConfiguredServer)
         guard !servers.isEmpty else { return }
-        for server in servers {
+        let priority: [RemoteProtocol] = [.smb, .afp, .sftp, .ftp]
+        for server in servers.sorted(by: { (priority.firstIndex(of: $0.remoteProtocol) ?? 4) < (priority.firstIndex(of: $1.remoteProtocol) ?? 4) }) {
             mergeConfiguredServer(server)
         }
         hosts.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -24,7 +25,7 @@ extension NetworkNeighborhoodProvider {
 
     // MARK: - Configured server filters
     private func shouldShowConfiguredServer(_ server: RemoteServer) -> Bool {
-        guard server.remoteProtocol == .smb || server.remoteProtocol == .afp else { return false }
+        guard serviceType(for: server.remoteProtocol) != nil else { return false }
         guard !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         return isLocalConfiguredHost(server.host)
     }
@@ -55,8 +56,10 @@ extension NetworkNeighborhoodProvider {
         let port = server.port > 0 ? server.port : server.remoteProtocol.defaultPort
         let serviceType = serviceType(for: server.remoteProtocol)
         guard let serviceType else { return }
-        if let idx = existingConfiguredHostIndex(displayName: displayName, hostName: hostName) {
-            mergeConfiguredShare(from: server, into: idx)
+        let fields = ["Host": hostName, serviceType.displayName: "Configured · \(port)"]
+        if let idx = existingConfiguredHostIndex(hostName: hostName) {
+            observe(.saved, host: hosts[idx], fields: fields)
+            if serviceType == .smb || serviceType == .afp { mergeConfiguredShare(from: server, into: idx) }
             hosts[idx].bonjourServices.insert(serviceType.rawValue)
             if hosts[idx].deviceClass == .unknown {
                 applyConfiguredClassification(to: idx, server: server)
@@ -68,21 +71,22 @@ extension NetworkNeighborhoodProvider {
             hostName: hostName,
             port: port,
             serviceType: serviceType,
-            nodeType: .fileServer
+            nodeType: serviceType == .sftp || serviceType == .ftp ? .generic : .fileServer
         )
         host.bonjourServices.insert(serviceType.rawValue)
         if let cls = NetworkDeviceFingerprinter.classifyByName(displayName, hostName: hostName) {
             host.deviceClass = cls
         }
-        host.shares = configuredShares(for: server)
+        if serviceType == .smb || serviceType == .afp { host.shares = configuredShares(for: server) }
         host.sharesLoaded = !host.shares.isEmpty
         host.shareLoadState = host.shares.isEmpty ? .idle : .loaded
+        observe(.saved, host: host, fields: fields)
         hosts.append(host)
     }
 
-    private func existingConfiguredHostIndex(displayName: String, hostName: String) -> Int? {
+    private func existingConfiguredHostIndex(hostName: String) -> Int? {
         hosts.firstIndex {
-            NetworkHostIdentity.matches($0, name: displayName, hostName: hostName)
+            NetworkHostIdentity.normalized($0.hostName) == NetworkHostIdentity.normalized(hostName)
         }
     }
 
@@ -135,7 +139,9 @@ extension NetworkNeighborhoodProvider {
             return .smb
         case .afp:
             return .afp
-        case .sftp, .ftp, .webdav, .s3:
+        case .sftp: return .sftp
+        case .ftp: return .ftp
+        case .webdav, .s3:
             return nil
         }
     }

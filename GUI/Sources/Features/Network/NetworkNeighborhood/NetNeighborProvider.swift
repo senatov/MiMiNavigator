@@ -20,7 +20,18 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
     @Published var hosts: [NetworkHost] = []
     @Published private(set) var isScanning: Bool = false
 
-    private var browsers: [NetServiceBrowser] = []
+    @Published var observations: [UUID: [NetworkDeviceProfile.Source: NetworkDeviceProfile.Observation]] = [:]
+    @Published private var previous: [NetworkHost] = []
+    private var work: [Task<Void, Never>] = []
+    private var lastDiscovery: Date?
+    private(set) var cachedIDs = Set<UUID>()
+    @Published var visits: [NetworkVisit] = []
+    var displayHosts: [NetworkHost] {
+        let fresh = Set(hosts.map { $0.hostName.lowercased() })
+        return hosts + previous.filter { !fresh.contains($0.hostName.lowercased()) }
+    }
+
+    var browsers: [NetServiceBrowser] = []
     // Keep NetService objects alive until resolved (otherwise delegate never fires)
     var pendingServices: [NetService] = []
     private var scanGeneration: Int = 0
@@ -31,6 +42,13 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
     func startDiscovery() {
         guard !isScanning else { return }
         log.info("[Network] startDiscovery — Bonjour + FritzBox")
+        let lifetime = UserDefaults.standard.object(forKey: "network.cacheMinutes") as? Int ?? 5
+        let valid = lastDiscovery.map { Date().timeIntervalSince($0) < Double(lifetime * 60) } ?? false
+        previous = valid ? hosts : []
+        visits = NetworkVisit.saved
+        cachedIDs = Set(previous.map(\.id))
+        let ids = cachedIDs
+        observations = observations.filter { ids.contains($0.key) }
         hosts.removeAll()
         browsers.removeAll()
         pendingServices.removeAll()
@@ -47,46 +65,32 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
             browsers.append(browser)
         }
 
-        // FritzBox TR-064 — all LAN hosts including Windows PCs, NAS, mobiles
-        Task {
-            let fritzHosts = await FritzBoxDiscovery.activeHosts()
-            await MainActor.run {
-                guard self.scanGeneration == generation else { return }
-                self.mergeFritzHosts(fritzHosts)
-            }
-        }
-
-        Task {
-            let ssdpDevices = await SSDPDiscovery.discover()
-            await MainActor.run {
-                guard self.scanGeneration == generation else { return }
-                self.mergeSSDPDevices(ssdpDevices)
-            }
-        }
-
+        work.append(Task {
+            let records = await FritzBoxDiscovery.allHosts()
+            guard !Task.isCancelled, generation == scanGeneration else { return }
+            mergeFritzHosts(records)
+        })
+        work.append(Task {
+            let devices = await SSDPDiscovery.discover()
+            guard !Task.isCancelled, generation == scanGeneration else { return }
+            mergeSSDPDevices(devices)
+        })
         if FingLocalAPISettings.isEnabled {
-            Task {
+            work.append(Task {
                 do {
                     let devices = try await FingLocalAPIClient.shared.fetchDevices()
-                    await MainActor.run {
-                        guard self.scanGeneration == generation else { return }
-                        self.mergeFingDevices(devices)
-                    }
+                    guard !Task.isCancelled, generation == scanGeneration else { return }
+                    mergeFingDevices(devices)
                 } catch {
-                    log.debug("[Fing] discovery unavailable: \(error.localizedDescription)")
+                    if !Task.isCancelled { log.debug("[Fing] unavailable: \(error.localizedDescription)") }
                 }
-            }
+            })
         }
-
-        // Auto-stop after 14 seconds
-        Task {
-            try? await Task.sleep(for: .seconds(14))
-            await MainActor.run {
-                guard self.scanGeneration == generation, self.isScanning else { return }
-                self.stopDiscovery()
-                log.info("[Network] auto-stopped after 14s timeout")
-            }
-        }
+        work.append(Task {
+            do { try await Task.sleep(for: .seconds(14)) } catch { return }
+            guard generation == scanGeneration else { return }
+            stopDiscovery()
+        })
     }
 
     // MARK: - Detect if IP belongs to this Mac
@@ -115,28 +119,38 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
 
     // MARK: - Stop all browsers + release pending services
     func stopDiscovery() {
-        browsers.forEach { $0.stop() }
+        guard isScanning else { return }
+        scanGeneration += 1
+        work.forEach { $0.cancel() }
+        work.removeAll()
+        browsers.forEach { $0.delegate = nil; $0.stop() }
         browsers.removeAll()
+        pendingServices.forEach { $0.delegate = nil; $0.stop() }
         pendingServices.removeAll()
+        let stale = cachedIDs
+        observations = observations.filter { !stale.contains($0.key) }
+        previous.removeAll()
+        cachedIDs.removeAll()
+        lastDiscovery = Date()
         isScanning = false
-        log.info("[Network] stopDiscovery — \(hosts.count) hosts")
-        runFingerprintPass()
-        runManufacturerLookupPass()
+        log.info("[Network] stopped discovery with \(hosts.count) hosts")
     }
 
-    // MARK: - Fetch shares (lazy, on expand)
+    // MARK: - Load Shares on Demand
     func fetchShares(for hostID: NetworkHost.ID) async {
         guard let idx = hosts.firstIndex(where: { $0.id == hostID }) else { return }
-        guard hosts[idx].isExpandable, !hosts[idx].sharesLoaded else { return }
+        guard hosts[idx].canShowShares, !hosts[idx].sharesLoaded, !hosts[idx].sharesLoading else { return }
         hosts[idx].sharesLoading = true
         hosts[idx].shareLoadState = .idle
         log.info("[Network] fetchShares for '\(hosts[idx].name)'")
         let host = hosts[idx]
         let result = await NetworkShareEnumerator.enumerateShares(for: host)
         if let i = hosts.firstIndex(where: { $0.id == hostID }) {
+            hosts[i].sharesLoading = false
+            guard !Task.isCancelled else { return }
+            observe(.shares, host: host, fields: ["Shares": result.shares.map(\.name).joined(separator: ", "), "Count": String(result.shares.count)])
             hosts[i].shares = result.shares
             hosts[i].sharesLoaded = true
-            hosts[i].sharesLoading = false
             hosts[i].shareLoadState = result.loadState
         }
         log.info("[Network] '\(host.name)' shares: \(result.shares.map(\.name)) state=\(result.loadState.rawValue)")
@@ -165,16 +179,26 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
         isMobile: Bool = false,
         isGeneric: Bool = false,
         fritzMAC: String? = nil,
-        isOffline: Bool = false
+        isOffline: Bool = false,
+        source: NetworkDeviceProfile.Source = .bonjour,
+        details: [String: String] = [:]
     ) {
         guard !isLocalhostByName(name: name, hostName: hostName) else {
             log.debug("[Network] skip localhost: \(name)")
             return
         }
 
+        var fields = NetworkDeviceProfile.address(hostName).merging(details) { _, value in value }
+        if fields.isEmpty { fields["Hostname"] = hostName }
+        if source == .bonjour { fields["Name"] = name }
+        if let type = bonjourType, source == .bonjour {
+            fields[serviceType?.displayName ?? type] = port > 0 ? "Advertised · \(port)" : "Advertised"
+        }
         if let idx = hosts.firstIndex(where: {
             NetworkHostIdentity.matches($0, name: name, hostName: hostName)
         }) {
+            observe(source, host: hosts[idx], fields: fields)
+            if !isOffline { hosts[idx].isOffline = false }
             if let bt = bonjourType { hosts[idx].bonjourServices.insert(bt) }
             // Update hostName only if new one is usable for connections or Web UI.
             let newHNBetter =
@@ -182,9 +206,9 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
                 && (hostName.contains(".") || hostName.first?.isNumber == true)
                 && !hostName.contains("@")
                 && hostName.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
-            if newHNBetter {
+            if newHNBetter, observations[hosts[idx].id]?[.saved] == nil {
                 hosts[idx].hostName = hostName
-                if port > 0 { hosts[idx].port = port }
+                if port > 0, serviceType == hosts[idx].serviceType { hosts[idx].port = port }
             }
             reclassifyIfNeeded(idx: idx)
             // Rename mobile placeholder if resolved name is better
@@ -263,6 +287,10 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
             }
         }
 
+        observe(source, host: host, fields: fields)
+        for server in RemoteServerStore.shared.servers where server.host.lowercased() == hostName.lowercased() {
+            observe(.saved, host: host, fields: ["Host": server.host, server.remoteProtocol.rawValue: "Configured · \(server.port)"])
+        }
         hosts.append(host)
         hosts.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         log.info("[Network] added '\(name)' hn=\(hostName) class=\(host.deviceClass.label)")
@@ -284,56 +312,22 @@ final class NetworkNeighborhoodProvider: NSObject, ObservableObject {
         return n == mac || n == mac.replacing(" ", with: "-") || hn == "127.0.0.1" || hn == "::1"
     }
 
-    // MARK: - Fingerprint pass (after scan stops)
-    func runFingerprintPass() {
-        let candidates = hosts.filter { $0.deviceClass == .unknown && !$0.isOffline }
-        let webCandidates = hosts.filter { $0.probedWebURL == nil && !$0.isOffline }
-        if !candidates.isEmpty {
-            log.info("[Fingerprint] probing: \(candidates.map(\.name))")
-        }
-        Task {
-            // Device class fingerprinting (port scan)
-            for host in candidates {
-                let fp = await NetworkDeviceFingerprinter.probe(
-                    hostName: host.hostName,
-                    bonjourServices: host.bonjourServices,
-                    name: host.name
-                )
-                if let idx = self.hosts.firstIndex(where: { $0.id == host.id }) {
-                    self.hosts[idx].deviceClass = fp.deviceClass
-                    if fp.deviceClass.isRouter { self.hosts[idx].nodeType = .generic }
-                    log.info("[Fingerprint] '\(host.name)' → \(fp.deviceClass.label) ports=\(fp.openPorts.sorted())")
-                }
-            }
-            // Web UI probe for all online hosts
-            await probeWebUI(for: webCandidates)
-        }
-    }
-
-    // MARK: - Web UI probe — fires concurrently for all candidates
-    func probeWebUI(for candidates: [NetworkHost]) async {
-        guard !candidates.isEmpty else { return }
-        log.info("[WebUI] probing \(candidates.count) hosts")
-        var hitCount = 0
-        await withTaskGroup(of: (NetworkHost.ID, URL?).self) { group in
-            for host in candidates {
-                group.addTask { @concurrent in
-                    let url = await WebUIProber.probe(host: host)
-                    return (host.id, url)
-                }
-            }
-            for await (id, url) in group {
-                if let url, let idx = self.hosts.firstIndex(where: { $0.id == id }) {
-                    self.hosts[idx].probedWebURL = url
-                    hitCount += 1
-                }
+    // MARK: - Remove Only Bonjour-Exclusive Entries
+    func removeAdvertisement(name: String, type: String) {
+        let ids = hosts.filter { $0.name == name && $0.bonjourServices.contains(type) }.map(\.id)
+        for id in ids {
+            guard let index = hosts.firstIndex(where: { $0.id == id }),
+                  let entry = observations[id]?[.bonjour] else { continue }
+            let key = NetworkServiceType(rawValue: type)?.displayName ?? type
+            if observations[id]?[.saved]?.fields[key] == nil { hosts[index].bonjourServices.remove(type) }
+            var fields = entry.fields
+            fields[key] = nil
+            if fields.values.contains(where: { $0.hasPrefix("Advertised") }) {
+                observations[id]?[.bonjour] = .init(source: .bonjour, date: entry.date, fields: fields)
+            } else {
+                observations[id]?[.bonjour] = nil
+                if observations[id]?.isEmpty == true { hosts.remove(at: index) }
             }
         }
-        log.info("[WebUI] probe complete hits=\(hitCount) misses=\(candidates.count - hitCount)")
     }
-
-    func removeHostByName(_ name: String) {
-        hosts.removeAll { $0.name == name }
-    }
-
 }

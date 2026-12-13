@@ -12,6 +12,8 @@ import SwiftUI
 
 struct SettingsNetworkPane: View {
 
+    @AppStorage("network.cacheMinutes") private var cacheMinutes = 5
+    @AppStorage("network.showOffline") private var showOffline = false
     @State private var prefs = UserPreferences.shared
     @State private var fingEnabled = FingLocalAPISettings.isEnabled
     @State private var fingPort = String(FingLocalAPISettings.port)
@@ -31,6 +33,27 @@ struct SettingsNetworkPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
+
+            SettingsGroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Discovery").font(.headline)
+                    SettingsRow(label: "Device cache:", help: "Show recent devices while Network Neighborhood refreshes.") {
+                        Picker("Device cache", selection: $cacheMinutes) {
+                            Text("Off").tag(0)
+                            ForEach([1, 5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
+                        }.labelsHidden().frame(width: 140)
+                    }
+                    SettingsRow(label: "Visibility:", help: "Include devices reported offline by the router.") {
+                        Toggle("Show offline devices", isOn: $showOffline).toggleStyle(.checkbox)
+                    }
+                    SettingsRow(label: "History:", help: "Remove last successful network folders from device profiles.") {
+                        Button("Clear Connection History") {
+                            UserDefaults.standard.removeObject(forKey: NetworkVisit.key)
+                            NetworkNeighborhoodProvider.shared.visits = []
+                        }
+                    }
+                }
+            }
 
             SettingsGroupBox {
                 VStack(spacing: 0) {

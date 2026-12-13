@@ -183,6 +183,21 @@ enum NetworkAuthService {
         return prefixed.hasSuffix("/") && prefixed.count > 1 ? String(prefixed.dropLast()) : prefixed
     }
 
+    // MARK: - Check App Credential Presence Without Reading Secrets
+    @concurrent
+    static func credentialStatus(for host: String) async -> String {
+        var unknown = false
+        for key in keychainKeys(for: host) {
+            var query = deleteQuery(host: key)
+            query[kSecMatchLimit] = kSecMatchLimitOne
+            query[kSecUseAuthenticationUI] = kSecUseAuthenticationUISkip
+            let status = SecItemCopyMatching(query as CFDictionary, nil)
+            if status == errSecSuccess { return "Saved" }
+            if status != errSecItemNotFound { unknown = true }
+        }
+        return unknown ? "Unknown" : "Not found"
+    }
+
     // MARK: - Private: exact Keychain lookup
     private static func loadExact(for key: String) -> NetworkCredentials? {
         let query: [CFString: Any] = [

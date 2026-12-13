@@ -47,6 +47,7 @@ enum FritzBoxDiscovery {
         var results: [FritzBoxHost] = []
         await withTaskGroup(of: FritzBoxHost?.self) { @concurrent group in
             for i in 0..<count {
+                guard !Task.isCancelled else { break }
                 group.addTask { @concurrent in await fetchHost(index: i) }
             }
             for await host in group {
@@ -55,27 +56,11 @@ enum FritzBoxDiscovery {
         }
         log.info("[FritzBox] fetched \(results.count)/\(count) populated host entries")
 
-        // Dedup: prefer active over inactive when same name or same IP
         var byIP = [String: FritzBoxHost]()
-        var byName = [String: FritzBoxHost]()
-        for h in results {
-            let key = h.name.lowercased()
-            // Keep active over inactive; keep first if both same state
-            if !h.ip.isEmpty {
-                if let existing = byIP[h.ip] {
-                    if h.isActive && !existing.isActive { byIP[h.ip] = h }
-                } else {
-                    byIP[h.ip] = h
-                }
-            }
-            if let existing = byName[key] {
-                if h.isActive && !existing.isActive { byName[key] = h }
-            } else {
-                byName[key] = h
-            }
+        for record in results where !record.ip.isEmpty {
+            if byIP[record.ip]?.isActive != true { byIP[record.ip] = record }
         }
-        // Final list: unique by name
-        var final = Array(byName.values)
+        var final = Array(byIP.values)
         final.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 
         let activeCount = final.filter(\.isActive).count
@@ -121,6 +106,7 @@ enum FritzBoxDiscovery {
         guard let data = body.data(using: .utf8) else { return nil }
 
         for endpoint in upnpURLs {
+            guard !Task.isCancelled else { return nil }
             guard let url = URL(string: endpoint) else { continue }
 
             var req = URLRequest(url: url, timeoutInterval: 5.0)

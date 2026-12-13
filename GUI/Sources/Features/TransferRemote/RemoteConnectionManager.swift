@@ -388,7 +388,10 @@ final class RemoteConnectionManager {
         log.debug("\(#function) \(server.displayName) → \(result.rawValue)")
 
         var updated = server
-        updated.lastConnected = Date()
+        if result == .success {
+            updated.lastConnected = Date()
+            if let url = server.connectionURL { NetworkVisit.record(url) }
+        }
         updated.lastResult = result
         updated.lastErrorDetail = errorDetail
 

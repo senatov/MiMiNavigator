@@ -42,23 +42,9 @@ extension NetworkNeighborhoodView {
             }
         }
         Divider()
-        Button { copyHostText(buildCopyText(host)) } label: {
+        Button { copyHostText(provider.profile(for: host).text) } label: {
             ContextMenuLabel("Copy All Info", systemImage: "doc.on.clipboard")
         }
-    }
-
-    private func buildCopyText(_ host: NetworkHost) -> String {
-        var lines = ["Name: \(host.hostDisplayName)"]
-        let ip = resolvedIP(host)
-        if !ip.isEmpty { lines.append("IP: \(ip)") }
-        if let mac = host.macAddress { lines.append("MAC: \(mac)") }
-        if !host.deviceClass.label.isEmpty { lines.append("Type: \(host.deviceClass.label)") }
-        if let url = host.webUIURL { lines.append("Web UI: \(url.absoluteString)") }
-        if let url = host.mountURL { lines.append("Mount: \(url.absoluteString)") }
-        if !host.bonjourServices.isEmpty {
-            lines.append("Services: \(host.bonjourServices.sorted().joined(separator: ", "))")
-        }
-        return lines.joined(separator: "\n")
     }
 
     private func copyHostText(_ text: String) {
@@ -67,9 +53,7 @@ extension NetworkNeighborhoodView {
     }
 
     private func resolvedIP(_ host: NetworkHost) -> String {
-        if !host.hostIP.isEmpty { return host.hostIP }
-        let hostName = host.hostName
-        if !hostName.isEmpty && hostName != "(nil)" && !hostName.contains("@") { return hostName }
-        return ""
+        let fields = NetworkDeviceProfile.address(host.hostName)
+        return fields["IPv4"] ?? fields["IPv6"] ?? ""
     }
 }

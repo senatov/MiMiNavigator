@@ -1,211 +1,146 @@
-// NetworkDeviceInfoPopup.swift
-// MiMiNavigator
-//
-// Created by Iakov Senatov on 22.02.2026.
-// Copyright 2026 Senatov. All rights reserved.
-// Description: Device info popup for any network host.
-//   - MAC vendor lookup via api.macvendors.com (free, no key)
-//   - Printer info via IPP (port 631)
-
+import AppKit
 import NetworkKit
 import SwiftUI
+import UniformTypeIdentifiers
 
-// MARK: - NetworkDeviceInfoPopup
+// MARK: - Device Information
 struct NetworkDeviceInfoPopup: View {
+    @Environment(\.dismiss) private var dismiss
     let host: NetworkHost
+    let profile: NetworkDeviceProfile
+    let connect: () -> Void
+    @State private var monitoring: NetworkDeviceProfile.Observation?
+    @State private var details: [DeviceInfoEntry] = []
+    @State private var revision = 0
+    @State private var message = ""
+    @State private var imported: NetworkDeviceProfile.Observation?
 
-    @State private var entries: [DeviceInfoEntry] = []
-    @State private var isLoading = true
-
-    private enum Layout {
-        static let popupWidth: CGFloat = 340
-        static let cornerRadius: CGFloat = 14
-        static let sectionCornerRadius: CGFloat = 12
-        static let headerHPadding: CGFloat = 12
-        static let rowHPadding: CGFloat = 12
-        static let labelWidth: CGFloat = 90
-        static let dividerInset: CGFloat = 102
+    private var report: NetworkDeviceProfile {
+        .init(name: profile.name, status: profile.status, observations: profile.observations + [imported, monitoring].compactMap { $0 })
     }
 
-    // MARK: - Glass Styling
-    @ViewBuilder
-    private var popupBackground: some View {
-        RoundedRectangle(cornerRadius: Layout.cornerRadius, style: .continuous)
-            .fill(.clear)
-    }
-
-    @ViewBuilder
-    private var popupBorder: some View {
-        RoundedRectangle(cornerRadius: Layout.cornerRadius, style: .continuous)
-            .strokeBorder(.quaternary, lineWidth: 0.8)
-    }
-
-    @ViewBuilder
-    private var headerBackground: some View {
-        RoundedRectangle(cornerRadius: Layout.sectionCornerRadius, style: .continuous)
-            .fill(.clear)
-    }
-
-    @ViewBuilder
-    private var sectionBackground: some View {
-        RoundedRectangle(cornerRadius: Layout.sectionCornerRadius, style: .continuous)
-            .fill(.clear)
-    }
-
-    @ViewBuilder
-    private var sectionBorder: some View {
-        RoundedRectangle(cornerRadius: Layout.sectionCornerRadius, style: .continuous)
-            .strokeBorder(.quaternary, lineWidth: 0.8)
-    }
-
-    @ViewBuilder
-    private func sectionCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .background(sectionBackground)
-            .overlay(sectionBorder)
-            .clipShape(RoundedRectangle(cornerRadius: Layout.sectionCornerRadius, style: .continuous))
-    }
-
-    @ViewBuilder
-    private func tintedSectionCard<Content: View>(
-        tint: Color,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        content()
-            .background(
-                RoundedRectangle(cornerRadius: Layout.sectionCornerRadius, style: .continuous)
-                    .fill(tint.opacity(0.10))
-            )
-            .overlay(sectionBorder)
-            .clipShape(RoundedRectangle(cornerRadius: Layout.sectionCornerRadius, style: .continuous))
-    }
-
-    @ViewBuilder
-    private var loadingSection: some View {
-        sectionCard {
-            ProgressView()
-                .padding(20)
-                .frame(maxWidth: .infinity)
-        }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
-    }
-
+    // MARK: - Body
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            popupHeader
-                .padding(.bottom, 10)
-
-            if isLoading {
-                loadingSection
-            } else {
-                infoRows
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: host.profileSymbol).font(.title).foregroundStyle(.tint)
+                VStack(alignment: .leading) {
+                    Text(report.name).font(.headline).lineLimit(1)
+                    Text(host.deviceClass.label.isEmpty ? host.nodeTypeLabel : host.deviceClass.label)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(report.status).font(.caption.bold())
+                    .foregroundStyle(report.status == "Online" ? Color.green : Color.secondary)
             }
-
-            LibreNMSDeviceSection(ip: host.hostIP, hostname: host.hostName)
-        }
-        .frame(width: Layout.popupWidth)
-        .padding(.top, 10)
-        .dialogWindowSurface(cornerRadius: Layout.cornerRadius)
-        .overlay(popupBorder)
-        .clipShape(RoundedRectangle(cornerRadius: Layout.cornerRadius, style: .continuous))
-        .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 4)
-        .contentShape(RoundedRectangle(cornerRadius: Layout.cornerRadius, style: .continuous))
-        .task { await loadInfo() }
-    }
-
-    private var popupHeader: some View {
-        HStack(spacing: 8) {
-            Image(systemName: host.systemIconName)
-                .font(.system(size: 20))
-                .foregroundStyle(iconColor)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(host.hostDisplayName)
-                    .font(.headline)
-                    .lineLimit(1)
-                Text(host.deviceClass.label.isEmpty ? host.nodeTypeLabel : host.deviceClass.label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(report.observations.filter { $0.source != .monitoring }) { observation in
+                        DeviceSourceSection(observation: observation)
+                    }
+                    ForEach(details) { entry in
+                        LabeledContent(entry.label, value: entry.value)
+                    }
+                    LibreNMSDeviceSection(ip: host.hostIP, hostname: host.hostName, observation: $monitoring).id(revision)
+                }
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer()
-        }
-        .padding(.horizontal, Layout.headerHPadding)
-        .padding(.vertical, 10)
-        .background {
-            tintedSectionCard(tint: iconColor) {
-                Color.clear
+            .frame(maxHeight: 360)
+            .fixedSize(horizontal: false, vertical: true)
+            if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
+            let servers = RemoteServerStore.shared.servers.filter { $0.host.caseInsensitiveCompare(host.hostName) == .orderedSame }
+            if !servers.isEmpty {
+                Menu("Connect to Server…") {
+                    ForEach(servers) { server in
+                        Button("\(server.displayName) (\(server.remoteProtocol.rawValue))…") {
+                            dismiss()
+                            ConnectToServerCoordinator.shared.openWithFocus(serverID: server.id, field: "host")
+                        }
+                    }
+                }
             }
-        }
-        .padding(.horizontal, 10)
-    }
-
-    private var infoRows: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                infoRow(entry)
-
-                if index < entries.count - 1 {
-                    Divider()
-                        .padding(.leading, Layout.dividerInset)
+            Divider()
+            HStack {
+                Button("Refresh", systemImage: "arrow.clockwise") { revision += 1 }
+                    .labelStyle(.iconOnly).help("Refresh selected device details")
+                Button("Copy Details") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(report.text, forType: .string)
+                    message = "Profile copied"
+                }
+                Menu("File") {
+                    Button("Export JSON…", action: export)
+                    Button("Import Inventory XML…", action: importInventory)
+                }.fixedSize()
+                Spacer()
+                if host.canShowShares {
+                    Button("Show Shares", action: connect).buttonStyle(.borderedProminent)
                 }
             }
         }
-        .padding(.vertical, 4)
-        .background {
-            sectionCard {
-                Color.clear
+        .padding(16)
+        .frame(width: 420)
+        .task(id: revision) {
+            message = "Refreshing details…"
+            let entries = await NetworkDeviceInfoLoader(host: host).load()
+            guard !Task.isCancelled else { return }
+            details = entries
+            message = ""
+        }
+    }
+
+    // MARK: - Export Profile
+    private func export() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "Device Profile.json"
+        let snapshot = report
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do { try snapshot.json().write(to: url, options: .atomic) }
+            catch { NSApp.presentError(error) }
+        }
+    }
+
+    // MARK: - Import Existing Inventory
+    private func importInventory() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.xml]
+        panel.allowsMultipleSelection = false
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            Task {
+                do {
+                    let entry = try await DeviceInventory.read(url, address: host.hostIP, mac: host.macAddress)
+                    imported = entry
+                    message = entry == nil ? "No matching device in this inventory." : "Imported for this view only."
+                } catch { message = error.localizedDescription }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
     }
+}
 
-    @ViewBuilder
-    private func infoRow(_ entry: DeviceInfoEntry) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Text(entry.label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: Layout.labelWidth, alignment: .trailing)
-            Text(entry.value)
-                .font(.caption)
-                .foregroundStyle(.primary)
-                .textSelection(.enabled)
-            Spacer(minLength: 0)
+// MARK: - Device Source Section
+private struct DeviceSourceSection: View {
+    let observation: NetworkDeviceProfile.Observation
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(observation.source.rawValue).fontWeight(.semibold)
+                Spacer()
+                Text(observation.date, format: .dateTime.month().day().hour().minute().second())
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(observation.fields.keys.sorted(), id: \.self) { key in
+                LabeledContent(key, value: observation.fields[key] ?? "")
+                    .multilineTextAlignment(.trailing)
+            }
         }
-        .padding(.horizontal, Layout.rowHPadding)
-        .padding(.vertical, 4)
-    }
-
-    // MARK: - Load device info async (never blocks MainActor)
-    private func loadInfo() async {
-        entries = await NetworkDeviceInfoLoader(host: host).load()
-        isLoading = false
-    }
-
-    private var iconColor: Color {
-        switch host.deviceClass {
-            case .mac:
-                return .blue
-            case .router, .repeater, .networkSwitch:
-                return .orange
-            case .printer:
-                return .purple
-            case .nas:
-                return .green
-            case .appleMobile, .iPhone, .iPad, .androidPhone, .androidTablet:
-                return .teal
-            case .windowsPC:
-                return .indigo
-            case .linuxServer:
-                return .mint
-            case .smartTV, .mediaBox, .gameConsole:
-                return .pink
-            case .camera:
-                return .red
-            default:
-                return .secondary
-        }
+        .padding(10)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
     }
 }

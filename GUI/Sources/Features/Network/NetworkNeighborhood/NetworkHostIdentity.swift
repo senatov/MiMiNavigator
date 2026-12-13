@@ -16,7 +16,10 @@ enum NetworkHostIdentity {
 
     // MARK: - Host Match
     static func matches(_ host: NetworkHost, name: String, hostName: String) -> Bool {
-        !keys(name: host.name, hostName: host.hostName)
+        let existing = NetworkDeviceProfile.address(host.hostName)
+        let incoming = NetworkDeviceProfile.address(hostName)
+        if !existing.isEmpty && !incoming.isEmpty { return existing == incoming }
+        return !keys(name: host.name, hostName: host.hostName)
             .isDisjoint(with: keys(name: name, hostName: hostName))
     }
 

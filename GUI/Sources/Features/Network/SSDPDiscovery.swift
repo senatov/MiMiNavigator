@@ -15,6 +15,8 @@ struct SSDPDevice: Sendable {
     let port: Int
     let services: Set<String>
     let deviceClass: NetworkDeviceXT
+    let manufacturer: String?
+    let model: String?
 }
 
 // MARK: - SSDP discovery
@@ -38,8 +40,8 @@ enum SSDPDiscovery {
 
     // MARK: - Discover visible UPnP devices
     @concurrent static func discover() async -> [SSDPDevice] {
-        let responses = await Task.detached(priority: .utility) { collectResponses() }.value
-        guard !responses.isEmpty else {
+        let responses = collectResponses()
+        guard !Task.isCancelled, !responses.isEmpty else {
             log.debug("[SSDP] no responses")
             return []
         }
@@ -65,7 +67,7 @@ enum SSDPDiscovery {
             return []
         }
         defer { Darwin.close(descriptor) }
-        var timeout = timeval(tv_sec: receiveTimeoutSeconds, tv_usec: 0)
+        var timeout = timeval(tv_sec: 0, tv_usec: 200_000)
         setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         var destination = sockaddr_in()
         destination.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
@@ -86,8 +88,10 @@ enum SSDPDiscovery {
         }
         var responses: [Response] = []
         var buffer = [UInt8](repeating: 0, count: 65_535)
-        while true {
+        let deadline = Date().addingTimeInterval(Double(receiveTimeoutSeconds))
+        while !Task.isCancelled && Date() < deadline {
             let count = Darwin.recv(descriptor, &buffer, buffer.count, 0)
+            if count < 0 && errno == EAGAIN { continue }
             guard count > 0 else { break }
             let payload = String(decoding: buffer.prefix(count), as: UTF8.self)
             if let response = parseResponse(payload) { responses.append(response) }
@@ -133,7 +137,7 @@ enum SSDPDiscovery {
             address: host,
             port: response.location.port ?? 80,
             services: ["ssdp", response.service],
-            deviceClass: classify(descriptor)
+            deviceClass: classify(descriptor), manufacturer: description?.manufacturer, model: description?.modelName
         )
     }
 
@@ -175,7 +179,8 @@ enum SSDPDiscovery {
                 address: existing.address,
                 port: existing.port,
                 services: existing.services.union(device.services),
-                deviceClass: existing.deviceClass == .unknown ? device.deviceClass : existing.deviceClass
+                deviceClass: existing.deviceClass == .unknown ? device.deviceClass : existing.deviceClass,
+                manufacturer: existing.manufacturer ?? device.manufacturer, model: existing.model ?? device.model
             )
         }
         return Array(merged.values)

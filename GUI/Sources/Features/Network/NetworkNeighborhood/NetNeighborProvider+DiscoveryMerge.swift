@@ -12,83 +12,45 @@ extension NetworkNeighborhoodProvider {
     // MARK: - Merge SSDP devices
     func mergeSSDPDevices(_ devices: [SSDPDevice]) {
         for device in devices where !isLocalhostIP(device.address) {
-            if let index = hosts.firstIndex(where: {
-                NetworkHostIdentity.matches($0, name: device.name, hostName: device.address)
-            }) {
-                hosts[index].bonjourServices.formUnion(device.services)
-                if hosts[index].deviceClass == .unknown { hosts[index].deviceClass = device.deviceClass }
-                continue
-            }
-            addResolvedHost(
-                name: device.name,
-                hostName: device.address,
-                port: device.port,
-                serviceType: nil,
-                isPrinter: device.deviceClass == .printer,
-                bonjourType: device.services.sorted().joined(separator: ","),
-                isGeneric: true
-            )
-            if let index = hosts.firstIndex(where: { $0.hostName == device.address }) {
-                hosts[index].bonjourServices.formUnion(device.services)
-                hosts[index].deviceClass = device.deviceClass
-            }
+            let fields = ["Address": device.address, "Manufacturer": device.manufacturer ?? "",
+                          "Model": device.model ?? "", "Services": device.services.sorted().joined(separator: ", ")]
+            addResolvedHost(name: device.name, hostName: device.address, port: device.port, serviceType: nil,
+                            isPrinter: device.deviceClass == .printer, isGeneric: true, source: .ssdp, details: fields)
+            guard let index = hosts.firstIndex(where: { $0.hostName == device.address }) else { continue }
+            hosts[index].bonjourServices.formUnion(device.services)
+            if hosts[index].deviceClass == .unknown { hosts[index].deviceClass = device.deviceClass }
+            if let model = device.model { hosts[index].modelName = model }
+            if let make = device.manufacturer { hosts[index].manufacturer = make }
         }
     }
 
-    // MARK: - Merge FritzBox DHCP host list
+    // MARK: - Merge DHCP Records Against the Current Sorted List
     func mergeFritzHosts(_ fritzHosts: [FritzBoxHost]) {
-        let routerIPs: Set<String> = ["192.168.178.1", "192.168.178.46"]
-        let ipToIdx = buildHostIPIndex()
-        for fritzHost in fritzHosts {
-            guard !shouldSkipFritzHost(fritzHost, routerIPs: routerIPs) else { continue }
-            if let existingIndex = findExistingHostIndex(for: fritzHost, ipToIdx: ipToIdx) {
-                updateExistingHost(at: existingIndex, with: fritzHost)
-                continue
+        for record in fritzHosts where !record.ip.isEmpty && !isLocalhostIP(record.ip) {
+            let fields = ["IPv4": record.ip, "Hostname": record.name, "MAC": record.mac, "Interface": record.interfaceType,
+                          "Router status": record.isActive ? "Online" : "Offline"]
+            if let index = hosts.firstIndex(where: {
+                NetworkHostIdentity.matches($0, name: record.name, hostName: record.ip)
+            }) {
+                observe(.fritz, host: hosts[index], fields: fields)
+                updateExistingHost(at: index, with: record)
+            } else {
+                addResolvedHost(name: record.name, hostName: record.ip, port: 0, serviceType: nil,
+                                isPrinter: false, fritzMAC: record.mac, isOffline: !record.isActive,
+                                source: .fritz, details: fields)
             }
-            appendNewFritzHost(fritzHost)
         }
     }
 
-    private func buildHostIPIndex() -> [String: Int] {
-        var ipToIdx: [String: Int] = [:]
-        for (index, host) in hosts.enumerated() where !host.hostName.isEmpty && !host.hostName.contains("@") {
-            ipToIdx[host.hostName] = index
-            let stripped = host.hostName
-                .replacingOccurrences(of: ".local.", with: "")
-                .replacingOccurrences(of: ".local", with: "")
-            if stripped != host.hostName { ipToIdx[stripped] = index }
-        }
-        return ipToIdx
-    }
-
-    private func shouldSkipFritzHost(_ fritzHost: FritzBoxHost, routerIPs: Set<String>) -> Bool {
-        guard !fritzHost.ip.isEmpty, !isLocalhostIP(fritzHost.ip) else {
-            log.debug("[FritzBox] skip localhost: \(fritzHost.name) (\(fritzHost.ip))")
-            return true
-        }
-        if routerIPs.contains(fritzHost.ip) {
-            log.debug("[FritzBox] skip router IP duplicate: \(fritzHost.name) (\(fritzHost.ip))")
-            return true
-        }
-        return false
-    }
-
-    private func findExistingHostIndex(for fritzHost: FritzBoxHost, ipToIdx: [String: Int]) -> Int? {
-        let isFritzMobile = isLikelyMobileFritzHostName(fritzHost.name.lowercased())
-        if let index = ipToIdx[fritzHost.ip] { return index }
-        return hosts.firstIndex { host in
-            if NetworkHostIdentity.matches(host, name: fritzHost.name, hostName: fritzHost.ip) { return true }
-            return isFritzMobile && isMobilePlaceholderHostName(host.name)
-        }
-    }
-
+    // MARK: - Update Router Details
     private func updateExistingHost(at index: Int, with fritzHost: FritzBoxHost) {
         if hosts[index].hostName.contains("@") || hosts[index].hostName.isEmpty {
             hosts[index].hostName = fritzHost.ip
             log.debug("[FritzBox] updated IP \(hosts[index].name) → \(fritzHost.ip)")
         }
         if hosts[index].rawMAC == nil && !fritzHost.mac.isEmpty { hosts[index].rawMAC = fritzHost.mac }
-        if !fritzHost.isActive { hosts[index].isOffline = true }
+        let sources = observations[hosts[index].id] ?? [:]
+        hosts[index].isOffline = !fritzHost.isActive && sources[.bonjour] == nil && sources[.ssdp] == nil && sources[.fing] == nil
         let existingName = hosts[index].name
         if isMobilePlaceholderHostName(existingName), !fritzHost.name.isEmpty {
             hosts[index].name = fritzHost.name
@@ -100,24 +62,6 @@ extension NetworkNeighborhoodProvider {
             }
             log.info("[FritzBox] renamed '\(existingName)' → '\(fritzHost.name)' (\(fritzHost.ip))")
         }
-    }
-
-    private func appendNewFritzHost(_ fritzHost: FritzBoxHost) {
-        addResolvedHost(
-            name: fritzHost.name,
-            hostName: fritzHost.ip,
-            port: 445,
-            serviceType: .smb,
-            isPrinter: false,
-            bonjourType: nil,
-            fritzMAC: fritzHost.mac,
-            isOffline: !fritzHost.isActive
-        )
-        log.info("[FritzBox] added '\(fritzHost.name)' ip=\(fritzHost.ip) active=\(fritzHost.isActive)")
-    }
-
-    private func isLikelyMobileFritzHostName(_ name: String) -> Bool {
-        name == "ipad" || name.hasPrefix("iphone") || name.contains("-iphone")
     }
 
     private func isMobilePlaceholderHostName(_ name: String) -> Bool {

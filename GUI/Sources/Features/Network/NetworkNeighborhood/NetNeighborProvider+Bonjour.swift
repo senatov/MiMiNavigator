@@ -28,40 +28,14 @@ extension NetworkNeighborhoodProvider: NetServiceBrowserDelegate {
         let name = service.name
         let senderType = service.type
         log.info("[Bonjour] found '\(name)' type=\(senderType)")
-        let isMobile = senderType == NetworkServiceCatalog.mobileType
-        let isPrinter = !isMobile && NetworkServiceCatalog.isPrinter(senderType)
-        let isGeneric = NetworkServiceCatalog.isGeneric(senderType)
-        let serviceType =
-            (isMobile || isPrinter || isGeneric)
-            ? nil
-            : NetworkServiceType.allCases.first { senderType.contains($0.rawValue) }
         let serviceReference = NetServiceReference(service)
+        let browserID = ObjectIdentifier(browser)
         MainActor.assumeIsolated {
-            guard self.isScanning else { return }
-            self.pendingServices.append(serviceReference.service)
-        }
-        service.delegate = self
-        service.resolve(withTimeout: 10.0)
-        Task { @MainActor in
-            guard self.isScanning else { return }
-            if isMobile, let mk = self.macKey(from: name) {
-                if self.hosts.contains(where: {
-                    self.macKey(from: $0.hostName) == mk || self.macKey(from: $0.name) == mk
-                }) {
-                    log.debug("[Bonjour] skip duplicate mobile MAC=\(mk)")
-                    return
-                }
-            }
-            let displayName = isMobile ? self.mobileDisplayName(from: name) : name
-            self.addResolvedHost(
-                name: displayName, hostName: name,
-                port: serviceType?.defaultPort ?? 0,
-                serviceType: serviceType,
-                isPrinter: isPrinter,
-                bonjourType: senderType,
-                isMobile: isMobile,
-                isGeneric: isGeneric
-            )
+            guard isScanning, browsers.contains(where: { ObjectIdentifier($0) == browserID }) else { return }
+            let pending = serviceReference.service
+            pendingServices.append(pending)
+            pending.delegate = self
+            pending.resolve(withTimeout: 10)
         }
     }
 
@@ -74,19 +48,16 @@ extension NetworkNeighborhoodProvider: NetServiceBrowserDelegate {
         return candidate
     }
 
-    nonisolated private func mobileDisplayName(from bonjourName: String) -> String {
-        if let at = bonjourName.firstIndex(of: "@") {
-            let mac = String(bonjourName[bonjourName.startIndex..<at])
-            return "iPhone / iPad (\(mac.suffix(11)))"
-        }
-        return "iPhone / iPad"
-    }
-
     nonisolated func netServiceBrowser(
         _ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool
     ) {
         let name = service.name
-        Task { @MainActor in self.removeHostByName(name) }
+        let type = service.type
+        let browserID = ObjectIdentifier(browser)
+        Task { @MainActor in
+            guard isScanning, browsers.contains(where: { ObjectIdentifier($0) == browserID }) else { return }
+            removeAdvertisement(name: name, type: type)
+        }
     }
 
     nonisolated func netServiceBrowserDidStopSearch(_ browser: NetServiceBrowser) {
@@ -107,7 +78,8 @@ extension NetworkNeighborhoodProvider: NetServiceDelegate {
     nonisolated func netServiceDidResolveAddress(_ sender: NetService) {
         let name = sender.name
         let hostName = sender.hostName ?? "(nil)"
-        let resolvedHostName = ipv4Address(from: sender.addresses) ?? hostName
+        let resolvedHostName = address(from: sender.addresses, family: AF_INET) ?? hostName
+        let ipv6 = address(from: sender.addresses, family: AF_INET6) ?? ""
         let port = sender.port
         let senderType = sender.type
         let senderID = ObjectIdentifier(sender)
@@ -120,6 +92,7 @@ extension NetworkNeighborhoodProvider: NetServiceDelegate {
             ? nil
             : NetworkServiceType.allCases.first { senderType.contains($0.rawValue) }
         Task { @MainActor in
+            guard isScanning, pendingServices.contains(where: { ObjectIdentifier($0) == senderID }) else { return }
             let displayName =
                 isMobile
                 ? self.refinedMobileName(hostName: resolvedHostName, rawName: name)
@@ -130,7 +103,7 @@ extension NetworkNeighborhoodProvider: NetServiceDelegate {
                 isPrinter: isPrinter,
                 bonjourType: senderType,
                 isMobile: isMobile,
-                isGeneric: isGeneric
+                isGeneric: isGeneric, details: ["Hostname": hostName, "IPv6": ipv6]
             )
             self.pendingServices.removeAll { ObjectIdentifier($0) == senderID }
         }
@@ -161,14 +134,14 @@ extension NetworkNeighborhoodProvider: NetServiceDelegate {
         return "iPhone / iPad (\(label))"
     }
 
-    // MARK: - IPv4 address from resolved Bonjour service
-    nonisolated private func ipv4Address(from addresses: [Data]?) -> String? {
+    // MARK: - Numeric address from resolved Bonjour service
+    nonisolated private func address(from addresses: [Data]?, family: Int32) -> String? {
         guard let addresses else { return nil }
         for addressData in addresses {
             let result = addressData.withUnsafeBytes { rawBuffer -> String? in
-                guard let baseAddress = rawBuffer.baseAddress else { return nil }
+                guard rawBuffer.count >= MemoryLayout<sockaddr>.size, let baseAddress = rawBuffer.baseAddress else { return nil }
                 let socketAddress = baseAddress.assumingMemoryBound(to: sockaddr.self)
-                guard socketAddress.pointee.sa_family == sa_family_t(AF_INET) else { return nil }
+                guard socketAddress.pointee.sa_family == sa_family_t(family) else { return nil }
                 var hostBuffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                 let status = getnameinfo(socketAddress, socklen_t(addressData.count), &hostBuffer, socklen_t(hostBuffer.count), nil, 0, NI_NUMERICHOST)
                 guard status == 0 else { return nil }

@@ -9,6 +9,7 @@ import SwiftUI
 struct LibreNMSDeviceSection: View {
     let ip: String
     let hostname: String
+    @Binding var observation: NetworkDeviceProfile.Observation?
     @State private var result: Result<MonitoredDevice?, Error>?
     @State private var isConfigured = false
 
@@ -41,6 +42,8 @@ struct LibreNMSDeviceSection: View {
                         Text("No matching device in LibreNMS.")
                     case .success(.some(let match)):
                         Text(match.status)
+                        if let os = match.device.os, !os.isEmpty { Text("OS: \(os)") }
+                        if let hardware = match.device.hardware, !hardware.isEmpty { Text(hardware) }
                         if let lastPolled = match.device.lastPolled, !lastPolled.isEmpty {
                             if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(lastPolled) {
                                 Text("Last polled: \(date.formatted(date: .abbreviated, time: .standard))")
@@ -67,6 +70,7 @@ struct LibreNMSDeviceSection: View {
 
     // MARK: - Load monitoring status
     private func load() async {
+        observation = nil
         result = nil
         isConfigured = false
         do {
@@ -74,7 +78,13 @@ struct LibreNMSDeviceSection: View {
             isConfigured = true
             let device = try await LibreNMSClient(configuration: configuration).device(ip: ip, hostname: hostname)
             try Task.checkCancellation()
-            result = .success(device.map { MonitoredDevice(device: $0, server: configuration.server) })
+            let match = device.map { MonitoredDevice(device: $0, server: configuration.server) }
+            if let match {
+                let fields = ["Status": match.status, "OS": match.device.os, "Hardware": match.device.hardware,
+                              "Last polled": match.device.lastPolled]
+                observation = .init(source: .monitoring, date: Date(), fields: fields.compactMapValues { $0 })
+            }
+            result = .success(match)
         } catch {
             guard !Task.isCancelled else { return }
             isConfigured = true

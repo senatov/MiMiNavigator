@@ -34,6 +34,10 @@ final class NetworkNeighborhoodCoordinator {
     // MARK: - Open
     func open() {
         log.debug(#function)
+        if let window, window.isVisible {
+            bringToFront()
+            return
+        }
         WindowReplacement.close(window)
         window = nil
         let contentView = NetworkNeighborhoodView(

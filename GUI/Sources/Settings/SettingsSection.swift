@@ -129,7 +129,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .archives:
             return "archive tools format zip tar gzip bzip xz compression level extract subfolder progress password encrypted keychain open browse default app repack confirm auto 7zip rar install"
         case .network:
-            return "timeout retry reconnect fing discovery local api port key password keychain sidebar connected servers"
+            return "timeout retry reconnect fing discovery cache offline history bonjour fritzbox local api port key password keychain sidebar connected servers"
         case .cloudLink:
             return "google client secret refresh token dropbox oauth tinyurl api token credentials save reload clear reveal keychain"
         case .diffTool:

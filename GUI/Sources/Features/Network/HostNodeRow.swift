@@ -14,6 +14,7 @@ import NetworkKit
 
 struct HostNodeRow: View {
     let host: NetworkHost
+    let profile: NetworkDeviceProfile
     let isExpanded: Bool
     let onToggle: () -> Void
     let onOpenWebUI: () -> Void
@@ -21,16 +22,19 @@ struct HostNodeRow: View {
     @State private var isHovered = false
     @State private var showInfoPopup = false
 
-    private var showsConfigButton: Bool {
-        host.webUIURL == nil && host.deviceClass.isMobile
-    }
-
     var body: some View {
         HStack(spacing: 0) {
-            chevron
-            deviceIcon
-            nameStack
-            Spacer()
+            HStack(spacing: 0) {
+                chevron
+                deviceIcon
+                nameStack
+                Spacer()
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if host.canShowShares { withAnimation(.easeInOut(duration: 0.15)) { onToggle() } }
+                else { showInfoPopup = true }
+            }
             actionButtons
         }
         .padding(.horizontal, 10)
@@ -41,10 +45,6 @@ struct HostNodeRow: View {
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .keyboardFocusable()
         .onHover { isHovered = $0 }
-        .onTapGesture {
-            guard host.isExpandable else { return }
-            withAnimation(.easeInOut(duration: 0.15)) { onToggle() }
-        }
         .onKeyPress(.return) {
             activateFocusedRow()
         }
@@ -54,7 +54,7 @@ struct HostNodeRow: View {
     }
 
     private func activateFocusedRow() -> KeyPress.Result {
-        guard host.isExpandable else { return .ignored }
+        guard host.canShowShares else { showInfoPopup = true; return .handled }
         withAnimation(.easeInOut(duration: 0.15)) { onToggle() }
         return .handled
     }
@@ -65,11 +65,11 @@ struct HostNodeRow: View {
 
     private var chevron: some View {
         Group {
-            if host.isExpandable {
+            if host.canShowShares {
                 Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                     .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                     .frame(width: 20).contentShape(Rectangle())
-                    .onTapGesture { withAnimation(.easeInOut(duration: 0.15)) { onToggle() } }
+
             } else {
                 Spacer().frame(width: 20)
             }
@@ -81,7 +81,7 @@ struct HostNodeRow: View {
     // MARK: - Device icon
 
     private var deviceIcon: some View {
-        Image(systemName: host.systemIconName)
+        Image(systemName: host.profileSymbol)
             .font(.system(size: 16))
             .foregroundStyle(iconColor)
             .frame(width: 24)
@@ -93,7 +93,7 @@ struct HostNodeRow: View {
 
     private var nameStack: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(host.hostDisplayName)
+            Text(profile.name)
                 .font(.callout).lineLimit(1)
             if !secondaryDetails.isEmpty {
                 Text(secondaryDetails).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -103,7 +103,7 @@ struct HostNodeRow: View {
     }
 
     private var secondaryDetails: String {
-        [resolvedIP, host.manufacturer ?? "", host.modelName ?? ""]
+        [profile.status, resolvedIP, host.manufacturer ?? "", host.modelName ?? ""]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }
@@ -143,16 +143,7 @@ struct HostNodeRow: View {
             if host.webUIURL != nil {
                 DownToolbarButtonView(title: "Web UI", systemImage: "safari", iconTint: webUIColor, action: onOpenWebUI)
             }
-            if showsConfigButton {
-                DownToolbarButtonView(title: "Config", systemImage: "gearshape", iconTint: .teal) {
-                    showInfoPopup.toggle()
-                }
-                .help("Device configuration")
-                .popover(isPresented: $showInfoPopup, arrowEdge: .trailing) {
-                    NetworkDeviceInfoPopup(host: host)
-                }
-            }
-            if host.webUIURL == nil && !host.deviceLabel.isEmpty && !showsConfigButton {
+            if host.webUIURL == nil && !host.deviceLabel.isEmpty {
                 Text(host.deviceLabel)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -168,18 +159,20 @@ struct HostNodeRow: View {
                             .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8)
                     }
             }
-            if isHovered && !showsConfigButton {
-                Button { showInfoPopup.toggle() } label: {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 17, weight: .light))
-                        .foregroundStyle(.blue)
-                        .frame(width: 18, height: 18)
-                }
-                .buttonStyle(DownToolbarGlassButtonStyle(isHovered: isHovered, horizontalPadding: 7, verticalPadding: 7, raised: true))
-                .help("Device info")
-                .popover(isPresented: $showInfoPopup, arrowEdge: .trailing) {
-                    NetworkDeviceInfoPopup(host: host)
-                }
+            Button { showInfoPopup.toggle() } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 17, weight: .light))
+                    .foregroundStyle(.blue)
+                    .frame(width: 18, height: 18)
+            }
+            .buttonStyle(DownToolbarGlassButtonStyle(isHovered: isHovered, horizontalPadding: 7, verticalPadding: 7, raised: true))
+            .accessibilityLabel("Device information for \(profile.name)")
+            .help("Device information")
+            .popover(isPresented: $showInfoPopup, arrowEdge: .trailing) {
+                NetworkDeviceInfoPopup(host: host, profile: profile, connect: {
+                    showInfoPopup = false
+                    if !isExpanded { onToggle() }
+                })
             }
         }
         .padding(.trailing, 6)

@@ -200,3 +200,57 @@ final class DirectoryTreeTests: XCTestCase {
         }
     }
 }
+
+// MARK: - Device Profile Tests
+@MainActor
+final class DeviceProfileTests: XCTestCase {
+    // MARK: - Separate Identically Named Devices
+    func testRouterMergeAndSources() throws {
+        let provider = NetworkNeighborhoodProvider.shared
+        let saved = provider.hosts
+        let observations = provider.observations
+        defer { provider.hosts = saved; provider.observations = observations }
+        provider.hosts = []
+        provider.addResolvedHost(name: "Workstation", hostName: "192.0.2.10", port: 0, serviceType: nil, isPrinter: false)
+        provider.mergeFritzHosts([
+            FritzBoxHost(name: "Alpha", ip: "192.0.2.11", mac: "", isActive: true, interfaceType: "Ethernet"),
+            FritzBoxHost(name: "Workstation", ip: "192.0.2.10", mac: "02:00:00:00:00:01", isActive: false, interfaceType: "Ethernet"),
+            FritzBoxHost(name: "Workstation", ip: "192.0.2.12", mac: "", isActive: false, interfaceType: "Ethernet")
+        ])
+        XCTAssertEqual(provider.hosts.count, 3)
+        let host = try XCTUnwrap(provider.hosts.first { $0.hostName == "192.0.2.10" })
+        XCTAssertEqual(host.rawMAC, "02:00:00:00:00:01")
+        let profile = provider.profile(for: host)
+        XCTAssertEqual(profile.status, "Online")
+        XCTAssertTrue(profile.text.contains("FRITZ!Box"))
+        XCTAssertTrue(profile.text.contains("Bonjour"))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        XCTAssertEqual(try decoder.decode(NetworkDeviceProfile.self, from: profile.json()).name, profile.name)
+    }
+
+    // MARK: - No Credentials in Connection History
+    func testVisitExcludesCredentials() throws {
+        let url = try XCTUnwrap(URL(string: "sftp://sample:secret@example.invalid/folder?token=hidden"))
+        let visit = try XCTUnwrap(NetworkVisit(url))
+        XCTAssertEqual(visit.path, "/folder")
+        XCTAssertEqual(visit.host, "example.invalid")
+        let data = String(decoding: try JSONEncoder().encode(visit), as: UTF8.self)
+        for value in ["sample", "secret", "token", "hidden"] { XCTAssertFalse(data.contains(value)) }
+    }
+
+    // MARK: - Local XML Inventory
+    func testInventoryRequiresMatchingIdentity() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let xml = """
+        <nmaprun><host><address addrtype="ipv4" addr="192.0.2.15"/>
+        <address addrtype="mac" addr="02:00:00:00:00:01" vendor="Example"/></host></nmaprun>
+        """
+        try Data(xml.utf8).write(to: url)
+        let match = try await DeviceInventory.read(url, address: "192.0.2.15", mac: nil)
+        XCTAssertEqual(match?.fields["Manufacturer"], "Example")
+        let mismatch = try await DeviceInventory.read(url, address: "192.0.2.15", mac: "02:00:00:00:00:02")
+        XCTAssertNil(mismatch)
+    }
+}

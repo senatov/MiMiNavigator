@@ -5,10 +5,10 @@
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Tree-style Network Neighborhood — Bonjour + FritzBox TR-064 discovery.
 //   - NSPanel via NetworkNeighborhoodCoordinator (movable, resizable, persists position)
-//   - Web UI button for ANY device with responding HTTP port (23 ports probed)
+//   - Web UI action for devices with a known URL
 //   - mediaBox (Enigma2/OpenPLi/Kodi): icon=tv/red, Web UI plus optional SMB shares
 //   - Right-click context menu: copy name / IP / Web URL / MAC / mount URL
-//   - Offline hosts hidden; Sign In only for expandable non-mobile non-router hosts
+//   - Offline visibility follows Settings > Network > Discovery.
 
 import SwiftUI
 import NetworkKit
@@ -20,6 +20,8 @@ struct NetworkNeighborhoodView: View {
     var onNavigate: ((URL) -> Void)?
     var onDismiss: (() -> Void)?
 
+    @AppStorage("network.showOffline") private var showOffline = false
+    @State private var shareTasks: [UUID: Task<Void, Never>] = [:]
     @State private var expanded: Set<NetworkHost.ID> = []
     @State var authTarget: NetworkHost? = nil
 
@@ -59,9 +61,9 @@ struct NetworkNeighborhoodView: View {
         }
     }
 
-    // MARK: - Only online hosts
+    // MARK: - Visible Hosts
     private var visibleHosts: [NetworkHost] {
-        sortedHosts(provider.hosts.filter { !$0.isOffline })
+        sortedHosts(provider.displayHosts.filter { showOffline || !$0.isOffline })
     }
 
     private var shouldShowEmptyState: Bool {
@@ -182,14 +184,18 @@ struct NetworkNeighborhoodView: View {
         .contentShape(RoundedRectangle(cornerRadius: Layout.outerCornerRadius, style: .continuous))
         .inAppNoticeHost(scope: .networkNeighborhood)
         .onAppear {
-            Task { @MainActor in provider.startDiscovery() }
+            provider.startDiscovery()
         }
-        .onDisappear { provider.stopDiscovery() }
+        .onDisappear {
+            shareTasks.values.forEach { $0.cancel() }
+            shareTasks.removeAll()
+            provider.stopDiscovery()
+        }
         .onKeyPress(.escape) { onDismiss?(); return .handled }
         .sheet(item: $authTarget) { host in
             NetworkAuthSheet(host: host) {
                 authTarget = nil
-                Task { await provider.retryFetchShares(for: host.id) }
+                shareTasks[host.id] = Task { await provider.retryFetchShares(for: host.id) }
             } onCancel: { authTarget = nil }
         }
     }
@@ -217,6 +223,9 @@ struct NetworkNeighborhoodView: View {
                 }
             } else {
                 Button {
+                    shareTasks.values.forEach { $0.cancel() }
+                    shareTasks.removeAll()
+                    expanded.removeAll()
                     provider.startDiscovery()
                 } label: {
                     Image(systemName: "arrow.clockwise")
@@ -336,12 +345,14 @@ struct NetworkNeighborhoodView: View {
     private func hostRow(_ host: NetworkHost) -> some View {
         HostNodeRow(
             host: host,
+            profile: provider.profile(for: host),
             isExpanded: expanded.contains(host.id),
             onToggle: { toggle(host) },
             onOpenWebUI: {
                 if let url = host.webUIURL { NSWorkspace.shared.open(url) }
             }
         )
+        .disabled(provider.cachedIDs.contains(host.id))
         .contextMenu {
             hostContextMenu(host)
         }
@@ -360,10 +371,10 @@ struct NetworkNeighborhoodView: View {
 
     private func expandHost(_ host: NetworkHost) {
         expanded.insert(host.id)
-        Task {
+        shareTasks[host.id] = Task {
             await provider.fetchShares(for: host.id)
 
-            guard let refreshedHost = provider.hosts.first(where: { $0.id == host.id }) else { return }
+            guard !Task.isCancelled, expanded.contains(host.id), let refreshedHost = provider.hosts.first(where: { $0.id == host.id }) else { return }
             guard shouldAutoPromptForAuthentication(for: refreshedHost) else { return }
 
             log.info("[Network] opening auth sheet after share lookup for '\(refreshedHost.name)' state=\(refreshedHost.shareLoadState.rawValue)")
@@ -373,10 +384,11 @@ struct NetworkNeighborhoodView: View {
 
     // MARK: - Expand toggle
     private func toggle(_ host: NetworkHost) {
-        guard host.isExpandable else { return }
+        guard host.canShowShares else { return }
 
         if expanded.contains(host.id) {
             expanded.remove(host.id)
+            shareTasks.removeValue(forKey: host.id)?.cancel()
             return
         }
 

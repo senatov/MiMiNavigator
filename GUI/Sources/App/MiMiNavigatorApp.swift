@@ -179,6 +179,7 @@ struct MiMiNavigatorApp: App {
     private func connectMountedShare(_ url: URL, for side: FavPanelSide) async {
         do {
             let mountedURL = try await SMBMounter.shared.mountShareResult(url)
+            NetworkVisit.record(url)
             await navigatePanel(to: mountedURL, for: side)
         } catch {
             log.error("[SMB] mount failed host='\(url.host ?? "")' path='\(url.path)' error='\(error.localizedDescription)'")
@@ -209,6 +210,7 @@ struct MiMiNavigatorApp: App {
 
         do {
             let mountedURL = try await SMBMounter.shared.mountShareResult(shareURL)
+            NetworkVisit.record(shareURL)
             await navigatePanel(to: mountedURL, for: side)
             NetworkNeighborhoodCoordinator.shared.close()
         } catch {

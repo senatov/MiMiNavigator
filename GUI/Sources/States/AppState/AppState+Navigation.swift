@@ -224,6 +224,7 @@ extension AppState {
             await synchronizeArchiveState(for: target, on: panel)
             self[panel: panel].listingFailure = nil
             updatePath(remoteURL, for: panel)
+            NetworkVisit.record(remoteURL)
             if panel == .left { displayedLeftFiles = sorted } else { displayedRightFiles = sorted }
             setSelectedFile(firstRealFile(in: sorted), for: panel)
             log.info("[Navigate] \(panel): remote SUCCESS, \(sorted.count) files")

@@ -17,10 +17,12 @@ struct LibreNMSClient {
         let status: Int?
         let disabled: Int?
         let lastPolled: String?
+        let os: String?
+        let hardware: String?
 
         private enum CodingKeys: String, CodingKey {
             case deviceID = "device_id"
-            case hostname, status, disabled
+            case hostname, status, disabled, os, hardware
             case lastPolled = "last_polled"
         }
 
@@ -31,6 +33,8 @@ struct LibreNMSClient {
             deviceID = Self.integer(.deviceID, in: fields)
             status = Self.integer(.status, in: fields)
             disabled = Self.integer(.disabled, in: fields)
+            os = try? fields.decode(String.self, forKey: .os)
+            hardware = try? fields.decode(String.self, forKey: .hardware)
             lastPolled = try fields.decodeIfPresent(String.self, forKey: .lastPolled)
         }
 

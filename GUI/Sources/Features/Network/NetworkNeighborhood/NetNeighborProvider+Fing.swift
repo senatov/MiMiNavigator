@@ -39,6 +39,8 @@ extension NetworkNeighborhoodProvider {
 
     // MARK: - Update Host
     private func updateFingHost(at index: Int, device: FingDevice, ip: String, normalizedMAC: String?) {
+        observe(.fing, host: hosts[index], fields: ["IP": ip, "Manufacturer": device.make ?? "", "Model": device.model ?? "", "MAC": normalizedMAC ?? ""])
+        hosts[index].isOffline = false
         if hosts[index].hostName.isEmpty || hosts[index].hostName == "(nil)" || hosts[index].hostName.contains("@") {
             hosts[index].hostName = ip
         }
@@ -63,7 +65,7 @@ extension NetworkNeighborhoodProvider {
             serviceType: nil,
             isPrinter: fingDeviceClass(device) == .printer,
             isGeneric: true,
-            fritzMAC: normalizedMAC
+            fritzMAC: normalizedMAC, source: .fing
         )
         guard let index = hosts.firstIndex(where: { $0.hostName == ip }) else { return }
         updateFingHost(at: index, device: device, ip: ip, normalizedMAC: normalizedMAC)
