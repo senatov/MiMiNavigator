@@ -86,7 +86,7 @@ enum FileAction: String, CaseIterable, Identifiable {
         switch self {
         case .open: return "arrow.up.doc"
         case .openWith: return "arrow.up.right.square"
-        case .openInNewTab: return "plus.square.on.square"
+        case .openInNewTab: return "plus.square"
         case .openOnOtherPanel: return DirectoryAction.openOnOtherPanel.systemImage
         case .browseContents: return "folder.badge.gearshape"
         case .viewLister: return "eye"

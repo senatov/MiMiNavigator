@@ -29,14 +29,14 @@ struct PasteSpecialMenu: View {
         let image = board.availableType(from: [.png, .tiff]) != nil
         if directory.isFileURL && state.pathURL(for: panel) == directory && !state.isRemotePanel(panel)
             && !state.archiveState(for: panel).isInsideArchive && (text || image) {
-            Menu("Paste Special", systemImage: "doc.on.clipboard") {
+            Menu(contextTitle: "Paste Special", systemImage: "clipboard.fill") {
                 if text {
-                    Button("Plain Text File…") { paste(name: "Clipboard.txt") }
-                    Button("Markdown File…") { paste(name: "Clipboard.md") }
+                    Button(contextTitle: "Plain Text File…", systemImage: "doc.plaintext") { paste(name: "Clipboard.txt") }
+                    Button(contextTitle: "Markdown File…", systemImage: "text.alignleft") { paste(name: "Clipboard.md") }
                 }
                 if image {
-                    Button("PNG Image…") { paste(name: "Clipboard.png", image: .png) }
-                    Button("JPEG Image…") { paste(name: "Clipboard.jpg", image: .jpeg) }
+                    Button(contextTitle: "PNG Image…", systemImage: "photo") { paste(name: "Clipboard.png", image: .png) }
+                    Button(contextTitle: "JPEG Image…", systemImage: "photo.fill") { paste(name: "Clipboard.jpg", image: .jpeg) }
                 }
             }
         }

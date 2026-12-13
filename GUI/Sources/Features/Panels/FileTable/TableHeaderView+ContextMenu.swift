@@ -35,7 +35,7 @@ extension TableHeaderView {
                         }
                     }
                 )) {
-                    ContextMenuLabel(spec.id.title, systemImage: "rectangle.split.3x1")
+                    ContextMenuLabel(spec.id.title, systemImage: spec.id.menuSymbol)
                 }
             }
         }
@@ -58,4 +58,23 @@ extension TableHeaderView {
         }
     }
 
+}
+
+// MARK: - Column Menu Symbols
+private extension ColumnID {
+    var menuSymbol: String {
+        switch self {
+        case .name: "textformat"
+        case .dateModified: "calendar"
+        case .dateCreated: "calendar.badge.plus"
+        case .dateLastOpened: "clock"
+        case .dateAdded: "calendar.badge.clock"
+        case .size: "externaldrive"
+        case .kind: "doc"
+        case .finderVersion: "number.square"
+        case .finderComment: "text.bubble"
+        case .finderTags: "tag"
+        case .permissions, .owner, .childCount, .group: icon ?? "rectangle.split.3x1"
+        }
+    }
 }

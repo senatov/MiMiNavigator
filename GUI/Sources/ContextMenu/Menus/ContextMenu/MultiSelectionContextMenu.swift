@@ -34,7 +34,7 @@ struct MultiSelectionContextMenu: View {
         menuButton(.compress)
         menuButton(.share)
         Divider()
-        Menu("Open Location", systemImage: "folder") {
+        Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.revealInFinder)
             menuButton(.console)
         }

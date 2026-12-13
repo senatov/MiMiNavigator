@@ -72,7 +72,7 @@ extension FinderSidebarView {
             log.info("[FinderSidebar] context open title='\(item.title)' target='\(item.identityKey)'")
             handle(item)
         } label: {
-            ContextMenuLabel("Open", systemImage: "folder")
+            ContextMenuLabel("Open", systemImage: "folder.fill")
         }
         Button {
             openConsole(for: item)

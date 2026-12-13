@@ -51,7 +51,7 @@ struct FileItemContextMenu: View {
             }
         }
         if showsPhotoMetadataAction && !appState.archiveState(for: panelSide).isInsideArchive && files.contains(where: PhotoMetadataUpdate.supports) {
-            Button("Apply Photo Metadata", systemImage: "calendar.badge.clock") {
+            Button(contextTitle: "Apply Photo Metadata", systemImage: "calendar.badge.clock") {
                 PhotoMetadataUpdate.shared.apply(to: files, on: panelSide, appState: appState)
             }
             .disabled(PhotoMetadataUpdate.shared.isRunning)

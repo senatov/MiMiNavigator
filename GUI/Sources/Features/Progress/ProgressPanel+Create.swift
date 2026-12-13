@@ -117,7 +117,8 @@ extension ProgressPanel {
         textView.frame = NSRect(origin: .zero, size: scrollView.contentSize)
         textView.configureForProgressLog(insets: Layout.logInset, linePadding: Layout.logLinePadding)
         let menu = NSMenu()
-        menu.addItem(withTitle: "Copy All", action: #selector(copyAll), keyEquivalent: "")
+        let copyItem = menu.addItem(withTitle: "Copy All", action: #selector(copyAll), keyEquivalent: "")
+        copyItem.image = ContextMenuIcon.image("doc.on.doc")
         textView.menu = menu
         scrollView.documentView = textView
         containerView.addSubview(scrollView)

@@ -26,7 +26,7 @@ struct DirectoryContextMenu: View {
         menuButton(.openOnOtherPanel)
         menuButton(.viewLister)
         Divider()
-        Menu("Open Location", systemImage: "folder") {
+        Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.openInFinder)
             menuButton(.openInTerminal)
         }
@@ -110,7 +110,7 @@ struct DirectoryContextMenu: View {
             Divider()
             menuButton(.delete)
         } label: {
-            ContextMenuLabel("Folder Operations", systemImage: "square.stack")
+            ContextMenuLabel("Folder Operations", systemImage: "folder.fill.badge.gearshape")
         }
     }
 }

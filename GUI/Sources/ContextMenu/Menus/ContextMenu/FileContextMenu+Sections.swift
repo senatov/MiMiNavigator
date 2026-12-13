@@ -25,7 +25,7 @@ extension FileContextMenu {
         archiveSourceIndicator
         mediaSection
         Divider()
-        Menu("Open Location", systemImage: "folder") {
+        Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.openInNewTab)
             menuButton(.revealInFinder)
             menuButton(.console)

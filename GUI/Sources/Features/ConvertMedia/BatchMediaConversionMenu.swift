@@ -11,9 +11,9 @@ struct BatchMediaConversionMenu: View {
     var body: some View {
         let presets = Self.presets(for: files)
         if !presets.isEmpty {
-            Menu("Convert Selected Media…", systemImage: "arrow.triangle.2.circlepath") {
+            Menu(contextTitle: "Convert Selected Media…", systemImage: "arrow.triangle.2.circlepath") {
                 ForEach(presets) { preset in
-                    Button(preset.targetFormat.displayName, systemImage: preset.systemImage) {
+                    Button(contextTitle: preset.targetFormat.displayName, systemImage: preset.systemImage) {
                         Task {
                             await CntMenuCoord.shared.performBatchMediaConversion(files: files, preset: preset, appState: appState)
                         }
