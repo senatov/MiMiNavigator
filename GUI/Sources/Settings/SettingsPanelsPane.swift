@@ -41,24 +41,61 @@ struct SettingsPanelsPane: View {
         )
     }
 
+    // MARK: - Paired Row and Icon Sizes
+    private var rowDensityBinding: Binding<String> {
+        Binding(get: { prefs.snapshot.rowDensity }, set: { value in
+            guard let density = FilePanelStyle.RowDensity(rawValue: value) else { return }
+            var snapshot = prefs.snapshot
+            snapshot.rowDensity = value
+            snapshot.iconSize = density.preferredIcon
+            prefs.snapshot = snapshot
+        })
+    }
+
+    // MARK: - Fit Explicit Icon Choice
+    private var iconSizeBinding: Binding<String> {
+        Binding(get: { prefs.snapshot.iconSize }, set: { value in
+            var snapshot = prefs.snapshot
+            snapshot.iconSize = value
+            if value == "large", FilePanelStyle.baseRowHeight < 26 {
+                snapshot.rowDensity = "relaxed"
+            } else if value == "medium", FilePanelStyle.baseRowHeight < 22 {
+                snapshot.rowDensity = "normal"
+            }
+            prefs.snapshot = snapshot
+        })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
 
             // ── Row density ──────────────────────────────────
             SettingsGroupBox {
                 VStack(spacing: 0) {
-                    SettingsRow(label: "Row height:", help: "Height of each row in the file list. Compact = dense list, Spacious = more breathing room.") {
-                        Picker("", selection: prefBinding(\.rowDensity)) {
+                    SettingsRow(label: "Row height:", help: "Row height in List and Tree views. Each height selects a matching icon size.") {
+                        Picker("", selection: rowDensityBinding) {
                             ForEach(FilePanelStyle.RowDensity.allCases, id: \.rawValue) { d in
                                 Text(d.label).tag(d.rawValue)
                             }
                         }
                         .labelsHidden()
                         .frame(width: 200)
-                        .onChange(of: prefs.snapshot.rowDensity) { _, _ in
-                            // panels pick up new height on next layout pass
-                        }
                     }
+                    Divider().padding(.leading, 0)
+
+                    SettingsRow(label: "Icon size:", help: "Larger icons increase row height if needed. Icons are rendered for the current display.") {
+                        Picker("", selection: iconSizeBinding) {
+                            Text("16 pt").tag("small")
+                            Text("20 pt").tag("medium")
+                            Text("24 pt").tag("large")
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 220)
+                    }
+                    Text("Row height sets the icon size in List and Tree views. Larger icons raise the row height if needed.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .padding(.bottom, 10)
                 }
             }
             // ── Files display ───────────────────────────────
@@ -74,8 +111,8 @@ struct SettingsPanelsPane: View {
                             .toggleStyle(.checkbox)
                     }
                     Divider()
-                    SettingsRow(label: "Icons:", help: "Show file and folder icons in list view") {
-                        Toggle("Show icons in file list", isOn: prefBinding(\.showIcons))
+                    SettingsRow(label: "Icons:", help: "Show file and folder icons in List and Tree views") {
+                        Toggle("Show icons in List and Tree views", isOn: prefBinding(\.showIcons))
                             .toggleStyle(.checkbox)
                     }
                     Divider()

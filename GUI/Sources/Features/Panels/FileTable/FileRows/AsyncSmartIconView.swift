@@ -17,7 +17,9 @@ struct AsyncSmartIconView: View {
     private struct IconKey: Equatable {
         let url: URL
         let size: CGFloat
+        let scale: CGFloat
     }
+    @Environment(\.displayScale) private var displayScale
     let file: CustomFile
     @State private var icon: NSImage?
     var body: some View {
@@ -26,7 +28,7 @@ struct AsyncSmartIconView: View {
                 if let icon {
                     Image(nsImage: icon).resizable().scaledToFit()
                 } else {
-                    Image(systemName: "doc")
+                    Image(systemName: file.isDirectory ? "folder.fill" : "doc")
                         .symbolRenderingMode(.hierarchical)
                 }
             }
@@ -35,16 +37,17 @@ struct AsyncSmartIconView: View {
                 lockOverlay
             }
         }
-        .task(id: IconKey(url: file.urlValue, size: DesignTokens.Row.iconSize)) {
+        .task(id: IconKey(url: file.urlValue, size: DesignTokens.Row.iconSize, scale: displayScale)) {
             let iconSize = DesignTokens.Row.iconSize
-            icon = SmartIconService.icon(for: file, size: iconSize)
+            icon = SmartIconService.icon(for: file, size: iconSize, displayScale: displayScale)
             let url = file.urlValue
+            guard url.isFileURL else { return }
             let isDirectory = file.isDirectory
             let content = await Task.detached(priority: .utility) {
                 IconContentInspection.inspect(url: url, isDirectory: isDirectory)
             }.value
             guard !Task.isCancelled else { return }
-            icon = SmartIconService.icon(for: file, content: content, size: iconSize)
+            icon = SmartIconService.icon(for: file, content: content, size: iconSize, displayScale: displayScale)
         }
     }
 

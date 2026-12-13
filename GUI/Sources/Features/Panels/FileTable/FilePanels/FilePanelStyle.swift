@@ -45,6 +45,13 @@ enum FilePanelStyle {
                 case .spacious: return 34
             }
         }
+        var preferredIcon: String {
+            switch self {
+            case .compact: "small"
+            case .normal: "medium"
+            case .relaxed, .spacious: "large"
+            }
+        }
         var label: String {
             switch self {
                 case .compact: return "Compact (18 pt)"
@@ -55,16 +62,16 @@ enum FilePanelStyle {
         }
     }
 
-    /// Base row height resolved from MiMiDefaults density setting
+    /// Use the same observable preference as the Settings picker.
     @MainActor
-    private static var baseRowHeight: CGFloat {
-        let raw = MiMiDefaults.shared.string(forKey: "settings.panels.rowDensity") ?? "normal"
+    static var baseRowHeight: CGFloat {
+        let raw = UserPreferences.shared.snapshot.rowDensity
         return (RowDensity(rawValue: raw) ?? .normal).baseHeight
     }
 
     /// Icon size - scaled by InterfaceScaleStore
-    @MainActor static var iconSize: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(baseIconSize)) }
+    @MainActor static var iconSize: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(min(baseIconSize, baseRowHeight - 2))) }
 
     /// Row height - scaled by InterfaceScaleStore
-    @MainActor static var rowHeight: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(max(baseRowHeight, baseIconSize + 2))) }
+    @MainActor static var rowHeight: CGFloat { pixelSnapped(InterfaceScaleStore.shared.scaled(baseRowHeight)) }
 }

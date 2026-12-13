@@ -56,7 +56,7 @@ extension FilePanelView {
             if TableHeaderStyle.showsColumnHeaders { tableHeaderSection }
             DirectoryTreeView(
                 files: files,
-                selectedID: selectedIDBinding,
+                selectedID: selectedIDBinding.wrappedValue,
                 panelSide: viewModel.panelSide,
                 layout: columnLayout,
                 onSelect: { file in viewModel.select(file) },
@@ -72,7 +72,6 @@ extension FilePanelView {
         .padding(.trailing, ScrollBarConfig.trailingPadding)
         .clipped()
         .modifier(panelDropTargetModifier)
-        .onAppear(perform: registerNonListKeyboardCallbacks)
     }
 
     var fileTableSection: some View {
@@ -118,7 +117,7 @@ extension FilePanelView {
 
     // MARK: - Non-list Keyboard Navigation
     func registerNonListKeyboardCallbacks() {
-        guard currentMode != .list else { return }
+        guard currentMode == .thumbnail else { return }
         appState.navigationCallbacks[viewModel.panelSide] = PanelNavigationCallbacks(
             moveUp: { [self] in selectRelative(-1) },
             moveDown: { [self] in selectRelative(1) },

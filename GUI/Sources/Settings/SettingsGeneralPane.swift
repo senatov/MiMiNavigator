@@ -180,18 +180,6 @@ struct SettingsGeneralPane: View {
                         }
                     }
 
-                    Divider().padding(.leading, 0)
-
-                    SettingsRow(label: "Icon size:", help: "List and tree icons at 100% scale. Rows expand to fit the icon.") {
-                        Picker("", selection: prefBinding(\.iconSize)) {
-                            Text("16 pt").tag("small")
-                            Text("20 pt").tag("medium")
-                            Text("24 pt").tag("large")
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(maxWidth: 220)
-                    }
                 }
             }
 

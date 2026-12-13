@@ -19,7 +19,8 @@ struct DirectoryTreeRow: View {
     let isExpanded: Bool
     let isSelected: Bool
     let isMarked: Bool
-    let isEmptyDirectory: Bool
+    let readError: String?
+    let isEmpty: Bool
     let isExpandableDirectory: Bool
     let isLoadingSubtree: Bool
     let panelSide: FavPanelSide
@@ -34,18 +35,25 @@ struct DirectoryTreeRow: View {
     // MARK: - Body
     var body: some View {
         HStack(spacing: 0) {
-            nameCell
-            ForEach(layout.fixedColumns.indices, id: \.self) { index in
-                let spec = layout.fixedColumns[index]
-                dividerSpacer
-                fixedCell(spec)
+            disclosure
+                .frame(width: 20, height: FilePanelStyle.rowHeight)
+                .padding(.leading, indent)
+            HStack(spacing: 0) {
+                nameView
+                    .frame(width: nameWidth, alignment: .leading)
+                    .clipped()
+                    .padding(.horizontal, 4)
+                FileRowMetadataColumnsView(file: file, layout: layout, isParentEntry: file.isParentEntry,
+                                           colorStore: colors, showSizeInKB: preferences.snapshot.showSizeInKB)
             }
+            .frame(height: FilePanelStyle.rowHeight)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2, perform: onDoubleClick)
+            .simultaneousGesture(TapGesture().onEnded { handleSingleClick() })
         }
         .frame(height: FilePanelStyle.rowHeight)
         .background(rowBackground)
         .contentShape(Rectangle())
-        .onTapGesture(count: 2, perform: onDoubleClick)
-        .simultaneousGesture(TapGesture(count: 1).onEnded { handleSingleClick() })
         .contextMenu {
             FileItemContextMenu(file: file, panelSide: panelSide)
         }
@@ -56,22 +64,12 @@ struct DirectoryTreeRow: View {
         }
     }
 
-    // MARK: - Cells
-    private var nameCell: some View {
-        HStack(spacing: 4) {
-            Color.clear.frame(width: CGFloat(depth) * 16)
-            disclosureControl
-            Image(nsImage: NSWorkspace.shared.icon(forFile: file.urlValue.path))
-                .resizable()
-                .frame(width: FilePanelStyle.iconSize, height: FilePanelStyle.iconSize)
-                .opacity(isEmptyDirectory ? 0.55 : 1)
-            nameView
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 4)
-        .frame(width: layout.nameWidth, alignment: .leading)
-        .clipped()
+    private let colors = ColorThemeStore.shared
+    private var isDirectory: Bool { isExpandableDirectory }
+    private var indent: CGFloat {
+        min(CGFloat(depth) * 16, max(0, layout.nameWidth - FilePanelStyle.iconSize - 72))
     }
+    private var nameWidth: CGFloat { max(0, layout.nameWidth - indent - 20) }
 
     // MARK: - Name View
     @ViewBuilder
@@ -80,146 +78,76 @@ struct DirectoryTreeRow: View {
             InlineRenameField(
                 text: Bindable(appState.inlineRename).editedName,
                 originalName: appState.inlineRename.originalName,
-                nameWidth: inlineRenameWidth,
+                nameWidth: nameWidth,
                 preservesExtension: !isDirectory,
                 onCommit: { commitInlineRename() },
                 onCancel: { appState.inlineRename.cancel() }
             )
         } else {
-            Text(file.nameStr)
-                .font(.system(size: 13))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .foregroundStyle(nameForegroundStyle)
+            FileRowView(file: file, isSelected: isSelected, isActivePanel: appState.focusedPanel == panelSide, isMarked: isMarked)
+                .help(readError ?? file.nameStr)
         }
     }
 
-    // MARK: - Inline Rename Width
-    private var inlineRenameWidth: CGFloat {
-        max(0, layout.nameWidth - CGFloat(depth) * 16 - 32 - FilePanelStyle.iconSize)
-    }
-
-    // MARK: - Commit Inline Rename
+    // MARK: - Commit Rename
     private func commitInlineRename() {
         InlineRenameCommitter.commit(file: file, panel: panelSide, appState: appState)
     }
 
+    // MARK: - Disclosure
     @ViewBuilder
-    private var disclosureControl: some View {
+    private var disclosure: some View {
         if isLoadingSubtree {
-            ProgressView()
-                .controlSize(.mini)
-                .scaleEffect(0.55)
-                .frame(width: 12, height: 16)
-        } else {
-            Button(action: handleDisclosureClick) {
-                Image(systemName: disclosureIcon)
-                    .font(.system(size: 9, weight: .medium))
-                    .frame(width: 12, height: 16)
+            ProgressView().controlSize(.mini)
+        } else if isDirectory {
+            Button {
+                onSelect()
+                if NSEvent.modifierFlags.contains(.option) { onToggleSubtree() } else { onToggle() }
+            } label: {
+                Image(systemName: readError == nil ? (isExpanded ? "chevron.down" : "chevron.right") : "exclamationmark.triangle")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 20, height: FilePanelStyle.rowHeight)
                     .contentShape(Rectangle())
-                    .opacity(disclosureOpacity)
             }
             .buttonStyle(.plain)
-            .disabled(!isDirectory || isEmptyDirectory)
-            .opacity(isDirectory ? 1 : 0)
+            .opacity(isEmpty ? 0.45 : 1)
+            .accessibilityLabel(isExpanded ? "Collapse \(file.nameStr)" : "Expand \(file.nameStr)")
+            .help(readError ?? (isEmpty ? "This folder is empty. Click to refresh." : "Click to toggle the folder. Option-click to toggle its subtree."))
+        } else {
+            Color.clear
         }
     }
 
-    private func fixedCell(_ spec: ColumnSpec) -> some View {
-        Text(text(for: spec.id))
-            .font(spec.id == .permissions ? .system(size: 11, design: .monospaced) : .system(size: 12))
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-            .frame(width: spec.width, alignment: spec.id.alignment)
-            .clipped()
-    }
-
-    private var dividerSpacer: some View {
-        Color.clear
-            .frame(width: 14)
-            .allowsHitTesting(false)
-    }
-
-    // MARK: - State
-    private var isDirectory: Bool {
-        isExpandableDirectory
-    }
-
-    private var disclosureIcon: String {
-        isExpanded ? "chevron.down" : "chevron.right"
-    }
-
-    private var disclosureOpacity: Double {
-        guard isDirectory else { return 0 }
-        return isEmptyDirectory ? 0.25 : 1
-    }
-
-    private var nameForegroundStyle: Color {
-        if isEmptyDirectory {
-            return Color(nsColor: .secondaryLabelColor).opacity(0.62)
-        }
-        return Color(nsColor: .labelColor)
-    }
-
+    // MARK: - Selection
+    @ViewBuilder
     private var rowBackground: some View {
-        Group {
-            if isSelected {
-                Color.accentColor.opacity(0.22)
-            } else if isMarked {
-                Color.accentColor.opacity(0.12)
-            } else if isDropTargeted {
-                Color.accentColor.opacity(0.14)
-            } else {
-                Color.clear
-            }
+        let theme = colors.activeTheme
+        if isDropTargeted {
+            Color.accentColor.opacity(0.14)
+        } else if isSelected {
+            let active = appState.focusedPanel == panelSide
+            Rectangle()
+                .fill(active ? theme.selectionActive : theme.selectionInactive)
+                .overlay(Rectangle().strokeBorder(theme.selectionBorder.opacity(active ? 1 : 0.4), lineWidth: theme.selectionLineWidth))
         }
     }
 
     private var dropModifier: DropTargetModifier {
         DropTargetModifier(
-            isValidTarget: isDirectory,
+            isValidTarget: file.isDirectory || file.isSymbolicDirectory,
             isDropTargeted: $isDropTargeted,
             onDrop: onDrop,
             onTargetChange: { isDropTargeted = $0 }
         )
     }
 
-    private func text(for col: ColumnID) -> String {
-        switch col {
-        case .name: return file.nameStr
-        case .dateModified: return PanelMetadataFormatter.date(file.modifiedDate, format: preferences.snapshot.dateFormat)
-        case .size:
-            if file.isDirectory && file.cachedDirectorySize == nil && file.cachedShallowSize == nil { return "—" }
-            return PanelMetadataFormatter.size(file.displaySize, format: preferences.snapshot.sizeFormat, alwaysKB: preferences.snapshot.showSizeInKB)
-        case .kind: return file.kindFormatted
-        case .permissions: return file.permissionsFormatted
-        case .owner: return file.ownerFormatted
-        case .childCount: return file.childCountFormatted
-        case .dateCreated: return PanelMetadataFormatter.date(file.creationDate, format: preferences.snapshot.dateFormat)
-        case .dateLastOpened: return PanelMetadataFormatter.date(file.lastOpenedDate, format: preferences.snapshot.dateFormat)
-        case .dateAdded: return PanelMetadataFormatter.date(file.dateAdded, format: preferences.snapshot.dateFormat)
-        case .group: return file.groupNameFormatted
-        case .finderVersion: return file.finderVersion
-        case .finderComment: return file.finderComment
-        case .finderTags: return file.finderTagsFormatted
-        }
-    }
-
+    // MARK: - Select Row
     private func handleSingleClick() {
         onSelect()
-        let modifiers = currentClickModifiers()
-        appState.handleClickWithModifiers(on: file, modifiers: modifiers)
-        if modifiers == .none, isDirectory {
-            onToggle()
-        }
+        appState.handleClickWithModifiers(on: file, modifiers: currentClickModifiers())
     }
 
-    private func handleDisclosureClick() {
-        guard isDirectory, !isEmptyDirectory else { return }
-        onToggleSubtree()
-    }
-
+    // MARK: - Click Modifiers
     private func currentClickModifiers() -> ClickModifiers {
         guard let flags = NSApp.currentEvent?.modifierFlags.intersection(.deviceIndependentFlagsMask) else {
             return .none

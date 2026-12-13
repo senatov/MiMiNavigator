@@ -109,7 +109,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     private var searchTerms: String {
         switch self {
         case .general:
-            return "appearance light dark language toolbar graphs memory threads intervals interface scale font icon size hidden files extensions auto-fit columns startup home last visited desktop downloads"
+            return "appearance light dark language toolbar graphs memory threads intervals interface scale font hidden files extensions auto-fit columns startup home last visited desktop downloads"
         case .colorsPanels:
             return "theme preset dark variant background file name directory symlink accent dialog selection active inactive border hidden marked parent archive path count column name size kind date permissions owner group divider line width"
         case .colorsChrome:
@@ -121,7 +121,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .colorsInputFields:
             return "dialog input field placeholder hint intensity opacity label dark blue rounded text"
         case .panels:
-            return "row height compact normal relaxed spacious hidden files extensions icons show file folder calculate sizes active highlight sorting ascending descending folders first date format short medium relative iso size display kilobytes open single double click"
+            return "row height icon size list tree compact normal relaxed spacious hidden files extensions icons show file folder calculate sizes active highlight sorting ascending descending folders first date format short medium relative iso size display kilobytes open single double click"
         case .preview:
             return "automatic known text image pdf media document archive executable unknown extension file type quick look binary remembered rules"
         case .tabs:

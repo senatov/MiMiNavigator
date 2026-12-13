@@ -1,3 +1,4 @@
+import AppKit
 import FileModelKit
 import Foundation
 import XCTest
@@ -136,5 +137,66 @@ final class PanelRecoveryTests: XCTestCase {
         XCTAssertEqual(PanelListingFailure.classify(URLError(.networkConnectionLost)), .disconnected)
         XCTAssertEqual(PanelListingFailure.classify(RemoteProviderError.notConnected), .disconnected)
         XCTAssertEqual(PanelListingFailure.classify(RemoteProviderError.listingFailed), .unreadable)
+    }
+}
+
+// MARK: - Directory Tree Tests
+@MainActor
+final class DirectoryTreeTests: XCTestCase {
+    // MARK: - Disclosure and Refresh
+    func testDisclosureSurvivesRefreshAndRespectsCollapse() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let child = root.appendingPathComponent("folder")
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data().write(to: child.appendingPathComponent("file"))
+        let file = CustomFile(path: child.path)
+        let model = DirectoryTreeModel()
+        let state = AppState()
+        model.update([file], path: root.path, local: true, state: state)
+        for _ in 0..<100 where model.rows.count == 1 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(model.rows.map(\.depth), [0, 1])
+        model.toggle(file, recursive: false, state: state)
+        model.update([file], path: root.path, local: true, state: state)
+        XCTAssertEqual(model.rows.count, 1)
+        model.toggle(file, recursive: false, state: state)
+        for _ in 0..<100 where !model.loading.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        model.update([file], path: root.path, local: true, state: state)
+        XCTAssertTrue(model.expanded.contains(file.pathStr))
+        model.update([], path: "/", local: true, state: state)
+        XCTAssertTrue(model.rows.isEmpty)
+        XCTAssertTrue(model.expanded.isEmpty)
+    }
+
+    // MARK: - Recursive Link Safety
+    func testSubtreeSkipsSymlinkLoopsAndHiddenFiles() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("loop"), withDestinationURL: root)
+        try Data().write(to: root.appendingPathComponent(".hidden"))
+        let file = CustomFile(path: root.path)
+        let result = await DirectoryTreeLoader.read([file], mode: .subtree, hidden: false)
+        XCTAssertEqual(result.children.count, 1)
+        XCTAssertEqual(result.children[file.pathStr]?.map(\.nameStr), ["loop"])
+    }
+
+    // MARK: - Image Representations
+    func testIconSourceAndRetinaDimensions() throws {
+        let icon = NSImage(size: NSSize(width: 16, height: 16))
+        for pixels in [16, 32, 64] {
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0))
+            bitmap.size = icon.size
+            icon.addRepresentation(bitmap)
+        }
+        XCTAssertEqual(SystemIconNormalizer.sourceImage(from: icon, pixels: 32)?.width, 32)
+        XCTAssertEqual(SystemIconNormalizer.sourceImage(from: icon, pixels: 48)?.width, 64)
+        let folder = NSWorkspace.shared.icon(for: .folder)
+        for points in [16, 20, 24] {
+            let image = SystemIconNormalizer.normalize(folder, size: NSSize(width: points, height: points), displayScale: 2)
+            XCTAssertEqual(image.representations.first?.pixelsWide, points * 2)
+        }
     }
 }

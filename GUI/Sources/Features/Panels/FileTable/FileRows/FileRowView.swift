@@ -60,56 +60,9 @@ struct FileRowView: View {
     // MARK: - Normal file row
     private var normalFileRow: some View {
         HStack(spacing: 8) {
-            ZStack(alignment: .bottomTrailing) {
-                AsyncSmartIconView(file: file)
-                    .frame(width: DesignTokens.Row.iconSize, height: DesignTokens.Row.iconSize)
-                    .opacity(iconOpacity)
-                    .allowsHitTesting(false)
-                if appState.isGeoTagged(file) {
-                    GeoTagBadgeView()
-                        .offset(x: 2, y: 2)
-                }
-                switch file.securityState {
-                    case .restricted:
-                        Image(systemName: "lock.square.stack")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(
-                                Color(#colorLiteral(red: 0.7254902124, green: 0.4784313738, blue: 0.09803921729, alpha: 1))
-                            )
-                            .offset(x: 2, y: 2)
-                    case .systemProtected:
-                        Image(systemName: "shield.lefthalf.filled")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(
-                                Color(#colorLiteral(red: 0.2196078449, green: 0.007843137719, blue: 0.8549019694, alpha: 1))
-                            )
-                            .offset(x: 2, y: 2)
-                    case .immutable:
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(
-                                Color(#colorLiteral(red: 0.3411764801, green: 0.6235294342, blue: 0.1686274558, alpha: 1))
-                            )
-                            .offset(x: 2, y: 2)
-                    case .brokenSymlink:
-                        Image(systemName: "personalhotspot.slash")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(
-                                Color(#colorLiteral(red: 0.8078431487, green: 0.02745098062, blue: 0.3333333433, alpha: 1))
-                            )
-                            .offset(x: 2, y: 2)
-                    case .specialDevice:
-                        Image(systemName: "cpu.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(
-                                Color(#colorLiteral(red: 0.2392156869, green: 0.6745098233, blue: 0.9686274529, alpha: 1))
-                            )
-                            .offset(x: 2, y: 2)
-                    case .normal:
-                        EmptyView()
-                }
+            if UserPreferences.shared.snapshot.showIcons {
+                fileIcon
             }
-            .layoutPriority(1)
             HStack(spacing: 4) {
                 if isMarked {
                     Image(systemName: "checkmark.circle.fill")
@@ -134,6 +87,60 @@ struct FileRowView: View {
             }
             .layoutPriority(0)
         }
+    }
+
+    // MARK: - File Icon
+    private var fileIcon: some View {
+        ZStack(alignment: .bottomTrailing) {
+            AsyncSmartIconView(file: file)
+                .frame(width: DesignTokens.Row.iconSize, height: DesignTokens.Row.iconSize)
+                .opacity(iconOpacity)
+                .allowsHitTesting(false)
+            if appState.isGeoTagged(file) {
+                GeoTagBadgeView()
+                    .offset(x: 2, y: 2)
+            }
+            switch file.securityState {
+                case .restricted:
+                    Image(systemName: "lock.square.stack")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(
+                            Color(#colorLiteral(red: 0.7254902124, green: 0.4784313738, blue: 0.09803921729, alpha: 1))
+                        )
+                        .offset(x: 2, y: 2)
+                case .systemProtected:
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(
+                            Color(#colorLiteral(red: 0.2196078449, green: 0.007843137719, blue: 0.8549019694, alpha: 1))
+                        )
+                        .offset(x: 2, y: 2)
+                case .immutable:
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(
+                            Color(#colorLiteral(red: 0.3411764801, green: 0.6235294342, blue: 0.1686274558, alpha: 1))
+                        )
+                        .offset(x: 2, y: 2)
+                case .brokenSymlink:
+                    Image(systemName: "personalhotspot.slash")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(
+                            Color(#colorLiteral(red: 0.8078431487, green: 0.02745098062, blue: 0.3333333433, alpha: 1))
+                        )
+                        .offset(x: 2, y: 2)
+                case .specialDevice:
+                    Image(systemName: "cpu.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(
+                            Color(#colorLiteral(red: 0.2392156869, green: 0.6745098233, blue: 0.9686274529, alpha: 1))
+                        )
+                        .offset(x: 2, y: 2)
+                case .normal:
+                    EmptyView()
+            }
+        }
+        .layoutPriority(1)
     }
 
     private var gitState: GitFileState? {

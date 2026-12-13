@@ -13,10 +13,10 @@ enum SystemIconNormalizer {
     private static let occupancy: CGFloat = 0.90
     // MARK: - Normalize
     @MainActor
-    static func normalize(_ image: NSImage, size: NSSize = logicalSize) -> NSImage {
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
+    static func normalize(_ image: NSImage, size: NSSize = logicalSize, displayScale: CGFloat? = nil) -> NSImage {
+        let scale = displayScale ?? NSScreen.main?.backingScaleFactor ?? 2
         let pixelDimension = max(1, Int((max(size.width, size.height) * scale).rounded()))
-        guard let source = sourceImage(from: image),
+        guard let source = sourceImage(from: image, pixels: pixelDimension),
               let sourceContext = bitmapContext(pixelDimension: pixelDimension),
               let sourceData = sourceContext.data
         else { return sizedCopy(of: image, size: size) }
@@ -29,12 +29,21 @@ enum SystemIconNormalizer {
         outputContext.interpolationQuality = .high
         outputContext.draw(cropped, in: fittedDestinationRect(for: bounds, pixelDimension: pixelDimension))
         guard let output = outputContext.makeImage() else { return sizedCopy(of: image, size: size) }
-        return NSImage(cgImage: output, size: size)
+        let representation = NSBitmapImageRep(cgImage: output)
+        representation.size = size
+        let result = NSImage(size: size)
+        result.addRepresentation(representation)
+        return result
     }
     // MARK: - Source Image
     @MainActor
-    private static func sourceImage(from image: NSImage) -> CGImage? {
-        var proposedRect = NSRect(origin: .zero, size: image.size)
+    static func sourceImage(from image: NSImage, pixels: Int) -> CGImage? {
+        let bitmaps = image.representations.compactMap { $0 as? NSBitmapImageRep }
+        if let source = bitmaps.filter({ max($0.pixelsWide, $0.pixelsHigh) >= pixels })
+            .min(by: { max($0.pixelsWide, $0.pixelsHigh) < max($1.pixelsWide, $1.pixelsHigh) })?.cgImage {
+            return source
+        }
+        var proposedRect = NSRect(x: 0, y: 0, width: pixels, height: pixels)
         return image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil)
     }
     // MARK: - Bitmap Context
