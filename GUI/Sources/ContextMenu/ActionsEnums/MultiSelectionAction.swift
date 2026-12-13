@@ -38,7 +38,7 @@ enum MultiSelectionAction: String, CaseIterable, Identifiable {
         case .compress: return "Compress"
         case .share: return "Share..."
         case .revealInFinder: return "Show in Finder"
-        case .console: return "Console"
+        case .console: return "Open in Terminal"
         case .delete: return "Move to Trash"
         }
     }

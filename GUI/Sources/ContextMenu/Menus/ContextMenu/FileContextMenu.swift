@@ -31,16 +31,6 @@ struct FileContextMenu: View {
         }
     }
 
-    enum SectionKind: CaseIterable {
-        case media
-        case open
-        case operations
-        case navigation
-        case danger
-        case info
-        case cloud
-    }
-
     @MainActor
     static var nextDebugID: Int = 0
 
@@ -75,16 +65,6 @@ struct FileContextMenu: View {
     let file: CustomFile
     let isOptionHeld: Bool
     let onAction: (FileAction) -> Void
-
-    let sectionOrder: [SectionKind] = [
-        .danger,
-        .media,
-        .open,
-        .operations,
-        .navigation,
-        .cloud,
-        .info,
-    ]
 
     // Keep submenu data frozen for the lifetime of one context menu instance.
     // File rows share one context menu, so the Launch Services lookup only runs

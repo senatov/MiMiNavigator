@@ -71,7 +71,7 @@ enum FileAction: String, CaseIterable, Identifiable {
         case .share: return "Share..."
         case .convertMedia: return "Convert Media..."
         case .revealInFinder: return "Show in Finder"
-        case .console: return "Console"
+        case .console: return "Open in Terminal"
         case .delete: return "Move to Trash"
         case .getInfo: return "Get Info"
         case .newFolder: return "New Folder"

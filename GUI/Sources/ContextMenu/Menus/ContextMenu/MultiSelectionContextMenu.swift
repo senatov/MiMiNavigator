@@ -29,17 +29,15 @@ struct MultiSelectionContextMenu: View {
     }
 
     var body: some View {
-        Text("\(markedCount) items selected")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        Divider()
         moreSelectionOperationsMenu
         Divider()
         menuButton(.compress)
         menuButton(.share)
         Divider()
-        menuButton(.revealInFinder)
-        menuButton(.console)
+        Menu("Open Location", systemImage: "folder") {
+            menuButton(.revealInFinder)
+            menuButton(.console)
+        }
         Divider()
         menuButton(.getInfo)
     }

@@ -21,15 +21,18 @@ struct DirectoryContextMenu: View {
     var body: some View {
         moreFolderOperationsMenu
         Divider()
-        navigationSection
+        menuButton(.open)
+        menuButton(.openInNewTab)
+        menuButton(.openOnOtherPanel)
+        menuButton(.viewLister)
         Divider()
-        operationsSection
-        Divider()
-        crossPanelSection
-        Divider()
-        favoritesSection
-        Divider()
-        infoSection
+        Menu("Open Location", systemImage: "folder") {
+            menuButton(.openInFinder)
+            menuButton(.openInTerminal)
+        }
+        favoritesToggleButton
+        PanelShareMenu(url: file.urlValue) { onAction(.share) }
+        menuButton(.getInfo)
     }
 
     // MARK: - Add / Remove Favorites toggle
@@ -95,25 +98,6 @@ struct DirectoryContextMenu: View {
         }
     }
 
-    // MARK: - Sections
-    @ViewBuilder
-    private var navigationSection: some View {
-        menuButton(.open)
-        menuButton(.openInNewTab)
-        menuButton(.openInFinder)
-        menuButton(.openInTerminal)
-        menuButton(.viewLister)
-    }
-
-    @ViewBuilder
-    private var operationsSection: some View {
-        menuButton(.compress)
-        menuButton(.share)
-    }
-
-
-
-
     @ViewBuilder
     private var moreFolderOperationsMenu: some View {
         Menu {
@@ -122,80 +106,11 @@ struct DirectoryContextMenu: View {
             menuButton(.duplicate)
             Divider()
             menuButton(.createLink)
+            menuButton(.compress)
             Divider()
             menuButton(.delete)
         } label: {
             ContextMenuLabel("Folder Operations", systemImage: "square.stack")
-        }
-    }
-
-    @ViewBuilder
-    private var infoSection: some View {
-        menuButton(.getInfo)
-    }
-
-    @ViewBuilder
-    private var crossPanelSection: some View {
-        menuButton(.openOnOtherPanel)
-    }
-
-    @ViewBuilder
-    private var favoritesSection: some View {
-        favoritesToggleButton
-        cloudLinkSection
-    }
-
-    // MARK: - Cloud Link
-
-    @ViewBuilder
-    private var cloudLinkSection: some View {
-        Divider()
-        Menu {
-            let providers = CloudDriveAvailability.shareProviders
-            if !providers.isEmpty {
-                ForEach(providers, id: \.rawValue) { provider in
-                    cloudProviderMenu(provider)
-                }
-            } else {
-                Text("No supported cloud drive connected")
-            }
-            Divider()
-            Button {
-                SettingsCoordinator.shared.openOnSection(.cloudLink)
-            } label: {
-                ContextMenuLabel("Cloud settings…", systemImage: "gearshape")
-            }
-        } label: {
-            ContextMenuLabel("Share+Link", systemImage: "link.badge.plus")
-        }
-    }
-
-    // MARK: - Cloud Provider Menu
-
-    @ViewBuilder
-    private func cloudProviderMenu(_ provider: CloudProvider) -> some View {
-        if CloudLinkProviderAvailability.isEnabled(provider) {
-            Menu {
-                cloudProviderActions(provider)
-            } label: {
-                ContextMenuLabel(provider.rawValue, systemImage: provider.systemImage)
-            }
-        } else {
-            Button {} label: {
-                ContextMenuLabel(provider.rawValue, systemImage: provider.systemImage)
-            }
-            .disabled(true)
-        }
-    }
-
-    // MARK: - Cloud Provider Actions
-
-    @ViewBuilder
-    private func cloudProviderActions(_ provider: CloudProvider) -> some View {
-        Button {
-            CloudLinkService.generateLink(for: file.urlValue, provider: provider)
-        } label: {
-            ContextMenuLabel("Copy Link (view only)", systemImage: "eye")
         }
     }
 }

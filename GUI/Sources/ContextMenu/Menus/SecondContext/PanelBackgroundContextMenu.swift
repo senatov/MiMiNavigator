@@ -32,35 +32,16 @@ struct PanelBackgroundContextMenu: View {
     
     var body: some View {
         Group {
-            // ═══════════════════════════════════════════
-            // SECTION 0: Creation submenu (always visible)
-            // ═══════════════════════════════════════════
-            backgroundCreationMenu
-            
-            Divider()
-            
-            // ═══════════════════════════════════════════
-            // SECTION 1: Navigation
-            // ═══════════════════════════════════════════
-            menuButton(.goUp)
-            menuButton(.goBack)
-            menuButton(.goForward)
-            menuButton(.refresh)
-            
-            Divider()
-            
-            // ═══════════════════════════════════════════
-            // SECTION 2: Clipboard
-            // ═══════════════════════════════════════════
+            menuButton(.newFolder)
+            menuButton(.newFile)
             menuButton(.paste)
             PasteSpecialMenu(panel: panelSide, directory: currentPath)
             menuButton(.copyAsPathname)
-            
             Divider()
-            
-            // ═══════════════════════════════════════════
-            // SECTION 3: Sort submenu
-            // ═══════════════════════════════════════════
+            if currentPath.path != "/" { menuButton(.goUp) }
+            if canGoBack { menuButton(.goBack) }
+            if canGoForward { menuButton(.goForward) }
+            menuButton(.refresh)
             Picker(selection: Binding(
                 get: { sortKey },
                 set: { key in
@@ -87,7 +68,7 @@ struct PanelBackgroundContextMenu: View {
             // SECTION 4: Open in external apps
             // ═══════════════════════════════════════════
             menuButton(.openInFinder)
-            menuButton(.console)
+            menuButton(.openInTerminal)
             
             Divider()
             
@@ -98,18 +79,6 @@ struct PanelBackgroundContextMenu: View {
             if hasMarkedDirectories {
                 menuButton(.openMarkedOnOtherPanel)
             }
-        }
-    }
-    
-    // MARK: - Creation Submenu
-    
-    @ViewBuilder
-    private var backgroundCreationMenu: some View {
-        Menu {
-            menuButton(.newFolder)
-            menuButton(.newFile)
-        } label: {
-            ContextMenuLabel("Create New", systemImage: "plus.square.on.square")
         }
     }
     

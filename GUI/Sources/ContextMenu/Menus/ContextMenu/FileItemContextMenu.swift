@@ -21,6 +21,10 @@ struct FileItemContextMenu: View {
     var body: some View {
         let optionHeld = NSEvent.modifierFlags.contains(.option)
         let files = appState.filesForContextAction(clicked: file, on: panelSide)
+        if files.count > 1 {
+            Text("\(files.count) items selected")
+            Divider()
+        }
         if !file.isParentEntry {
             PanelItemCommands(files: files, clicked: file, panel: panelSide)
             Divider()

@@ -13,23 +13,27 @@ extension FileContextMenu {
     // MARK: - Menu Content
     @ViewBuilder
     var menuContent: some View {
-        ForEach(sectionOrder, id: \.self) { section in
-            sectionView(for: section)
+        moreFileOperationsMenu
+        Divider()
+        menuButton(.open)
+        if file.isAppBundle || file.isArchiveFile {
+            menuButton(.browseContents)
         }
-    }
-
-    // MARK: - Section View
-    @ViewBuilder
-    func sectionView(for section: SectionKind) -> some View {
-        switch section {
-        case .media: mediaSection
-        case .open: openSection
-        case .operations: operationsSection
-        case .navigation: navigationSection
-        case .danger: dangerSection
-        case .info: infoSection
-        case .cloud: cloudActionsSection
+        OpenWithSubmenu(file: file, apps: resolvedApps)
+        menuButton(.openOnOtherPanel)
+        menuButton(.viewLister)
+        archiveSourceIndicator
+        mediaSection
+        Divider()
+        Menu("Open Location", systemImage: "folder") {
+            menuButton(.openInNewTab)
+            menuButton(.revealInFinder)
+            menuButton(.console)
         }
+        PanelShareMenu(url: file.urlValue, includeMediaProvider: CloudflareR2ShareService.isMedia(file.urlValue)) {
+            performAction(.share)
+        }
+        menuButton(.getInfo)
     }
 
     // MARK: - Media
@@ -42,57 +46,6 @@ extension FileContextMenu {
             } label: {
                 ContextMenuLabel("Media Info & Convert", systemImage: "film")
             }
-            sectionDivider(after: .media)
         }
-    }
-
-    // MARK: - Open
-    @ViewBuilder
-    var openSection: some View {
-        menuButton(.open)
-        if file.isAppBundle || file.isArchiveFile {
-            menuButton(.browseContents)
-        }
-        OpenWithSubmenu(file: file, apps: resolvedApps)
-        menuButton(.openInNewTab)
-        menuButton(.viewLister)
-        archiveSourceIndicator
-        sectionDivider(after: .open)
-    }
-
-    // MARK: - Edit
-    @ViewBuilder
-    var operationsSection: some View {
-        menuButton(.compress)
-        menuButton(.share)
-        sectionDivider(after: .operations)
-    }
-
-    // MARK: - Navigation
-    @ViewBuilder
-    var navigationSection: some View {
-        menuButton(.openOnOtherPanel)
-        menuButton(.revealInFinder)
-        menuButton(.console)
-        sectionDivider(after: .navigation)
-    }
-
-    // MARK: - Danger
-    @ViewBuilder
-    var dangerSection: some View {
-        moreFileOperationsMenu
-        sectionDivider(after: .danger)
-    }
-
-    // MARK: - Info
-    @ViewBuilder
-    var infoSection: some View {
-        menuButton(.getInfo)
-    }
-
-    // MARK: - Cloud Actions
-    @ViewBuilder
-    var cloudActionsSection: some View {
-        cloudLinkSection
     }
 }
