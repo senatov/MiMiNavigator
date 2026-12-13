@@ -20,6 +20,9 @@ VERSION_STRING="$NOW at Host: $HOSTNAME"
 # ✅ Определение пути к целевому файлу
 SCRIPT_DIR="$(cd -- "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+if [[ -e "$PROJECT_DIR/.git" ]]; then
+    zsh "$SCRIPT_DIR/check_repositories.zsh" --quick --repair || print -u2 "[Git] Review repository warnings above."
+fi
 TARGET_DIR="$PROJECT_DIR/GUI/Resources"
 TARGET_FILE="${TARGET_DIR}/curr_version.asc"
 RELEASE_DATE_FILE="${TARGET_DIR}/release_date.asc"

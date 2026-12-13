@@ -33,6 +33,20 @@ probing and share-enumeration result mapping. ArchiveKit owns format capability
 rules for compression level selection and password support. The application keeps
 UI presentation and interaction policies.
 
+## Repository checks
+
+Run `zsh Scripts/check_repositories.zsh` for a read-only connectivity check.
+The optional `Packages` checkout must have its own Git root. The check reports
+index locks, local MiMiKits edits and differences from `MiMiKits.revision`.
+A public checkout without `Packages` is supported.
+
+Version stamping runs the quick check and reports warnings. Git cleanup and release
+preflight run the full check. These scripts use `--repair` to remove untracked
+`.DS_Store` files with a Finder signature from source folders and Git refs.
+They skip nested repositories, symlinks, build outputs and app bundles.
+AppleDouble files, Git locks and package lockfiles are never removed.
+If an index lock persists, check for active Git operations before moving it.
+
 ## Maintainer build
 
 On the maintainer’s Mac, with Git access to the private MiMiKits repository:

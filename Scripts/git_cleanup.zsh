@@ -7,7 +7,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${(%):-%N}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-PACKAGES_DIR="${PROJECT_ROOT}/Packages"
 VERBOSE=false
 [[ "${1:-}" == "-v" ]] && VERBOSE=true
 
@@ -25,8 +24,17 @@ echo "📌 Branch: ${BRANCH}"
 SIZE_BEFORE=$(du -sh .git | cut -f1)
 echo "📦 .git size before: ${SIZE_BEFORE}"
 echo ""
+# MARK: - Check refs before pruning or packing them
+echo "🔹 Checking Git metadata and private checkout..."
+zsh "$SCRIPT_DIR/check_repositories.zsh" --repair || {
+    if (( $? != 3 )); then
+        print -u2 "[Git] Skipping pruning and garbage collection until the diagnostics above are resolved."
+        exit 1
+    fi
+}
+
 # ── Step 1: Warn about uncommitted changes ────────────────────────────────────
-echo "🔹 Step 1/7: Checking working tree..."
+echo "🔹 Step 1/6: Checking working tree..."
 DIRTY_COUNT=$(git status --porcelain | wc -l | tr -d ' ')
 if (( DIRTY_COUNT > 0 )); then
     echo "   ⚠️  ${DIRTY_COUNT} uncommitted change(s) — will be preserved"
@@ -36,11 +44,11 @@ else
 fi
 
 # ── Step 2: Prune stale remote branches ───────────────────────────────────────
-echo "🔹 Step 2/7: Pruning stale remote branches..."
+echo "🔹 Step 2/6: Pruning stale remote branches..."
 git remote prune origin 2>/dev/null || echo "   ⚠️  no remote 'origin'"
 
 # ── Step 3: Delete merged local branches (except current + master/main) ───────
-echo "🔹 Step 3/7: Cleaning merged branches..."
+echo "🔹 Step 3/6: Cleaning merged branches..."
 MERGED=$(git branch --merged HEAD 2>/dev/null \
     | grep -vE '^\*|^\s*(master|main|develop)$' \
     | tr -d ' ' || true)
@@ -52,30 +60,22 @@ else
 fi
 
 # ── Step 4: Prune worktrees + reflog ─────────────────────────────────────────
-echo "🔹 Step 4/7: Pruning worktrees + reflog (>30 days)..."
+echo "🔹 Step 4/6: Pruning worktrees + reflog (>30 days)..."
 git worktree prune 2>/dev/null || true
 git reflog expire --expire=30.days --all 2>/dev/null
 
 # ── Step 5: GC (aggressive already includes repack) ───────────────────────────
-echo "🔹 Step 5/7: Garbage collection..."
+echo "🔹 Step 5/6: Garbage collection..."
 git gc --aggressive --prune=now 2>&1 | grep -v "^$" || true
 
-# ── Step 6: Packages submodule cleanup ────────────────────────────────────────
-echo "🔹 Step 6/7: Packages submodule cleanup..."
-if git -C "${PACKAGES_DIR}" rev-parse --git-dir &>/dev/null; then
-    (cd "${PACKAGES_DIR}" && git gc --prune=now 2>/dev/null && echo "   ✓ Packages gc done") || echo "   ⚠️  Packages gc skipped"
-else
-    echo "   ⚠️  Packages not a git repo — skipping"
-fi
-
-# ── Step 7: Large file check (verbose only) ──────────────────────────────────
+# ── Step 6: Large file check (verbose only) ──────────────────────────────────
 if $VERBOSE; then
-    echo "🔹 Step 7/7: Largest tracked files..."
+    echo "🔹 Step 6/6: Largest tracked files..."
     git ls-files -z | xargs -0 -I{} du -sh {} 2>/dev/null \
         | sort -rh | head -10
     echo ""
 else
-    echo "🔹 Step 7/7: (use -v for large file report)"
+    echo "🔹 Step 6/6: (use -v for large file report)"
 fi
 
 echo ""

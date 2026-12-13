@@ -126,6 +126,11 @@ if ! gh auth status &>/dev/null; then
     echo "❌ gh not authenticated. Run: gh auth login"
     exit 1
 fi
+# Packages is an optional independent checkout, invisible to git submodule status.
+zsh Scripts/check_repositories.zsh --repair || {
+    if (( $? != 3 )); then exit 1; fi
+    print -u2 "[Git] Release uses checked-in binary wrappers. Local kit changes are excluded."
+}
 if [[ -n "$(git status --porcelain)" ]]; then
     echo "❌ Working tree is not clean. Commit release preparation changes first."
     git status --short
