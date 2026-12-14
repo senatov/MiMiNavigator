@@ -2,21 +2,17 @@
 
 ## Status
 
-The distribution pipeline builds private MiMiKits modules as individual static
-XCFrameworks. On 2026-09-12 the application built successfully from an isolated
-copy with no private Packages directory, using the extracted ZIP artifacts.
-On 2026-10-30, a separate clean clone without `Packages` resolved its dependencies
-into a fresh package directory and built the Debug app with Xcode 27.2 on macOS
-27.2. That run used the checked-in local `ScannerKit.xcframework` and downloaded
-the other binary targets. All ten release-archive URLs also returned HTTP 200
-to unauthenticated HEAD requests from this host. The run did not rebuild the
-private libraries from source or test access from another network.
-The grouped sorting regression test also passed. The v0.9.1.2 public wrappers reference binary release
-`kits-3f53511a20cf81ff`, built from MiMiKits commit `d43e581`. Its assets must
-be reachable before a clean public checkout can resolve them. Runtime and UI
-behavior remain separate from build verification.
+MiMiNavigator v0.9.2.9 uses eleven static Apple silicon XCFrameworks built with
+Swift 6.4.4 from MiMiKits revision `1107f76`. The [public binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-b5d8f8c4ef6b6b41)
+includes the archives, build metadata and redistribution license. On December 14,
+2026, the app built from an isolated checkout without private package sources.
+All eleven public ZIPs downloaded without authentication and matched the SHA-256
+checksums in the SwiftPM manifests.
 
-Current development builds and newly generated XCFrameworks target macOS 27 or newer. Their SwiftPM manifests require Swift tools 6.4 (Xcode 27). The v0.9.1.2 binaries above remain the final macOS 26-compatible release artifacts; changing wrapper manifests does not change those published binaries.
+Current builds require macOS 27 or later and Xcode 27 with Swift 6.4.
+[v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2)
+remains the last macOS 26 release. Its wrappers use `kits-3f53511a20cf81ff`
+from MiMiKits revision `d43e581`.
 
 The first artifact set targeted Apple Silicon (arm64), macOS 26 or newer for both
 the libraries and the application. It was built with Xcode 27 beta
@@ -89,12 +85,10 @@ running application intact. Run-time and UI testing are additional checks.
 
 The public wrappers live in `BinaryPackages/<module>/Package.swift`. Each has an
 explicit dependency target so SwiftPM links its binary with the required modules
-and open-source products without duplicating their implementation. Most current
-wrappers download checksum-pinned archives hosted as MiMiNavigator release assets.
-The public wrapper manifests specify the current archive URLs and checksums.
-They currently point to [`kits-9fcb9a8a53d70322`](https://github.com/senatov/MiMiNavigator/releases/tag/kits-9fcb9a8a53d70322).
-A clean checkout can resolve these ZIPs without the private source repository. ScannerKit and FileModelKit use
-checked-in XCFrameworks while their updated release archives are pending.
+and open-source products without duplicating their implementation. All wrappers,
+including ScannerKit and FileModelKit, download checksum-pinned archives.
+Use the URL and checksum in each manifest to verify the exact artifact for
+that checkout. The private source repository is only needed to rebuild the kits.
 
 To publish a replacement artifact set:
 
