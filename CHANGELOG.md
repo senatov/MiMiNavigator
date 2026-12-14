@@ -7,7 +7,29 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.2.9] - 2026-12-14
+
+### Changed
+
+- Drag a file over a folder in List view to see a raised outline, a larger folder name and icon. The rows stay in place. Reduce Motion turns off the animation.
+- Hover and release now use the same panel and folder, including after scrolling or when both panels show the same directory.
+
+### Fixed
+
+- Starting a drag on empty space no longer picks up the previous selection. Cancelling a drag no longer starts a transfer.
+- Long drags stay active, and cleanup from an earlier drag cannot clear the next one.
+- Drops into the source folder itself or one of its descendants are rejected. Closing the confirmation sheet clears the pending operation.
+- Updated the bundled rename filter to preserve joined emoji when cleaning up filenames.
+
 ## [0.9.2.8] - 2026-12-12
+
+### December 13 rebuild
+
+- Tree view keeps expanded branches open during refresh. Folder disclosure and row selection work independently, and icons follow the row density.
+- Right-click a file to act on it or a marked group. Colored menu icons distinguish transfer directions. Right-click the background to create a file or folder or save clipboard text or an image.
+- F2 and Multi-Rename trim spaces around dots and remove invisible noise before checking for duplicate names.
+- Network device profiles show when and where a device was seen, saved connections and previously opened folders. Export a profile as JSON or match it against an existing Nmap XML inventory. Closing the discovery window stops new discovery work.
+- Repository checks cover the app and the separate MiMiKits checkout. Cleanup removes verified Finder metadata while preserving Git locks.
 
 ### Added
 
@@ -1614,7 +1636,8 @@ Each release should include:
 
 ---
 
-[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.8...HEAD
+[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.9...HEAD
+[0.9.2.9]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.8...v0.9.2.9
 [0.9.2.8]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.7...v0.9.2.8
 [0.9.2.7]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.6...v0.9.2.7
 [0.9.2.6]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.5...v0.9.2.6

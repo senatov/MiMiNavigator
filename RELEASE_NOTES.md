@@ -1,3 +1,28 @@
+# MiMiNavigator v0.9.2.9
+
+Check the destination before you drop a file. The folder under the pointer stands out without shifting the list.
+
+## Changed
+
+- Drag a file over a folder in List view to see a raised outline, a larger folder name and icon. The rows stay in place. Reduce Motion turns off the animation.
+- Hover and release now use the same panel and folder, including after scrolling or when both panels show the same directory.
+
+## Fixed
+
+- Starting a drag on empty space no longer picks up the previous selection. Cancelling a drag no longer starts a transfer.
+- Long drags stay active, and cleanup from an earlier drag cannot clear the next one.
+- Drops into the source folder itself or one of its descendants are rejected. Closing the confirmation sheet clears the pending operation.
+- Updated the bundled rename filter to preserve joined emoji when cleaning up filenames.
+
+## Also included since the December 13 rebuild of v0.9.2.8
+
+- Tree view keeps expanded branches open during refresh. Folder disclosure and row selection work independently, and icons follow the row density.
+- Right-click a file to act on it or a marked group. Colored menu icons distinguish transfer directions. Right-click the background to create a file or folder or save clipboard text or an image.
+- F2 and Multi-Rename trim spaces around dots and remove invisible noise before checking for duplicate names.
+- Network device profiles show when and where a device was seen, saved connections and previously opened folders. Export a profile as JSON or match it against an existing Nmap XML inventory. Closing the discovery window stops new discovery work.
+
+---
+
 # MiMiNavigator v0.9.2.8
 
 This release improves SFTP navigation, update prompts and live resource monitoring.

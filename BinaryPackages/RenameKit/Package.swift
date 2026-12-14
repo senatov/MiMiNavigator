@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "RenameKit", targets: ["RenameKitDependencies"])],
     dependencies: [.package(path: "../LogKit")],
     targets: [
-        .binaryTarget(name: "RenameKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-9fcb9a8a53d70322/RenameKit.xcframework.zip", checksum: "04192fd2935e0bd533f51814d6f1d1a39fb93eddc79ed484576c83b27b2ea8fd"),
+        .binaryTarget(name: "RenameKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-b5d8f8c4ef6b6b41/RenameKit.xcframework.zip", checksum: "ca917b73a042f26cbef12de66ec2c5a59c85e8f9b226d1acb2af9797d45583cb"),
         .target(name: "RenameKitDependencies", dependencies: ["RenameKit", .product(name: "LogKit", package: "LogKit")])
     ]
 )

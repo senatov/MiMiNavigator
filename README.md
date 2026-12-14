@@ -46,6 +46,10 @@ The menu bar icon is checked after startup and when the application becomes acti
 
 Browse two locations side by side and copy, move, rename, organize, or inspect files with the keyboard or mouse. Tabs, paths, history, selections, and List, Preview, or Tree views remain available between sessions. Bottom tabs now read as attached folder sheets, while the Commander action bar keeps light native typography and crisp press feedback. Preview temporarily occupies the inactive file panel and follows the selection in the working panel; its context menu can move it to the other side. Text previews retain their search query between sessions, build a temporary in-memory index for the current file, highlight every live match, distinguish the active result, and provide previous/next navigation with an N-of-M counter. Known formats choose Quick Look, text, or binary display automatically, while remembered extension rules are editable in Settings → Preview. Preview and Settings searches ignore capitalization and whitespace; Settings indexes individual option names and opens the matching section.
 
+**Drag and drop.** Drag from a filename or thumbnail. In List view the destination folder rises under the pointer while the other rows stay in place. Check the highlighted folder, then release to choose Copy or Move. Press Esc to cancel. The Parent button takes a drop one level up. Reduce Motion keeps the highlight without the animation.
+
+**Right-click actions.** Right-click within a marked group to act on the group, or outside it to act on the clicked item. Use the background menu to create a folder or file or save clipboard text or an image. In Tree view, use the disclosure arrow to expand a folder independently of row selection.
+
 File operations report concise animated messages in the active window. The Pre-Release rivet opens a scrollable, numbered history of the 32 most recent notices, including timestamps and available source and destination paths; this history survives application restarts and follows the colors selected in Settings.
 
 Error banners offer an explicit **Report** action. MiMiNavigator prepares a short comment describing the error and circumstances, removes common personal identifiers and secrets, and lets the user review and edit it. The app then copies the comment and opens and fills the Blogger comment form in Safari; if browser automation is unavailable, the copied text can be pasted manually. Only the user can click Publish.
@@ -66,11 +70,15 @@ Search by name, content, size, or date, including inside archives. Focused prese
 
 ### Batch rename and archives
 
+F2 and Multi-Rename clean up proposed names before checking conflicts. For example, `Report . pdf` becomes `Report.pdf`. Spaces inside a name and joined emoji are preserved. Review the preview if two proposals become identical.
+
 Rename groups of files with masks, counters, replacements, case conversion, and a live conflict preview. Archives behave like virtual folders: browse them, search them, copy files in or out, and save changes on exit for formats that support repacking.
 
 More than 50 formats are supported, including ZIP, CBZ, RAR, 7Z, TAR, DMG, PKG, ISO, Java/Android packages, disk images, and legacy formats. ZIP, CBZ, and the TAR family use macOS tools. Homebrew’s `unar` opens ARC and ZOO, and `sevenzip` handles many other formats. RAR creation requires [RARLAB’s `rar`](https://www.rarlab.com/download.htm).
 
 ### Remote, cloud, and media
+
+Open a device profile in Network Neighborhood to compare current and cached observations, saved connections and folder history. **Export JSON…** saves the profile. **Import Inventory XML…** matches the device against an existing Nmap report by address or MAC. Import reads a local file without starting a scan.
 
 Open SFTP and FTP servers in a panel, discover SMB and AFP shares on the local network, and use cloud drives mounted by macOS or their provider applications. New files and folders can be created directly in writable local, SFTP, FTP, and SMB locations. Google Drive and Dropbox can also publish selected items and create shareable links.
 
