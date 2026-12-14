@@ -107,14 +107,18 @@ struct FileRow: View, Equatable {
         }
     }
 
+    // MARK: - Row Surface
     private var rowVisualContent: some View {
-        ZStack(alignment: .leading) {
-            zebraBackground
-            if isDropTargetActive {
-                dropTargetHighlight
+        // Icon and text padding can exceed the row height. Size both backgrounds from the final row.
+        stableRowContent
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .frame(height: FilePanelStyle.rowHeight)
+            .background {
+                if isDropTargetActive {
+                    dropTargetHighlight
+                }
             }
-            stableRowContent
-        }
+            .background { zebraBackground }
     }
 
     // MARK: - Extracted Views
@@ -154,7 +158,7 @@ struct FileRow: View, Equatable {
     }
 
     private var dropTargetHighlight: some View {
-        let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return shape.fill(Color.accentColor.opacity(0.16))
             .overlay { shape.strokeBorder(Color.accentColor.opacity(0.85), lineWidth: 1) }
             .padding(1)
@@ -266,8 +270,6 @@ struct FileRow: View, Equatable {
     private func parentRowView() -> some View {
         rowVisualContent
             .background(parentRowHoverBackground)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: FilePanelStyle.rowHeight)
             .contentShape(Rectangle())
             .onHover(perform: handleParentHover)
             .onTapGesture(count: 2) { handleDoubleClick() }
@@ -293,8 +295,6 @@ struct FileRow: View, Equatable {
     // MARK: - Normal Row View
     private func normalRowView() -> some View {
         rowVisualContent
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: FilePanelStyle.rowHeight)
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { handleDoubleClick() }
             .animation(nil, value: isSelected)

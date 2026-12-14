@@ -1,6 +1,7 @@
 import AppKit
 import FileModelKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import MiMiNavigator
 
@@ -258,6 +259,40 @@ final class DeviceProfileTests: XCTestCase {
 // MARK: - Panel Drop Tests
 @MainActor
 final class PanelDropTests: XCTestCase {
+    // MARK: - Drop Outline
+    func testDropOutlineStaysInsideMiddleRow() throws {
+        let state = AppState()
+        let manager = DragDropManager()
+        let layout = ColumnLayoutModel(panelSide: .left)
+        layout.containerWidth = 804
+        let paths = ["/Applications", "/Applications/Utilities", "/Users"]
+        let files = paths.map { CustomFile(path: $0) }
+        manager.setDropTarget(PanelDropTarget(side: .left, url: files[1].urlValue, kind: .directory))
+        let rows = VStack(spacing: 0) {
+            ForEach(files.indices, id: \.self) { index in
+                FileRow(index: index, file: files[index], isSelected: false, isMarked: false, panelSide: .left,
+                        isActivePanel: true, themeVersion: 0, layout: layout, layoutVersion: layout.layoutVersion,
+                        onSelect: { _ in }, onDoubleClick: { _ in })
+            }
+        }.frame(width: 804).environment(state).environment(manager).accentColor(.blue)
+        let renderer = ImageRenderer(content: rows)
+        for scale in [1, 2] {
+            renderer.scale = CGFloat(scale)
+            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+            let height = image.pixelsHigh / 3
+            // Sample across the row so an icon, a separator or colored text cannot count as a border.
+            let edges = (0..<image.pixelsHigh).filter { y in
+                let bluePixels = stride(from: 40, to: image.pixelsWide, by: 80).filter { x in
+                    guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                    return color.blueComponent - color.redComponent > 0.45
+                }
+                return bluePixels.count > image.pixelsWide / 160
+            }
+            XCTAssertEqual(edges.first, height + scale)
+            XCTAssertEqual(edges.last, 2 * height - scale - 1)
+        }
+    }
+
     // MARK: - Session Replacement
     func testCancelledTreeCleanupCannotClearNewSession() async throws {
         let manager = DragDropManager()
