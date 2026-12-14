@@ -13,33 +13,6 @@ import XCTest
 
 final class MiMiNavigatorTests: XCTestCase {
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before invocation of each test method in class.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after invocation of each test method in class.
-    }
-
-    // MARK: -
-    func testExample() throws {
-        log.info("testExample()")
-        // This is an example of a fnal test case.
-        // Use XCTAssert+related fns->verify your tests produce correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws->produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async->allow awaiting for asynchronous code->complete. Check resultsw/assertions afterwards.
-    }
-
-    // MARK: -
-    func testPerformanceExample() throws {
-        log.info("testPerformanceExample()")
-        // This is an example of a performance test case.
-        measure {
-            // Put the code you want to measure the time of here.
-        }
-    }
-
     // MARK: - Column Auto Fit
 
     func testAutoFitKeepsLongNameInsidePanel() {
@@ -128,43 +101,21 @@ final class MiMiNavigatorTests: XCTestCase {
         }
     }
 
-    // MARK: - Drag-Drop Target Priority
-
-    func testToParentTargetWinsOverOverlappingDirectoryRow() {
-        let parent = URL(fileURLWithPath: "/tmp/archive-parent", isDirectory: true)
-        let directory = URL(fileURLWithPath: "/tmp/archive-temp/first-row", isDirectory: true)
-        XCTAssertEqual(
-            DragDropTargetResolver.preferredExplicitTarget(parent: parent, directory: directory),
-            parent
-        )
+    // MARK: - Transfer Validation
+    func testRecursiveAndSiblingDrops() {
+        let source = URL(fileURLWithPath: "/Users/test/books")
+        XCTAssertFalse(DragDropManager.canTransfer(sourceURLs: [source], destination: source))
+        XCTAssertFalse(DragDropManager.canTransfer(sourceURLs: [source], destination: source.appendingPathComponent("nested")))
+        XCTAssertTrue(DragDropManager.canTransfer(sourceURLs: [source], destination: URL(fileURLWithPath: "/Users/test/bookshelf")))
     }
 
-    func testDirectoryTargetIsUsedWithoutToParentContact() {
-        let directory = URL(fileURLWithPath: "/tmp/target-directory", isDirectory: true)
-        XCTAssertEqual(
-            DragDropTargetResolver.preferredExplicitTarget(parent: nil, directory: directory),
-            directory
-        )
-    }
-
-    func testRegisteredParentTargetSurvivesReleaseHitTestMiss() {
-        let archiveParent = URL(fileURLWithPath: "/Users/senat/Downloads", isDirectory: true)
-        let archiveTempRoot = URL(fileURLWithPath: "/private/var/folders/archive-temp", isDirectory: true)
-        XCTAssertEqual(
-            DragDropTargetResolver.releaseTarget(
-                registeredParent: archiveParent,
-                liveTarget: archiveTempRoot
-            ),
-            archiveParent
-        )
-    }
-
-    func testLiveTargetIsUsedWithoutRegisteredParentContact() {
-        let directory = URL(fileURLWithPath: "/Users/senat/Documents", isDirectory: true)
-        XCTAssertEqual(
-            DragDropTargetResolver.releaseTarget(registeredParent: nil, liveTarget: directory),
-            directory
-        )
+    // MARK: - Remote Recursion
+    func testRemoteDescendantRequiresMatchingOrigin() throws {
+        let source = try XCTUnwrap(URL(string: "sftp://a/books"))
+        let child = try XCTUnwrap(URL(string: "sftp://a/books/sub"))
+        let other = try XCTUnwrap(URL(string: "sftp://b/books/sub"))
+        XCTAssertFalse(DragDropManager.canTransfer(sourceURLs: [source], destination: child))
+        XCTAssertTrue(DragDropManager.canTransfer(sourceURLs: [source], destination: other))
     }
 
     func testDragDropRejectsTransferIntoSameDirectory() {

@@ -93,25 +93,20 @@ extension FilePanelView {
         DropTargetModifier(
             isValidTarget: true,
             onDrop: handlePanelDrop,
-            onTargetChange: handlePanelDropTargetChange
+            onTargetChange: { _ in }
         )
     }
 
     func handlePanelDrop(_ droppedFiles: [CustomFile]) -> Bool {
         guard !droppedFiles.isEmpty else { return false }
-        let destinationURL = appState.url(for: viewModel.panelSide)
-        dragDropManager.prepareTransfer(
+        let side = viewModel.panelSide
+        let target = dragDropManager.dropTarget
+        let destination = target?.side == side ? target?.url : nil
+        return dragDropManager.prepareTransfer(
             files: droppedFiles,
-            to: destinationURL,
+            to: destination ?? appState.url(for: side),
             from: dragDropManager.dragSourcePanelSide
         )
-        log.info("[FilePanelView] panel drop: \(droppedFiles.count) file(s) → \(destinationURL.lastPathComponent)")
-        return true
-    }
-
-    func handlePanelDropTargetChange(_ targeted: Bool) {
-        guard targeted else { return }
-        dragDropManager.setDropTarget(appState.url(for: viewModel.panelSide))
     }
 
     // MARK: - Non-list Keyboard Navigation

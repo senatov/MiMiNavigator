@@ -49,12 +49,7 @@ struct PanelsRowView: View {
                     .position(x: previewX, y: containerHeight / 2)
                     .allowsHitTesting(false)
             }
-            WindowExternalFileDropInstaller(
-                appState: appState,
-                dragDropManager: dragDropManager,
-                leftPanelWidth: leftPanelWidth,
-                containerWidth: containerWidth
-            )
+            AppKitDropView(appState: appState, dragDropManager: dragDropManager)
             .frame(width: containerWidth, height: containerHeight)
         }
         .overlay(alignment: .topLeading) {

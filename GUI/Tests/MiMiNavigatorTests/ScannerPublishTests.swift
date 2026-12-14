@@ -254,3 +254,110 @@ final class DeviceProfileTests: XCTestCase {
         XCTAssertNil(mismatch)
     }
 }
+
+// MARK: - Panel Drop Tests
+@MainActor
+final class PanelDropTests: XCTestCase {
+    // MARK: - Session Replacement
+    func testCancelledTreeCleanupCannotClearNewSession() async throws {
+        let manager = DragDropManager()
+        let file = CustomFile(path: "/Applications")
+        manager.startDrag(files: [file], from: .left, fromTree: true)
+        await Task.yield()
+        manager.startDrag(files: [file], from: .right)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(manager.dragSourcePanelSide, .right)
+        XCTAssertEqual(manager.draggedFiles.count, 1)
+        manager.endDrag()
+        XCTAssertNil(manager.pendingOperation)
+        XCTAssertNil(manager.dropTarget)
+        XCTAssertFalse(manager.showConfirmationDialog)
+    }
+
+    // MARK: - Reject Duplicate Callbacks
+    func testOnlyAcceptedDestinationCanStageOneTransfer() {
+        let manager = DragDropManager()
+        let file = CustomFile(path: "/Applications/Utilities")
+        let folder = URL(fileURLWithPath: "/Users/Shared", isDirectory: true)
+        manager.startDrag(files: [file], from: .left)
+        XCTAssertFalse(manager.prepareTransfer(files: [file], to: file.urlValue, from: .left))
+        XCTAssertNil(manager.pendingOperation)
+        XCTAssertTrue(manager.prepareTransfer(files: [file], to: folder, from: .left))
+        manager.endDrag()
+        XCTAssertFalse(manager.prepareTransfer(files: [file], to: folder.appendingPathComponent("other"), from: .left))
+        XCTAssertEqual(manager.takePendingOperation()?.destinationPath, folder)
+        XCTAssertFalse(manager.showConfirmationDialog)
+        XCTAssertNil(manager.takePendingOperation())
+    }
+
+    // MARK: - Grid And Parent Priority
+    func testOverlappingParentAndEqualDirectoryPanels() throws {
+        let manager = DragDropManager()
+        let state = AppState()
+        state.leftURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        state.rightURL = state.leftURL
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        let content = try XCTUnwrap(window.contentView)
+        let file = CustomFile(path: "/Applications/Utilities")
+        for side in [FavPanelSide.left, .right] {
+            let overlay = DragNSView(appState: state)
+            overlay.panelSide = side
+            overlay.frame = NSRect(x: side == .left ? 0 : 300, y: 0, width: 300, height: 300)
+            overlay.currentRows = { [file] }
+            overlay.gridFrames = [file.id: CGRect(x: 0, y: 0, width: 80, height: 80)]
+            content.addSubview(overlay)
+            manager.dragOverlays.add(overlay)
+        }
+        let receiver = DropNSView(frame: NSRect(x: 300, y: 0, width: 300, height: 300))
+        receiver.appState = state
+        receiver.dragDropManager = manager
+        content.addSubview(receiver)
+        manager.startDrag(files: [file], from: .left)
+        XCTAssertTrue(content.hitTest(NSPoint(x: 325, y: 270)) === receiver)
+        manager.endDrag()
+        XCTAssertFalse(content.hitTest(NSPoint(x: 325, y: 270)) === receiver)
+        let point = NSPoint(x: 25, y: 270)
+        let parent = NSView(frame: CGRect(x: 0, y: 250, width: 80, height: 50))
+        content.addSubview(parent)
+        manager.leftParentButton = parent
+        XCTAssertEqual(manager.target(at: point, in: window, appState: state)?.kind, .parent)
+        parent.isHidden = true
+        let left = try XCTUnwrap(manager.target(at: point, in: window, appState: state))
+        let right = try XCTUnwrap(manager.target(at: NSPoint(x: 325, y: 270), in: window, appState: state))
+        XCTAssertEqual(left.kind, .directory)
+        XCTAssertEqual(left.url, file.urlValue)
+        XCTAssertEqual(left.url, right.url)
+        XCTAssertNotEqual(left, right)
+        XCTAssertEqual(right.side, .right)
+        XCTAssertEqual(manager.target(at: NSPoint(x: 290, y: 90), in: window, appState: state)?.kind, .background)
+        XCTAssertNil(manager.target(at: NSPoint(x: -1, y: 90), in: window, appState: state))
+    }
+
+    // MARK: - Scrolled Rows
+    func testScrolledRowAndPinnedHeader() throws {
+        let state = AppState()
+        let view = DragNSView(appState: state)
+        let scroll = NSScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 180))
+        let document = NSFlippedDropDocument(frame: CGRect(x: 0, y: 0, width: 300, height: 1000))
+        scroll.documentView = document
+        view.fileScrollView = scroll
+        let files = (0..<20).map { CustomFile(path: "/tmp/row-\($0)") }
+        view.currentRows = { files }
+        let height = FilePanelStyle.rowHeight
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: height * 4))
+        let top = TableHeaderStyle.visibleHeight + FileTableRowsView.topInset
+        let row = document.convert(NSPoint(x: 30, y: top + 4.5 * height), to: nil)
+        XCTAssertEqual(view.fileAtWindowPoint(row)?.id, files[4].id)
+        let header = document.convert(NSPoint(x: 30, y: height * 4 + 5), to: nil)
+        XCTAssertNil(view.fileAtWindowPoint(header))
+        XCTAssertTrue(DragSelectionResolver.resolveForDrag(
+            from: state, side: .left, windowPoint: .zero, panelFrame: scroll.frame, hitFile: nil
+        ).isEmpty)
+    }
+}
+
+// MARK: - Flipped Drop Document
+private final class NSFlippedDropDocument: NSView {
+    override var isFlipped: Bool { true }
+}

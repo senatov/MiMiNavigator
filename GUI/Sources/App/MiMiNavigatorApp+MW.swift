@@ -92,7 +92,11 @@ extension MiMiNavigatorApp {
     private var confirmationDialogBinding: Binding<Bool> {
         Binding(
             get: { dragDropManager.showConfirmationDialog },
-            set: { dragDropManager.showConfirmationDialog = $0 }
+            set: { presented in
+                if !presented && dragDropManager.showConfirmationDialog {
+                    executePendingTransfer(.abort)
+                }
+            }
         )
     }
 

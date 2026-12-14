@@ -59,7 +59,7 @@ struct DirectoryTreeRow: View {
         }
         .modifier(dropModifier)
         .onDrag {
-            dragDropManager.startDrag(files: [file], from: panelSide, appState: appState)
+            dragDropManager.startDrag(files: [file], from: panelSide, appState: appState, fromTree: true)
             return NSItemProvider(object: file.urlValue as NSURL)
         }
     }

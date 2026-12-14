@@ -22,8 +22,6 @@ final class DragNSView: NSView, NSDraggingSource {
     private var dragMonitor: Any?
     private var mouseUpMonitor: Any?
     private var isToParentContact = false
-    private var lastLoggedHoverSide: FavPanelSide?
-    private var lastLoggedTargetPath: String?
     init(appState: AppState) {
         self.appState = appState
         super.init(frame: .zero)
@@ -200,54 +198,7 @@ final class DragNSView: NSView, NSDraggingSource {
         return archive || cachedSelection.contains { AppState.isRemotePath($0.urlValue) }
     }
 
-    // MARK: - Resolve Drop Context
-    func resolveDropContext(
-        screenPoint: NSPoint,
-        window: NSWindow,
-        appState: AppState,
-        dragDropManager: DragDropManager
-    ) -> (side: FavPanelSide, target: URL?, isToParent: Bool) {
-        let windowPoint = window.convertPoint(fromScreen: screenPoint)
-        let dropSide = dragDropManager.panelSide(atWindowX: windowPoint.x)
-        let parentDestination = resolveToParentDestination(
-            windowPoint: windowPoint,
-            panelSide: dropSide,
-            appState: appState,
-            manager: dragDropManager
-        )
-        let dirUnderCursor = dragDropManager.resolveDirectoryUnderCursor(
-            windowPoint: windowPoint,
-            panelSide: dropSide,
-            appState: appState,
-            window: window
-        )
-        let target = DragDropTargetResolver.preferredExplicitTarget(
-            parent: parentDestination,
-            directory: dirUnderCursor
-        )
-        return (dropSide, target, parentDestination != nil)
-    }
-
-    func resolveToParentDestination(
-        windowPoint: NSPoint,
-        panelSide: FavPanelSide,
-        appState: AppState,
-        manager: DragDropManager
-    ) -> URL? {
-        let button = panelSide == .left ? manager.leftParentButton : manager.rightParentButton
-        guard let button, button.window === window, !button.isHiddenOrHasHiddenAncestor,
-              button.bounds.contains(button.convert(windowPoint, from: nil)) else { return nil }
-        let state = appState.archiveState(for: panelSide)
-        let currentURL = appState.url(for: panelSide)
-        let archiveURLAtRoot = state.isInsideArchive && state.isAtArchiveRoot(currentPath: currentURL.path)
-            ? state.archiveURL
-            : nil
-        return DragDropTargetResolver.parentDestination(
-            currentURL: currentURL,
-            archiveURLAtRoot: archiveURLAtRoot
-        )
-    }
-
+    // MARK: - Parent Preview
     func updateToParentContact(_ contact: Bool, session: NSDraggingSession) {
         guard isToParentContact != contact, let firstFile = cachedSelection.first else { return }
         isToParentContact = contact
@@ -268,28 +219,12 @@ final class DragNSView: NSView, NSDraggingSource {
         log.debug("[ToParent] contact=\(contact)")
     }
 
-    private func dragMoveTargetName(_ targetURL: URL?) -> String {
-        targetURL?.lastPathComponent ?? "nil"
-    }
-
-    func logDragMove(
-        hoverSide: FavPanelSide,
-        targetURL: URL?
-    ) {
-        let targetPath = targetURL?.standardizedFileURL.path
-        guard lastLoggedHoverSide != hoverSide || lastLoggedTargetPath != targetPath else { return }
-        lastLoggedHoverSide = hoverSide
-        lastLoggedTargetPath = targetPath
-        log.debug("[DragNSView] hover panel=\(hoverSide) target=\(dragMoveTargetName(targetURL))")
-    }
-
+    // MARK: - Reset Drag State
     func resetDragState() {
         dragState = DragState(startPoint: nil, didStart: false, isResize: false)
         cachedSelection = []
         deferredClickFile = nil
         isToParentContact = false
-        lastLoggedHoverSide = nil
-        lastLoggedTargetPath = nil
     }
 
 }

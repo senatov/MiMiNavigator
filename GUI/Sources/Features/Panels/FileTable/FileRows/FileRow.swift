@@ -147,12 +147,10 @@ struct FileRow: View, Equatable {
     }
 
     private var isDropTargetActive: Bool {
-        (isDropTargeted || isInternalDropTarget) && isValidDropTarget
-    }
-
-    private var isInternalDropTarget: Bool {
-        guard isValidDropTarget, !dragDropManager.draggedFiles.isEmpty else { return false }
-        return dragDropManager.dropTargetPath == file.urlValue
+        guard isValidDropTarget else { return false }
+        guard let target = dragDropManager.dropTarget else { return isDropTargeted }
+        guard target.side == panelSide, target.kind == .directory else { return false }
+        return target.url == (appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue)
     }
 
     private var dropTargetHighlight: some View {
@@ -172,9 +170,6 @@ struct FileRow: View, Equatable {
     private func handleDropTargeting(_ targeted: Bool) {
         guard isValidDropTarget else { return }
         isDropTargeted = targeted
-        if targeted {
-            dragDropManager.setDropTarget(appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue)
-        }
     }
 
     // MARK: - Handle drop on this row (directory)
@@ -188,17 +183,7 @@ struct FileRow: View, Equatable {
             return false
         }
         let destination = appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue
-        let sourcePanel = dragDropManager.dragSourcePanelSide
-        let droppedURLs = droppedFiles.map { droppedFile in
-            sourcePanel.flatMap { appState.remoteURL(for: droppedFile.pathStr, on: $0) } ?? droppedFile.urlValue
-        }
-        guard !droppedURLs.contains(destination) else {
-            log.warning("[FileRow] drop rejected: self-drop")
-            return false
-        }
-        log.info("[FileRow] drop accepted: \(droppedFiles.count) → '\(file.nameStr)'")
-        dragDropManager.prepareTransfer(files: droppedFiles, to: destination, from: dragDropManager.dragSourcePanelSide)
-        return true
+        return dragDropManager.prepareTransfer(files: droppedFiles, to: destination, from: dragDropManager.dragSourcePanelSide)
     }
 
     // MARK: - Row content — driven by ColumnLayoutModel

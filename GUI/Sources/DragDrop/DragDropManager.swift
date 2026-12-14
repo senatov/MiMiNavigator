@@ -33,23 +33,9 @@ final class DragDropManager {
 
     private var dragCleanupTask: Task<Void, Never>?
     private weak var dragAppState: AppState?
-    private var leftPanelWidth: CGFloat = 0
-    private var panelsContainerWidth: CGFloat = 0
+    private(set) var dropTarget: PanelDropTarget?
 
-    /// Currently highlighted drop target folder
-    var dropTargetPath: URL?
-
-    /// Explicit destination supplied by a SwiftUI drop zone outside the file table.
-    var dropDestinationOverride: URL?
-
-    private func transferURLs(from files: [CustomFile]) -> [URL] {
-        files.map(\.urlValue)
-    }
-
-    private func destinationIsRemote(_ destination: URL) -> Bool {
-        AppState.isRemotePath(destination)
-    }
-
+    // MARK: - Same Directory
     nonisolated static func isNoOpTransfer(sourceURLs: [URL], destination: URL) -> Bool {
         return !sourceURLs.isEmpty && sourceURLs.allSatisfy {
             let parent = $0.deletingLastPathComponent()
@@ -57,12 +43,13 @@ final class DragDropManager {
                 return AppState.remoteOrigin(from: parent.absoluteString) == AppState.remoteOrigin(from: destination.absoluteString)
                     && NSString(string: parent.path).standardizingPath == NSString(string: destination.path).standardizingPath
             }
-            return parent.standardizedFileURL == destination.standardizedFileURL
+            return parent.standardizedFileURL.path == destination.standardizedFileURL.path
         }
     }
 
-    /// Register files being dragged. Called from SwiftUI .onDrag (grid mode) and DragNSView (list mode).
-    func startDrag(files: [CustomFile], from panelSide: FavPanelSide, appState: AppState? = nil) {
+    // MARK: - Start Drag
+    func startDrag(files: [CustomFile], from panelSide: FavPanelSide, appState: AppState? = nil, fromTree: Bool = false) {
+        endDrag()
         log.debug("[DnD] drag started: \(files.count) item(s) from \(panelSide)")
         if let appState, appState.focusedPanel != panelSide {
             appState.focusedPanel = panelSide
@@ -71,83 +58,59 @@ final class DragDropManager {
         draggedFiles = files
         dragSourcePanelSide = panelSide
         dragAppState = appState
-        scheduleStaleDragCleanup()
+        if fromTree { observeTreeDragRelease() }
     }
 
+    // MARK: - End Drag
     func endDrag() {
         dragCleanupTask?.cancel()
         dragCleanupTask = nil
         draggedFiles = []
         dragSourcePanelSide = nil
         dragAppState = nil
-        dropTargetPath = nil
-        dropDestinationOverride = nil
+        dropTarget = nil
     }
 
-    private func scheduleStaleDragCleanup() {
-        dragCleanupTask?.cancel()
-        dragCleanupTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(30))
-            guard !showConfirmationDialog, !draggedFiles.isEmpty else { return }
-            log.debug("[DnD] stale drag cleanup: \(draggedFiles.count) item(s)")
-            endDrag()
+    // MARK: - Tree Drag Cleanup
+    // SwiftUI onDrag has no completion callback. AppKit sessions end in the source delegate.
+    private func observeTreeDragRelease() {
+        dragCleanupTask = Task { @MainActor [weak self] in
+            do {
+                repeat {
+                    try await Task.sleep(for: .milliseconds(250))
+                } while NSEvent.pressedMouseButtons & 1 != 0
+                try Task.checkCancellation()
+                self?.endDrag()
+            } catch is CancellationError {
+                return
+            } catch {
+                log.error("[DnD] tree drag cleanup failed: \(error)")
+            }
         }
     }
 
-    // MARK: - Panel Geometry
-    func updatePanelGeometry(leftPanelWidth: CGFloat, containerWidth: CGFloat) {
-        guard leftPanelWidth > 0, containerWidth > 0 else { return }
-        self.leftPanelWidth = leftPanelWidth
-        panelsContainerWidth = containerWidth
-    }
-
-    func panelSide(atWindowX x: CGFloat) -> FavPanelSide {
-        let fallbackDivider = panelsContainerWidth > 0 ? panelsContainerWidth / 2 : x
-        let dividerX = leftPanelWidth > 0 ? min(leftPanelWidth, panelsContainerWidth) : fallbackDivider
-        return x < dividerX ? .left : .right
-    }
-
-    func setDropTarget(_ url: URL?) {
-        dropTargetPath = url
-    }
-
-    func setDropDestinationOverride(_ url: URL?) {
-        dropDestinationOverride = url
-    }
-
-    // MARK: - Resolve Row Under Cursor
-    /// Given a window Y coordinate and panel side, find the directory row under the cursor.
-    /// Returns the directory URL if cursor is over a directory row, otherwise nil.
-    func resolveDirectoryUnderCursor(
-        windowPoint: NSPoint,
-        panelSide: FavPanelSide,
-        appState: AppState,
-        window: NSWindow
-    ) -> URL? {
-        guard let overlay = dragOverlays.allObjects.first(where: {
-            $0.window === window && $0.panelSide == panelSide && !$0.isHiddenOrHasHiddenAncestor
-                && $0.panelFrameInWindowCoordinates().contains(windowPoint)
-        }) else { return nil }
-        guard let file = overlay.fileAtWindowPoint(windowPoint) else { return nil }
-        guard !ParentDirectoryEntry.isParentEntry(file) else { return nil }
-        guard file.isDirectory || file.isSymbolicDirectory else { return nil }
-        return appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue
+    // MARK: - Hover Target
+    func setDropTarget(_ target: PanelDropTarget?) {
+        guard dropTarget != target else { return }
+        dropTarget = target
     }
 
     // MARK: - Prepare Transfer
     /// Stage a transfer operation and show confirmation dialog.
+    @discardableResult
     func prepareTransfer(
         files: [CustomFile],
         to destination: URL,
         from sourcePanelSide: FavPanelSide?
-    ) {
+    ) -> Bool {
+        guard !files.isEmpty, pendingOperation == nil else { return false }
         let resolvedDestination = resolveArchiveRootDestination(files: files, destination: destination)
         let sourceURLs = files.map { file in
             sourcePanelSide.flatMap { dragAppState?.remoteURL(for: file.pathStr, on: $0) } ?? file.urlValue
         }
-        guard !Self.isNoOpTransfer(sourceURLs: sourceURLs, destination: resolvedDestination) else {
-            log.debug("[DnD] ignored no-op drop into source directory: \(resolvedDestination.standardizedFileURL.path)")
-            return
+        guard Self.canTransfer(sourceURLs: sourceURLs, destination: resolvedDestination) else {
+            log.debug("[DnD] rejected recursive or unchanged destination")
+            return false
         }
         log.debug("[DnD] prepareTransfer: \(files.count) file(s) → \(destinationDisplayName(resolvedDestination))")
         InfoPopupController.hideAll(reason: "drag-drop-prepare", immediate: true)
@@ -158,6 +121,7 @@ final class DragDropManager {
             destination: resolvedDestination,
             sourcePanelSide: sourcePanelSide
         )
+        return true
     }
 
     // MARK: - Archive Root Destination
@@ -210,31 +174,18 @@ final class DragDropManager {
     }
 
     // MARK: - Perform File Operation
-    private func sourceFilesAreRemote(_ files: [CustomFile]) -> Bool {
-        !files.isEmpty && files.allSatisfy { AppState.isRemotePath($0.urlValue) }
-    }
-
-    private func sourceFilesAreLocal(_ files: [CustomFile]) -> Bool {
-        !files.isEmpty && files.allSatisfy { !AppState.isRemotePath($0.urlValue) }
-    }
-
-    private func hasMixedSourceLocality(_ files: [CustomFile]) -> Bool {
-        !files.isEmpty && !sourceFilesAreRemote(files) && !sourceFilesAreLocal(files)
-    }
-
     private func performFileOp(
         _ kind: FileTransferAction,
         operation: FileTransferOperation,
         appState: AppState
     ) async {
         let files = operation.sourceFiles
-        let urls = transferURLs(from: files)
+        let urls = files.map(\.urlValue)
         let dest = operation.destinationPath
-        let sourceIsRemote = sourceFilesAreRemote(files)
-        let sourceIsLocal = sourceFilesAreLocal(files)
-        let destIsRemote = destinationIsRemote(dest)
-
-        if hasMixedSourceLocality(files) {
+        let destIsRemote = AppState.isRemotePath(dest)
+        guard let first = urls.first else { return }
+        let sourceIsRemote = AppState.isRemotePath(first)
+        guard urls.dropFirst().allSatisfy({ AppState.isRemotePath($0) == sourceIsRemote }) else {
             log.error("[DnD] mixed local/remote drag set is not supported")
             return
         }
@@ -244,7 +195,7 @@ final class DragDropManager {
             return
         }
 
-        if sourceIsLocal && destIsRemote {
+        if !sourceIsRemote && destIsRemote {
             await performRemoteUpload(kind, operation: operation, appState: appState)
             return
         }
@@ -257,11 +208,6 @@ final class DragDropManager {
                 appState: appState,
                 moveSource: kind == .move
             )
-            return
-        }
-
-        guard sourceIsLocal && !destIsRemote else {
-            log.error("[DnD] invalid transfer routing state")
             return
         }
 
@@ -305,15 +251,6 @@ final class DragDropManager {
         await refreshAffectedPanels(appState: appState, operation: operation)
     }
 
-    private func panelPath(_ side: FavPanelSide, in appState: AppState) -> URL {
-        switch side {
-            case .left:
-                return appState.leftURL
-            case .right:
-                return appState.rightURL
-        }
-    }
-
     // MARK: - Refresh Affected Panels
     /// Refresh only the panels whose directories overlap with source or destination.
     /// Uses Set to avoid double-refreshing the same panel.
@@ -325,7 +262,7 @@ final class DragDropManager {
         var refreshed = Set<FavPanelSide>()
         let destPath = operation.destinationPath.standardizedFileURL.path
         for side in [FavPanelSide.left, .right] {
-            let panelURL = panelPath(side, in: appState)
+            let panelURL = appState.url(for: side)
             if AppState.isRemotePath(panelURL) {
                 if AppState.isRemotePath(operation.destinationPath),
                    panelURL.path == operation.destinationPath.path {
@@ -343,10 +280,11 @@ final class DragDropManager {
             refreshed.insert(sourceSide)
         }
         for side in refreshed {
-            let panelURL = panelPath(side, in: appState)
+            let panelURL = appState.url(for: side)
             if AppState.isRemotePath(panelURL) {
                 await appState.refreshRemoteFiles(for: side)
             } else {
+                await appState.scanner.clearCooldown(for: side)
                 await appState.refreshFiles(for: side)
             }
         }

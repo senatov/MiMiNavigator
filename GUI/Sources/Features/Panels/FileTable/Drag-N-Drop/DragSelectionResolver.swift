@@ -14,19 +14,7 @@ import FileModelKit
 // MARK: - Drag Selection Resolver
 struct DragSelectionResolver {
 
-    @MainActor
-    static func resolve(from appState: AppState, side: FavPanelSide) -> [CustomFile] {
-        appState.filesForOperation(on: side)
-    }
-
-    @MainActor
-    static func resolveURLs(from appState: AppState, side: FavPanelSide) -> [URL] {
-        resolve(from: appState, side: side).map { $0.urlValue }
-    }
-
-    /// Finder-style drag resolution: if mouse is over a file that belongs to
-    /// marked/selected set → drag the whole set; otherwise drag just that file.
-    /// Falls back to `resolve` when row hit-test fails.
+    // MARK: - Resolve Drag Selection
     @MainActor
     static func resolveForDrag(
         from appState: AppState,
@@ -39,9 +27,7 @@ struct DragSelectionResolver {
             log.debug("[DragResolver] drag ignored outside name column")
             return []
         }
-        guard let hitFile else {
-            return resolve(from: appState, side: side)
-        }
+        guard let hitFile else { return [] }
         return resolveForHitFile(hitFile, from: appState, side: side)
     }
 
@@ -93,10 +79,6 @@ struct DragSelectionResolver {
             )
             return nil
         }
-        log.debug(
-            "[DragResolver] hit-test: windowY=\(windowPoint.y) documentY=\(documentPoint.y) "
-                + "rowY=\(rowY) rowIdx=\(rowIndex) → '\(rows[rowIndex].nameStr)'"
-        )
         return rows[rowIndex]
     }
 }

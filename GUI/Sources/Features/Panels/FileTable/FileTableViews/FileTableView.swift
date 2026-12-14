@@ -28,7 +28,6 @@ final class FileTableRowState {
 /// Displays file list with sortable columns, keyboard navigation, and drag-drop support
 struct FileTableView: View {
     @Environment(AppState.self) var appState
-    @Environment(DragDropManager.self) var dragDropManager
 
     let panelSide: FavPanelSide
     /// NOTE: selectedID is mapped to visible row IDs (including synthetic parent row)
@@ -141,14 +140,6 @@ struct FileTableView: View {
             },
             onSelect: onSelect,
             pageStep: visibleRowCount
-        )
-    }
-
-    var dropHandler: TableDropHandler {
-        TableDropHandler(
-            panelSide: panelSide,
-            appState: appState,
-            dragDropManager: dragDropManager
         )
     }
 

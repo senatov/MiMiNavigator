@@ -24,13 +24,6 @@ extension FileTableView {
         ZStack {
             mainScrollView
 
-            AppKitDropView(
-                panelSide: panelSide,
-                appState: appState,
-                dragDropManager: dragDropManager
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
             DragOverlayView(panelSide: panelSide, scrollView: nativeScrollView, rows: { [rowState] in rowState.rows }) { file, modifiers in
                 onSelect(file)
                 appState.handleClickWithModifiers(on: file, modifiers: modifiers)

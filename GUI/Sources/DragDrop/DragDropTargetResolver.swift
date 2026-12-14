@@ -14,14 +14,4 @@ enum DragDropTargetResolver {
         guard !sourceURL.path.isEmpty, sourceURL.path != "/" else { return nil }
         return sourceURL.deletingLastPathComponent()
     }
-
-    // MARK: - Preferred Explicit Target
-    static func preferredExplicitTarget(parent: URL?, directory: URL?) -> URL? {
-        parent ?? directory
-    }
-
-    // MARK: - Release Target
-    static func releaseTarget(registeredParent: URL?, liveTarget: URL?) -> URL? {
-        registeredParent ?? liveTarget
-    }
 }

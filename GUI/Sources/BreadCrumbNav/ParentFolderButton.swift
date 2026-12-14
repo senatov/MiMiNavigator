@@ -28,6 +28,7 @@ struct ParentFolderButton: View {
         let theme = ColorThemeStore.shared.activeTheme
         let size = labelSize > 0 ? labelSize : theme.breadcrumbFontSize
         let highlighted = appState[panel: panelSide].parentHighlighted || targeted
+            || (drag.dropTarget?.side == panelSide && drag.dropTarget?.isParent == true)
         Button {
             guard target != nil else { return }
             pulse.toggle()
@@ -61,16 +62,9 @@ struct ParentFolderButton: View {
         .help(target.map { "Go up to " + AppState.pathString(for: $0) } ?? "Already at root")
         .modifier(DropTargetModifier(isValidTarget: target != nil, onDrop: { files in
             guard let target, !files.isEmpty else { return false }
-            drag.prepareTransfer(files: files, to: target, from: drag.dragSourcePanelSide)
-            return true
+            return drag.prepareTransfer(files: files, to: target, from: drag.dragSourcePanelSide)
         }, onTargetChange: { active in
             targeted = active
-            if active {
-                drag.setDropTarget(target)
-                drag.setDropDestinationOverride(target)
-            } else if drag.dropDestinationOverride == target {
-                drag.setDropDestinationOverride(nil)
-            }
         }))
     }
 }
