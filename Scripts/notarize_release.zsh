@@ -271,7 +271,9 @@ STAMP_BACKUP_DIR="$(mktemp -d /tmp/mimi_release_stamp.XXXXXX)"
 cp "${PROJECT_DIR}/GUI/Resources/curr_version.asc" "${STAMP_BACKUP_DIR}/curr_version.asc"
 cp "${PROJECT_DIR}/GUI/Resources/release_date.asc" "${STAMP_BACKUP_DIR}/release_date.asc"
 cp "${PROJECT_FILE}/project.pbxproj" "${STAMP_BACKUP_DIR}/project.pbxproj"
-RELEASE_VERSION="${VERSION}" Scripts/refreshVersionFile.zsh
+RELEASE_BUILD="$(zsh Scripts/reserve_release_build.zsh "${PROJECT_FILE}/project.pbxproj")"
+echo "   Release ${VERSION} (build ${RELEASE_BUILD})"
+RELEASE_VERSION="${VERSION}" RELEASE_BUILD="${RELEASE_BUILD}" Scripts/refreshVersionFile.zsh
 if ! grep -Fq "MARKETING_VERSION = ${VERSION};" "${PROJECT_FILE}/project.pbxproj"; then
     echo "❌ MARKETING_VERSION was not updated to ${VERSION}."
     exit 1
@@ -321,6 +323,7 @@ xcodebuild clean build \
     -derivedDataPath "${BUILD_DIR}" \
     -clonedSourcePackagesDirPath "${PROJECT_DIR}/.spm-checkouts" \
     ARCHS=arm64 \
+    CURRENT_PROJECT_VERSION="${RELEASE_BUILD}" \
     CODE_SIGN_IDENTITY="${SIGN_IDENTITY}" \
     CODE_SIGN_STYLE=Manual \
     DEVELOPMENT_TEAM="${TEAM_ID}" \
@@ -354,7 +357,7 @@ codesign --verify --deep --strict "${APP}" 2>&1 && echo "   ✅ Signature valid"
     echo "❌ Signature verification failed!"
     exit 1
 }
-zsh "${PROJECT_DIR}/Scripts/verify_release_bundle.zsh" "${APP}" "${VERSION}"
+zsh "${PROJECT_DIR}/Scripts/verify_release_bundle.zsh" "${APP}" "${VERSION}" "${RELEASE_BUILD}"
 xattr -cr "${APP}"
 
 # ── Step 8: Create fancy DMG with background + Applications symlink ──────────
@@ -562,7 +565,7 @@ echo ""
 echo "═══════════════════════════════════════════"
 echo "  ✅ NOTARIZED RELEASE COMPLETE"
 echo "═══════════════════════════════════════════"
-echo "  Version: ${VERSION}"
+echo "  Version: ${VERSION} (build ${RELEASE_BUILD})"
 echo "  App:     ${APP} ($(du -sh "${APP}" | cut -f1))"
 echo "  DMG:     ${DMG} ($(du -sh "${DMG}" | cut -f1))"
 echo "  GitHub:  https://github.com/senatov/MiMiNavigator/releases/tag/${TAG}"
