@@ -22,6 +22,19 @@ SwiftyBeaver 2.1.1 and GRDB 7.11.1 remain source dependencies, pinned exactly: t
 are not compiled into each MiMiKits archive. Their binary compatibility across
 compiler versions is not guaranteed by the private modules' library evolution mode.
 
+## Selecting kits for a build
+
+`Scripts/BinaryPackages/MiMiKits.revision` pins the intended source commit.
+`BinaryPackages/MiMiKits.revision` records the commit behind the public manifests.
+Generate that second file with the manifests and commit them together.
+
+When the pins differ, `Scripts/notarize_release.zsh` builds from verified local
+archives in an isolated release checkout. Missing or stale archives stop the
+release. Run `zsh Scripts/rebuild_private_kits.zsh` to refresh them.
+With a private checkout, `Scripts/build_debug.zsh` also uses the pinned archives.
+Opening the main project directly in Xcode still uses the public manifests.
+Publishing a DMG does not publish new library archives or change those manifests.
+
 ## Module ownership
 
 File sorting is implemented in FileModelKit. NetworkKit owns HTTP web-interface

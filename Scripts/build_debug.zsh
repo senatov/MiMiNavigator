@@ -19,6 +19,12 @@ zsh "${PROJECT_DIR}/Scripts/stamp_version.zsh"
 
 echo "[2/3] Building ${SCHEME} (${CONFIG})..."
 zsh "${PROJECT_DIR}/Scripts/preserve_tmp_log.zsh" "${BUILD_LOG}"
+if [[ -e Packages/.git ]] && ! cmp -s Scripts/BinaryPackages/MiMiKits.revision BinaryPackages/MiMiKits.revision; then
+    echo "Using pinned MiMiKits archives instead of older public wrappers."
+    zsh Scripts/verify_binary_packages.zsh 2>&1 | tee "${BUILD_LOG}" | tail -10
+    echo "App: ${PROJECT_DIR}/build/binary-packages/DerivedData/Build/Products/Debug/MiMiNavigator.app"
+    exit 0
+fi
 xcodebuild build \
     -project "${PROJECT_FILE}" \
     -scheme "${SCHEME}" \

@@ -7,8 +7,7 @@
 # Usage:  zsh Scripts/notarize_release.zsh <version>
 # Example: zsh Scripts/notarize_release.zsh 0.9.1.2
 # Set MIMI_RELEASE_LOCAL_ONLY=1 to stop after notarization without pushing refs.
-# Set MIMI_RELEASE_LOCAL_KITS=1 with local-only mode to build against the
-# verified local XCFrameworks before their public release assets are uploaded.
+# Use verified local archives whenever public wrappers lag the source pin.
 #
 # Prerequisites:
 #   brew install gh && gh auth login
@@ -127,10 +126,7 @@ if ! gh auth status &>/dev/null; then
     exit 1
 fi
 # Packages is an optional independent checkout, invisible to git submodule status.
-zsh Scripts/check_repositories.zsh --repair || {
-    if (( $? != 3 )); then exit 1; fi
-    print -u2 "[Git] Release uses checked-in binary wrappers. Local kit changes are excluded."
-}
+zsh Scripts/check_repositories.zsh --repair
 if [[ -n "$(git status --porcelain)" ]]; then
     echo "❌ Working tree is not clean. Commit release preparation changes first."
     git status --short
@@ -174,11 +170,6 @@ if ! RELEASE_NOTES="$(awk -v heading="# MiMiNavigator ${TAG}" '
     echo "❌ ${NOTES_FILE} does not describe ${TAG}."
     exit 1
 fi
-if [[ "${MIMI_RELEASE_LOCAL_KITS:-0}" == "1" && "${MIMI_RELEASE_LOCAL_ONLY:-0}" != "1" ]]; then
-    echo "❌ Local MiMiKits artifacts require MIMI_RELEASE_LOCAL_ONLY=1."
-    exit 1
-fi
-
 assert_editable_uploaded_release() {
     local immutable
     local asset_name
@@ -278,13 +269,11 @@ if ! grep -Fq "MARKETING_VERSION = ${VERSION};" "${PROJECT_FILE}/project.pbxproj
     echo "❌ MARKETING_VERSION was not updated to ${VERSION}."
     exit 1
 fi
-if [[ "${MIMI_RELEASE_LOCAL_KITS:-0}" == "1" ]]; then
-    echo "   Configuring source-free checkout with local MiMiKits artifacts..."
-    python3 "${PROJECT_DIR}/Scripts/BinaryPackages/configure.py" --verify
-    PROJECT_FILE="${PROJECT_DIR}/build/binary-packages/verification/MiMiNavigator.xcodeproj"
-    cp "${PROJECT_DIR}/GUI/Resources/curr_version.asc" "${PROJECT_DIR}/build/binary-packages/verification/GUI/Resources/curr_version.asc"
-    cp "${PROJECT_DIR}/GUI/Resources/release_date.asc" "${PROJECT_DIR}/build/binary-packages/verification/GUI/Resources/release_date.asc"
-    cp "${PROJECT_DIR}/MiMiNavigator.xcodeproj/project.pbxproj" "${PROJECT_FILE}/project.pbxproj"
+echo "   MiMiKits revision $(<Scripts/BinaryPackages/MiMiKits.revision)"
+if [[ "${MIMI_RELEASE_LOCAL_KITS:-0}" == "1" ]] || ! cmp -s Scripts/BinaryPackages/MiMiKits.revision BinaryPackages/MiMiKits.revision; then
+    echo "   Configuring isolated release with verified local MiMiKits archives..."
+    python3 Scripts/BinaryPackages/configure.py --release
+    PROJECT_FILE="${PROJECT_DIR}/build/binary-packages/release/MiMiNavigator.xcodeproj"
 fi
 
 # ── Step 2: Isolated build workspace ─────────────────────────────────────────
@@ -315,6 +304,7 @@ echo "[6/10] Building ${SCHEME} (${CONFIG}) with Developer ID signing..."
 zsh "${PROJECT_DIR}/Scripts/preserve_tmp_log.zsh" "${BUILD_LOG}"
 xcodebuild clean build \
     -jobs 1 \
+    -disableAutomaticPackageResolution \
     -skipPackageUpdates \
     -project "${PROJECT_FILE}" \
     -scheme "${SCHEME}" \

@@ -110,6 +110,7 @@ resolve_release_packages() {
     for (( attempt = 1; attempt <= PACKAGE_MAX_ATTEMPTS; attempt++ )); do
         zsh "${PROJECT_DIR}/Scripts/preserve_tmp_log.zsh" "${PACKAGE_LOG}"
         xcodebuild -resolvePackageDependencies \
+            -disableAutomaticPackageResolution \
             -skipPackageUpdates \
             -project "${PROJECT_FILE}" \
             -scheme "${SCHEME}" \

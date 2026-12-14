@@ -71,14 +71,15 @@ let package = Package(
         sources = folder / 'Sources' / f'{kit}Dependencies'
         sources.mkdir(parents=True, exist_ok=True)
         (sources / 'Dependencies.swift').write_text('// This target connects the binary module to its link dependencies.\n')
+    (destination / 'BinaryPackages' / 'MiMiKits.revision').write_text(pinned_revision() + '\n')
     project = destination / 'MiMiNavigator.xcodeproj' / 'project.pbxproj'
     text = project.read_text()
     text = re.sub(r'(?<!Binary)Packages/(' + '|'.join(graph) + r')\b', r'BinaryPackages/\1', text)
     project.write_text(text)
 
 
-def verification_checkout():
-    destination = OUT / 'verification'
+def verification_checkout(name='verification'):
+    destination = OUT / name
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir()
@@ -99,15 +100,20 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--stage', action='store_true', help='Stage public manifests without switching the working project')
     parser.add_argument('--verify', action='store_true', help='Create a source-free checkout with local artifacts')
+    parser.add_argument('--release', action='store_true', help='Prepare an isolated release with pinned archives')
     args = parser.parse_args()
-    if args.stage and args.verify:
-        parser.error('--stage and --verify are mutually exclusive')
+    if sum((args.stage, args.verify, args.release)) > 1:
+        parser.error('--stage, --release and --verify are mutually exclusive')
+    if args.release and not (OUT / 'artifacts' / 'build-info.json').exists():
+        parser.error('Pinned archives missing. Run zsh Scripts/rebuild_private_kits.zsh first.')
     graph, tag = build_inputs()
     destination = verification_checkout() if args.verify else ROOT
+    if args.release:
+        destination = verification_checkout('release')
     if args.stage:
         destination = OUT / 'public-staging'
         project = destination / 'MiMiNavigator.xcodeproj'
         project.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / 'MiMiNavigator.xcodeproj' / 'project.pbxproj', project / 'project.pbxproj')
-    configure(destination, args.verify, graph, tag)
+    configure(destination, args.verify or args.release, graph, tag)
     print(f'Configured {destination}; release tag: {tag}')
