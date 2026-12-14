@@ -19,6 +19,7 @@ struct FileRowView: View {
     let isSelected: Bool
     let isActivePanel: Bool
     var isMarked: Bool = false
+    var isDropTarget = false
     private let colorStore = ColorThemeStore.shared
     @State private var gitStatusStore = GitPanelStatusStore.shared
 
@@ -62,6 +63,7 @@ struct FileRowView: View {
         HStack(spacing: 8) {
             if UserPreferences.shared.snapshot.showIcons {
                 fileIcon
+                    .scaleEffect(isDropTarget ? 1.1 : 1)
             }
             HStack(spacing: 4) {
                 if isMarked {
@@ -70,7 +72,7 @@ struct FileRowView: View {
                         .foregroundStyle(colorStore.activeTheme.markedFileColor)
                 }
                 Text(file.nameStr)
-                    .font(.system(size: Self.nameFontSize, weight: Self.nameWeight))
+                    .font(.system(size: Self.nameFontSize + (isDropTarget ? 2 : 0), weight: isDropTarget ? .medium : Self.nameWeight))
                     .foregroundStyle(nameColor)
                     .lineLimit(1)
                     .truncationMode(.middle)

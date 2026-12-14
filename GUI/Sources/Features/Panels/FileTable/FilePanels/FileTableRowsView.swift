@@ -98,9 +98,10 @@ struct FileTableRowsView: View {
 
     private var rowsLayer: some View {
         ZStack(alignment: .topLeading) {
+            // The selected row is transparent until a raised drop target covers it.
             selectionFillOverlay
-            rowsStack
             selectionBorderOverlay
+            rowsStack
         }
     }
 

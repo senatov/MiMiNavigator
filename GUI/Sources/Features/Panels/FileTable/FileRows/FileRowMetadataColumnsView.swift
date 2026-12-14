@@ -13,14 +13,9 @@ struct FileRowMetadataColumnsView: View {
     let colorStore: ColorThemeStore
     let showSizeInKB: Bool
 
-    private var fixedColumns: [ColumnSpec] {
-        layout.visibleColumns.filter { $0.id != .name }
-    }
-
     var body: some View {
         let formatIdentity = "\(preferences.snapshot.sizeFormat ?? "system")-\(preferences.snapshot.dateFormat)-\(showSizeInKB)"
-        ForEach(fixedColumns.indices, id: \.self) { index in
-            let spec = fixedColumns[index]
+        ForEach(layout.fixedColumns) { spec in
             dividerSpacer
             metadataCell(for: spec)
                 .id("\(spec.id)-\(formatIdentity)")

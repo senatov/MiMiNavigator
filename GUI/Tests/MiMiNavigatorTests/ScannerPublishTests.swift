@@ -260,7 +260,7 @@ final class DeviceProfileTests: XCTestCase {
 @MainActor
 final class PanelDropTests: XCTestCase {
     // MARK: - Drop Outline
-    func testDropOutlineStaysInsideMiddleRow() throws {
+    func testRaisedDropOutlineKeepsRowPitch() throws {
         let state = AppState()
         let manager = DragDropManager()
         let layout = ColumnLayoutModel(panelSide: .left)
@@ -268,18 +268,18 @@ final class PanelDropTests: XCTestCase {
         let paths = ["/Applications", "/Applications/Utilities", "/Users"]
         let files = paths.map { CustomFile(path: $0) }
         manager.setDropTarget(PanelDropTarget(side: .left, url: files[1].urlValue, kind: .directory))
-        let rows = VStack(spacing: 0) {
-            ForEach(files.indices, id: \.self) { index in
-                FileRow(index: index, file: files[index], isSelected: false, isMarked: false, panelSide: .left,
-                        isActivePanel: true, themeVersion: 0, layout: layout, layoutVersion: layout.layoutVersion,
-                        onSelect: { _ in }, onDoubleClick: { _ in })
-            }
-        }.frame(width: 804).environment(state).environment(manager).accentColor(.blue)
-        let renderer = ImageRenderer(content: rows)
-        for scale in [1, 2] {
+        for (scale, virtualized) in [(1, false), (1, true), (2, false), (2, true)] {
+            let rows = FileTableRowsView(
+                rows: files, firstRow: 0, trailingRows: 0, isVirtualized: virtualized,
+                selectedDisplayIndex: 1, selectedID: .constant(files[1].id), panelSide: .left,
+                layout: layout, onSelect: { _ in }, onDoubleClick: { _ in }
+            ).frame(width: 804).environment(state).environment(manager).accentColor(.blue)
+            let renderer = ImageRenderer(content: rows.environment(\.displayScale, CGFloat(scale)))
             renderer.scale = CGFloat(scale)
             let image = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
-            let height = image.pixelsHigh / 3
+            let height = Int(FilePanelStyle.rowHeight * CGFloat(scale))
+            let inset = Int(FileTableRowsView.topInset) * scale
+            XCTAssertEqual(image.pixelsHigh, inset + 3 * height + 1)
             // Sample across the row so an icon, a separator or colored text cannot count as a border.
             let edges = (0..<image.pixelsHigh).filter { y in
                 let bluePixels = stride(from: 40, to: image.pixelsWide, by: 80).filter { x in
@@ -288,8 +288,9 @@ final class PanelDropTests: XCTestCase {
                 }
                 return bluePixels.count > image.pixelsWide / 160
             }
-            XCTAssertEqual(edges.first, height + scale)
-            XCTAssertEqual(edges.last, 2 * height - scale - 1)
+            XCTAssertEqual(edges.count, 2 * scale)
+            XCTAssertEqual(edges.first, inset + height - 2 * scale)
+            XCTAssertEqual(edges.last, inset + 2 * height + 2 * scale - 1)
         }
     }
 

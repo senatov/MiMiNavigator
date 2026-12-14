@@ -25,6 +25,7 @@ struct FileRow: View, Equatable {
     let onSelect: (CustomFile) -> Void
     let onDoubleClick: (CustomFile) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppState.self) var appState
     @Environment(DragDropManager.self) var dragDropManager
 
@@ -77,17 +78,11 @@ struct FileRow: View, Equatable {
     }
 
     var body: some View {
-        rowContainer
-    }
-
-    // MARK: - Main Container
-    private var rowContainer: some View {
-        Group {
-            if isParentEntry {
-                parentRowView()
-            } else {
-                normalRowView()
-            }
+        if isParentEntry {
+            parentRowView()
+        } else {
+            normalRowView()
+                .zIndex(isDropTargetActive ? 1 : 0)
         }
     }
 
@@ -114,17 +109,19 @@ struct FileRow: View, Equatable {
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .frame(height: FilePanelStyle.rowHeight)
             .background {
-                if isDropTargetActive {
-                    dropTargetHighlight
-                }
+                if isDropTargetActive { RaisedDropSurface() }
             }
             .background { zebraBackground }
+            .transaction(value: isDropTargetActive) { transaction in
+                // The rows stack disables layout animations. Animate only the target's appearance.
+                transaction.animation = reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)
+            }
     }
 
     // MARK: - Extracted Views
     @ViewBuilder
     private var zebraBackground: some View {
-        if isSelected {
+        if isSelected && !isDropTargetActive {
             Color.clear
                 .allowsHitTesting(false)
         } else if isParentEntry {
@@ -155,14 +152,6 @@ struct FileRow: View, Equatable {
         guard let target = dragDropManager.dropTarget else { return isDropTargeted }
         guard target.side == panelSide, target.kind == .directory else { return false }
         return target.url == (appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue)
-    }
-
-    private var dropTargetHighlight: some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        return shape.fill(Color.accentColor.opacity(0.16))
-            .overlay { shape.strokeBorder(Color.accentColor.opacity(0.85), lineWidth: 1) }
-            .padding(1)
-            .allowsHitTesting(false)
     }
 
     // MARK: - Event Handlers
@@ -253,7 +242,8 @@ struct FileRow: View, Equatable {
                 file: file,
                 isSelected: isSelected,
                 isActivePanel: isActivePanel,
-                isMarked: isMarked
+                isMarked: isMarked,
+                isDropTarget: isDropTargetActive
             )
             .frame(width: layout.nameWidth, alignment: .leading)
             .clipped()
@@ -312,5 +302,26 @@ struct FileRow: View, Equatable {
                 guard file.isDirectory else { return }
                 await runDirectorySizeTask()
             }
+    }
+}
+
+// MARK: - Raised Drop Surface
+private struct RaisedDropSurface: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        shape.fill(Color(nsColor: .controlBackgroundColor))
+            .overlay {
+                shape.fill(LinearGradient(
+                    colors: [Color.accentColor.opacity(0.10), Color.accentColor.opacity(0.24)],
+                    startPoint: .top, endPoint: .bottom
+                ))
+            }
+            .overlay { shape.strokeBorder(Color.accentColor.opacity(0.9), lineWidth: 1) }
+            .frame(height: FilePanelStyle.rowHeight + 4)
+            .padding(.horizontal, 1)
+            .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+            .transition(.scale(scale: 0.98).combined(with: .opacity))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
