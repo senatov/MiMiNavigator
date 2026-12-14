@@ -105,3 +105,63 @@ final class MultiRenameTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent("My Report.final.txt")), Data("payload".utf8))
     }
 }
+
+// MARK: - AttributeTargetTests
+final class AttributeTargetTests: XCTestCase {
+    // MARK: - Temporary selection
+    private func selection() throws -> [URL] {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let urls = ["one", "two"].map { folder.appendingPathComponent($0) }
+        addTeardownBlock {
+            for url in urls { chflags(url.path, 0) }
+            try FileManager.default.removeItem(at: folder)
+        }
+        for url in urls { try Data().write(to: url) }
+        return urls
+    }
+
+    // MARK: - Mixed permissions and all three dates
+    func testBatchPreservesUnselectedBits() throws {
+        let urls = try selection()
+        XCTAssertEqual(chmod(urls[0].path, 0o600), 0)
+        XCTAssertEqual(chmod(urls[1].path, 0o644), 0)
+        let times = [100, 200, 300].map { Date(timeIntervalSince1970: $0) }
+        let edit = AttributeEdit(dates: Dictionary(uniqueKeysWithValues: zip(AttributeTarget.dates, times)),
+                                 permissions: [0o100: true], flags: [UInt32(UF_HIDDEN): true])
+        for item in try AttributeTarget.load(urls) { try item.apply(edit) }
+        let updated = try AttributeTarget.load(urls)
+        XCTAssertEqual(updated.map(\.mode), [0o700, 0o744])
+        for item in updated {
+            XCTAssertEqual(item.times, times)
+            XCTAssertNotEqual(item.flags & UInt32(UF_HIDDEN), 0)
+        }
+    }
+
+    // MARK: - Lock state changes after inspection
+    func testUnlockPreservesHiddenFlag() throws {
+        let urls = try selection()
+        let original = try AttributeTarget.load(urls)[0]
+        try original.apply(AttributeEdit(flags: [AttributeTarget.lock: true, UInt32(UF_HIDDEN): true]))
+        let locked = try AttributeTarget.load(urls)[0]
+        XCTAssertTrue(locked.editable.isEmpty)
+        XCTAssertTrue(locked.canUnlock)
+        XCTAssertThrowsError(try original.apply(AttributeEdit(permissions: [0o100: true])))
+        try locked.apply(AttributeEdit(flags: [AttributeTarget.lock: false]))
+        let result = try AttributeTarget.load(urls)[0]
+        XCTAssertFalse(result.locked)
+        XCTAssertNotEqual(result.flags & UInt32(UF_HIDDEN), 0)
+    }
+
+    // MARK: - Replacement and symlink protection
+    func testReplacementAndSymlinkAreRejected() throws {
+        let urls = try selection()
+        let original = try AttributeTarget.load(urls)[0]
+        try FileManager.default.moveItem(at: urls[0], to: urls[0].appendingPathExtension("saved"))
+        try Data().write(to: urls[0])
+        XCTAssertThrowsError(try original.apply(AttributeEdit(permissions: [0o100: true])))
+        try FileManager.default.removeItem(at: urls[0])
+        try FileManager.default.createSymbolicLink(at: urls[0], withDestinationURL: urls[1])
+        XCTAssertThrowsError(try AttributeTarget.load(urls))
+    }
+}

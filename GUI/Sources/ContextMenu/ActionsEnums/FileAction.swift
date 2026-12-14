@@ -39,6 +39,7 @@ enum FileAction: String, CaseIterable, Identifiable {
     // Danger zone
     case delete
     // Info section
+    case attributes
     case getInfo
     // Create
     case newFolder
@@ -73,6 +74,7 @@ enum FileAction: String, CaseIterable, Identifiable {
         case .revealInFinder: return "Show in Finder"
         case .console: return "Open in Terminal"
         case .delete: return "Move to Trash"
+        case .attributes: return "Attributes…"
         case .getInfo: return "Get Info"
         case .newFolder: return "New Folder"
         case .newFile: return "New File"
@@ -104,6 +106,7 @@ enum FileAction: String, CaseIterable, Identifiable {
         case .revealInFinder: return "folder"
         case .console: return "apple.terminal.fill"
         case .delete: return "trash"
+        case .attributes: return "slider.horizontal.3"
         case .getInfo: return "info.circle"
         case .newFolder: return "folder.badge.plus"
         case .newFile: return "doc.badge.plus"
@@ -142,7 +145,7 @@ enum FileAction: String, CaseIterable, Identifiable {
     /// Whether this action opens a dialog for input
     var opensDialog: Bool {
         switch self {
-        case .pack, .createLink: return true
+        case .attributes, .pack, .createLink: return true
         default: return false
         }
     }

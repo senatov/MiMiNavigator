@@ -45,6 +45,8 @@ extension CntMenuCoord {
                 beginInlineRename(file: file, panel: panel, appState: appState)
             case .createLink:
                 presentCreateLinkDialog(for: file, panel: panel, appState: appState)
+            case .attributes:
+                presentAttributes([file], panel: panel, appState: appState)
             case .getInfo:
                 GetInfoService.shared.showGetInfo(for: file.urlValue)
             case .cut:

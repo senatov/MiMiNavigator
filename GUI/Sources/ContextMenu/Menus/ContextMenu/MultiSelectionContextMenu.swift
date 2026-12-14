@@ -21,6 +21,7 @@ struct MultiSelectionContextMenu: View {
         Menu {
             menuButton(.cut)
             menuButton(.copy)
+            menuButton(.attributes)
             Divider()
             menuButton(.delete)
         } label: {

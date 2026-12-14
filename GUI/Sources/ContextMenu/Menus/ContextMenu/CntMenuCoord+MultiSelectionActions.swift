@@ -29,6 +29,8 @@ extension CntMenuCoord {
                 log.info("[MultiSelectionActionsHandler] copied \(files.count) files")
             case .copyAsPathname:
                 copyPathsToPasteboard(files)
+            case .attributes:
+                presentAttributes(files, panel: panel, appState: appState)
             case .getInfo:
                 GetInfoService.shared.showGetInfo(for: files.map(\.urlValue))
             case .compress:

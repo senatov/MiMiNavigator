@@ -20,6 +20,7 @@ extension FileContextMenu {
             Divider()
             menuButton(.createLink)
             menuButton(.compress)
+            menuButton(.attributes)
             Divider()
             menuButton(.delete)
         } label: {
