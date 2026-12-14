@@ -40,7 +40,7 @@ extension DragNSView {
             return
         }
         let dropContext = resolveDropContext(
-            screenPoint: screenPoint,
+            screenPoint: cursorScreenPoint,
             window: window,
             appState: appState,
             dragDropManager: dragDropManager
@@ -121,7 +121,7 @@ extension DragNSView {
             return
         }
         let dropContext = resolveDropContext(
-            screenPoint: screenPoint,
+            screenPoint: cursorScreenPoint,
             window: window,
             appState: appState,
             dragDropManager: dragDropManager

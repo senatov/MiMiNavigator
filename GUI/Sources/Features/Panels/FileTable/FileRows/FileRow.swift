@@ -156,9 +156,10 @@ struct FileRow: View, Equatable {
     }
 
     private var dropTargetHighlight: some View {
-        PulsingDropHighlight()
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        return shape.fill(Color.accentColor.opacity(0.16))
+            .overlay { shape.strokeBorder(Color.accentColor.opacity(0.85), lineWidth: 1) }
+            .padding(1)
             .allowsHitTesting(false)
     }
 
@@ -170,9 +171,7 @@ struct FileRow: View, Equatable {
 
     private func handleDropTargeting(_ targeted: Bool) {
         guard isValidDropTarget else { return }
-        withAnimation(.easeInOut(duration: 0.15)) {
-            isDropTargeted = targeted
-        }
+        isDropTargeted = targeted
         if targeted {
             dragDropManager.setDropTarget(appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue)
         }
@@ -320,7 +319,6 @@ struct FileRow: View, Equatable {
             .modifier(
                 DropTargetModifier(
                     isValidTarget: isValidDropTarget,
-                    isDropTargeted: $isDropTargeted,
                     onDrop: handleDrop,
                     onTargetChange: handleDropTargeting
                 )

@@ -94,46 +94,26 @@ final class DragNSView: NSView, NSDraggingSource {
         dragState.startPoint = locWindow
         dragState.didStart = false
         dragState.isResize = isResizeCursor
-        if let appState {
-            // Finder-style: resolve file under cursor, not stale selection
-            let panelFrame = panelFrameInWindowCoordinates()
-            let displayedRows = currentRows()
-            if let gridFrames {
-                // SwiftUI cell anchors use a top-left origin; NSView mouse points use the bottom-left origin.
-                let gridPoint = CGPoint(x: loc.x, y: bounds.height - loc.y)
-                let hitFile = displayedRows.first { file in
-                    gridFrames[file.id]?.contains(gridPoint) == true
-                }
-                cachedSelection = hitFile.map {
-                    DragSelectionResolver.resolveForHitFile($0, from: appState, side: panelSide)
-                } ?? []
-                if let hitFile {
-                    // A thumbnail click selects through this monitor instead of a native row.
-                    // Release an unrelated field editor so panel shortcuts reach the keyboard handler.
-                    if !appState.inlineRename.isActive, window?.firstResponder is NSTextView {
-                        window?.makeFirstResponder(nil)
-                    }
-                    selectOrDeferClick(hitFile, modifiers: modifiers, side: panelSide, appState: appState)
-                }
-            } else {
-                cachedSelection = DragSelectionResolver.resolveForDrag(
-                    from: appState,
-                    side: panelSide,
-                    windowPoint: locWindow,
-                    panelFrame: panelFrame,
-                    scrollView: fileScrollView,
-                    rows: displayedRows
-                )
-                if let hitFile = DragSelectionResolver.fileUnderCursor(
-                    windowPoint: locWindow,
-                    scrollView: fileScrollView,
-                    rows: displayedRows
-                ) {
-                    selectOrDeferClick(hitFile, modifiers: modifiers, side: panelSide, appState: appState)
-                }
+        guard let appState else { return }
+        let hitFile = fileAtWindowPoint(locWindow)
+        if gridFrames != nil {
+            guard let hitFile else { return }
+            cachedSelection = DragSelectionResolver.resolveForHitFile(hitFile, from: appState, side: panelSide)
+            // Release an unrelated field editor so thumbnail shortcuts reach the panel.
+            if !appState.inlineRename.isActive, window?.firstResponder is NSTextView {
+                window?.makeFirstResponder(nil)
             }
         } else {
-            cachedSelection = []
+            cachedSelection = DragSelectionResolver.resolveForDrag(
+                from: appState,
+                side: panelSide,
+                windowPoint: locWindow,
+                panelFrame: panelFrameInWindowCoordinates(),
+                hitFile: hitFile
+            )
+        }
+        if let hitFile {
+            selectOrDeferClick(hitFile, modifiers: modifiers, side: panelSide, appState: appState)
         }
     }
 
@@ -220,26 +200,26 @@ final class DragNSView: NSView, NSDraggingSource {
         return archive || cachedSelection.contains { AppState.isRemotePath($0.urlValue) }
     }
 
+    // MARK: - Resolve Drop Context
     func resolveDropContext(
         screenPoint: NSPoint,
         window: NSWindow,
         appState: AppState,
         dragDropManager: DragDropManager
     ) -> (side: FavPanelSide, target: URL?, isToParent: Bool) {
-        let dragContext = makeDragLocationContext(screenPoint: screenPoint, window: window)
-        let dropSide = dragDropManager.panelSide(atWindowX: dragContext.windowPoint.x)
-        let panelFrame = panelFrameInWindowCoordinates()
+        let windowPoint = window.convertPoint(fromScreen: screenPoint)
+        let dropSide = dragDropManager.panelSide(atWindowX: windowPoint.x)
         let parentDestination = resolveToParentDestination(
-            windowPoint: window.convertPoint(fromScreen: dragContext.cursorScreenPoint),
+            windowPoint: windowPoint,
             panelSide: dropSide,
             appState: appState,
             manager: dragDropManager
         )
         let dirUnderCursor = dragDropManager.resolveDirectoryUnderCursor(
-            windowPoint: dragContext.windowPoint,
+            windowPoint: windowPoint,
             panelSide: dropSide,
             appState: appState,
-            panelFrame: panelFrame
+            window: window
         )
         let target = DragDropTargetResolver.preferredExplicitTarget(
             parent: parentDestination,
@@ -286,17 +266,6 @@ final class DragNSView: NSView, NSDraggingSource {
             item.setDraggingFrame(item.draggingFrame, contents: preview)
         }
         log.debug("[ToParent] contact=\(contact)")
-    }
-
-    func makeDragLocationContext(screenPoint: NSPoint, window: NSWindow) -> DragLocationContext {
-        let cursorScreenPoint = currentMouseScreenPoint(fallback: screenPoint)
-        let probeScreenPoint = dropTargetProbeScreenPoint(from: cursorScreenPoint)
-        let windowPoint = window.convertPoint(fromScreen: probeScreenPoint)
-        return DragLocationContext(
-            cursorScreenPoint: cursorScreenPoint,
-            probeScreenPoint: probeScreenPoint,
-            windowPoint: windowPoint
-        )
     }
 
     private func dragMoveTargetName(_ targetURL: URL?) -> String {

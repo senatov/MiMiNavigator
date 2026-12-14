@@ -135,7 +135,6 @@ struct DirectoryTreeRow: View {
     private var dropModifier: DropTargetModifier {
         DropTargetModifier(
             isValidTarget: file.isDirectory || file.isSymbolicDirectory,
-            isDropTargeted: $isDropTargeted,
             onDrop: onDrop,
             onTargetChange: { isDropTargeted = $0 }
         )

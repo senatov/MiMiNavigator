@@ -14,7 +14,6 @@ import SwiftUI
 /// Falls back to URL decoding for external drags (e.g. from Finder).
 struct DropTargetModifier: ViewModifier {
     let isValidTarget: Bool
-    @Binding var isDropTargeted: Bool
     let onDrop: ([CustomFile]) -> Bool
     let onTargetChange: (Bool) -> Void
     @Environment(DragDropManager.self) var dragDropManager

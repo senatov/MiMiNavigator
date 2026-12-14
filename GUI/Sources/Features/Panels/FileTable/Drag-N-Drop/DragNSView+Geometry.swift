@@ -1,7 +1,23 @@
 import AppKit
+import FileModelKit
 
 // MARK: - Drag Geometry
 extension DragNSView {
+    // MARK: - File Hit Testing
+    func fileAtWindowPoint(_ point: NSPoint) -> CustomFile? {
+        if let gridFrames {
+            // SwiftUI grid anchors use a top-left origin.
+            let local = convert(point, from: nil)
+            let gridPoint = CGPoint(x: local.x, y: bounds.height - local.y)
+            return currentRows().first { gridFrames[$0.id]?.contains(gridPoint) == true }
+        }
+        // The pinned header covers document rows after scrolling.
+        guard let scroll = fileScrollView,
+              scroll.convert(scroll.bounds, to: nil).maxY - point.y >= TableHeaderStyle.visibleHeight
+        else { return nil }
+        return DragSelectionResolver.fileUnderCursor(windowPoint: point, scrollView: scroll, rows: currentRows())
+    }
+
     func panelFrameInWindowCoordinates() -> NSRect {
         guard window != nil else { return .zero }
         return convert(bounds, to: nil)
@@ -10,10 +26,6 @@ extension DragNSView {
     func currentMouseScreenPoint(fallback: NSPoint) -> NSPoint {
         let mouseLocation = NSEvent.mouseLocation
         return mouseLocation == .zero ? fallback : mouseLocation
-    }
-
-    func dropTargetProbeScreenPoint(from cursorScreenPoint: NSPoint) -> NSPoint {
-        NSPoint(x: cursorScreenPoint.x, y: cursorScreenPoint.y + DragNSViewUI.dropTargetProbeYOffset)
     }
 
     var isPrimaryMouseDown: Bool { NSEvent.pressedMouseButtons == 1 }

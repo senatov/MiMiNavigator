@@ -23,6 +23,7 @@ struct DragOverlayView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> DragNSView {
         let view = DragNSView(appState: appState)
+        dragDropManager.dragOverlays.add(view)
         view.panelSide = panelSide
         view.dragDropManager = dragDropManager
         view.fileScrollView = scrollView

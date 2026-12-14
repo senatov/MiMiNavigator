@@ -92,7 +92,6 @@ extension FilePanelView {
     var panelDropTargetModifier: DropTargetModifier {
         DropTargetModifier(
             isValidTarget: true,
-            isDropTargeted: .constant(false),
             onDrop: handlePanelDrop,
             onTargetChange: handlePanelDropTargetChange
         )

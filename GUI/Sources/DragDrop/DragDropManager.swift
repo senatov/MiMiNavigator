@@ -15,6 +15,7 @@ import UniformTypeIdentifiers
 @Observable
 final class DragDropManager {
     static let shared = DragDropManager()
+    @ObservationIgnored let dragOverlays = NSHashTable<DragNSView>.weakObjects()
     @ObservationIgnored weak var leftParentButton: NSView?
     @ObservationIgnored weak var rightParentButton: NSView?
 
@@ -121,16 +122,13 @@ final class DragDropManager {
         windowPoint: NSPoint,
         panelSide: FavPanelSide,
         appState: AppState,
-        panelFrame: NSRect
+        window: NSWindow
     ) -> URL? {
-        let rowHeight = FilePanelStyle.rowHeight
-        let yInPanel = panelFrame.maxY - windowPoint.y
-        let rowY = yInPanel - TableHeaderStyle.visibleHeight - FileTableRowsView.topInset
-        guard rowY >= 0 else { return nil }
-        let rowIndex = Int(floor(rowY / rowHeight))
-        let files = appState.displayedFiles(for: panelSide)
-        guard rowIndex >= 0, rowIndex < files.count else { return nil }
-        let file = files[rowIndex]
+        guard let overlay = dragOverlays.allObjects.first(where: {
+            $0.window === window && $0.panelSide == panelSide && !$0.isHiddenOrHasHiddenAncestor
+                && $0.panelFrameInWindowCoordinates().contains(windowPoint)
+        }) else { return nil }
+        guard let file = overlay.fileAtWindowPoint(windowPoint) else { return nil }
         guard !ParentDirectoryEntry.isParentEntry(file) else { return nil }
         guard file.isDirectory || file.isSymbolicDirectory else { return nil }
         return appState.remoteURL(for: file.pathStr, on: panelSide) ?? file.urlValue

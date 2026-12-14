@@ -33,18 +33,13 @@ struct DragSelectionResolver {
         side: FavPanelSide,
         windowPoint: NSPoint,
         panelFrame: NSRect,
-        scrollView: NSScrollView?,
-        rows: [CustomFile]
+        hitFile: CustomFile?
     ) -> [CustomFile] {
         guard isInsideNameColumn(windowPoint: windowPoint, side: side, panelFrame: panelFrame) else {
             log.debug("[DragResolver] drag ignored outside name column")
             return []
         }
-        guard let hitFile = fileUnderCursor(
-            windowPoint: windowPoint,
-            scrollView: scrollView,
-            rows: rows
-        ) else {
+        guard let hitFile else {
             return resolve(from: appState, side: side)
         }
         return resolveForHitFile(hitFile, from: appState, side: side)

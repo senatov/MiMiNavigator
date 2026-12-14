@@ -59,7 +59,7 @@ struct ParentFolderButton: View {
         .accessibilityLabel("Parent folder")
         .accessibilityValue(target.map { AppState.pathString(for: $0) } ?? "Root")
         .help(target.map { "Go up to " + AppState.pathString(for: $0) } ?? "Already at root")
-        .modifier(DropTargetModifier(isValidTarget: target != nil, isDropTargeted: $targeted, onDrop: { files in
+        .modifier(DropTargetModifier(isValidTarget: target != nil, onDrop: { files in
             guard let target, !files.isEmpty else { return false }
             drag.prepareTransfer(files: files, to: target, from: drag.dragSourcePanelSide)
             return true
