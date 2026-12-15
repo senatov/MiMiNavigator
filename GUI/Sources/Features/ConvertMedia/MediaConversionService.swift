@@ -57,7 +57,10 @@ final class MediaConversionService {
         }
         try Self.validateDestination(source: source, target: target)
         conversionInFlight = true
-        defer { conversionInFlight = false }
+        defer {
+            phase = .idle
+            conversionInFlight = false
+        }
         let destination = try await resolveDestination(source: source, requested: target)
         let replaceExisting = FileManager.default.fileExists(atPath: destination.path)
         let staged = stagedOutputURL(for: destination)

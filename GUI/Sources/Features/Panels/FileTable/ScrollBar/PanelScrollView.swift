@@ -6,6 +6,11 @@
 import AppKit
 import SwiftUI
 
+// MARK: - Non-owning panel scroll view
+struct PanelScrollReference {
+    weak var view: NSScrollView?
+}
+
 // MARK: - Panel Scroll View
 struct PanelScrollView<Content: View>: View {
     let hasScrollableContent: Bool
@@ -25,7 +30,7 @@ struct PanelScrollView<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                FileTableScrollViewCapture(hasScrollableContent: hasScrollableContent) { scrollView in
+                FileTableScrollViewCapture(hasScrollableContent: hasScrollableContent) { [hasScrollableContent, onCapture] scrollView in
                     if let scrollView { ScrollBarSetup.apply(to: scrollView, hasScrollableContent: hasScrollableContent) }
                     onCapture(scrollView)
                 }

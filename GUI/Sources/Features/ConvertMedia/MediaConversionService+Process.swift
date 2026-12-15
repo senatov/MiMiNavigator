@@ -70,12 +70,15 @@ extension MediaConversionService {
             } catch {
                 watchdog.cancel()
                 log.error("[MediaProcess] id=\(diagnosticID) launch-failed error=\(error.localizedDescription)")
-                cleanupAfterLaunchFailure(
-                    stderrHandle: stderr.fileHandleForReading,
-                    stdoutHandle: stdout.fileHandleForReading,
-                    error: error,
-                    continuation: continuation
-                )
+                process.terminationHandler = nil
+                stderr.fileHandleForReading.readabilityHandler = nil
+                stdout.fileHandleForReading.readabilityHandler = nil
+                try? stderr.fileHandleForWriting.close()
+                try? stdout.fileHandleForWriting.close()
+                _ = errorOutput.read(stderr.fileHandleForReading, toEnd: true)
+                _ = standardOutput.read(stdout.fileHandleForReading, toEnd: true)
+                activeProcess = nil
+                continuation.resume(throwing: error)
             }
         }
     }
@@ -169,17 +172,5 @@ extension MediaConversionService {
         let executableName = URL(fileURLWithPath: executablePath).lastPathComponent
         let commandLine = arguments.joined(separator: " ")
         panel.appendLine("⚙ \(executableName) \(commandLine)")
-    }
-
-    func cleanupAfterLaunchFailure(
-        stderrHandle: FileHandle,
-        stdoutHandle: FileHandle,
-        error: Error,
-        continuation: CheckedContinuation<String, Error>
-    ) {
-        stderrHandle.readabilityHandler = nil
-        stdoutHandle.readabilityHandler = nil
-        activeProcess = nil
-        continuation.resume(throwing: error)
     }
 }

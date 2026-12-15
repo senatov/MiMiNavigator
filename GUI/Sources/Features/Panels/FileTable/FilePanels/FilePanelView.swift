@@ -46,10 +46,6 @@ struct FilePanelView: View {
         rawFiles
     }
 
-    var fileContentKey: String {
-        makeFileContentKey(files: files, path: panelURL.path)
-    }
-
     // MARK: - Init
     init(
         selectedSide: FavPanelSide,
@@ -236,23 +232,5 @@ struct FilePanelView: View {
                 log.error("Failed to open file: \(error.localizedDescription)")
             }
         }
-    }
-
-    // MARK: - Generate content-aware key for file table refresh
-    private func makeFileContentKey(files: [CustomFile], path: String?) -> String {
-        var components: [String] = []
-        components.append(path ?? "nil")
-        components.append(String(files.count))
-
-        // Include first few file names to detect content changes.
-        for file in files.prefix(3) {
-            components.append(file.nameStr)
-        }
-        // Include last file name
-        if let last = files.last {
-            components.append(last.nameStr)
-        }
-
-        return components.joined(separator: "|")
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import FileModelKit
 import SwiftUI
 import CoreGraphics
 import ImageIO
@@ -105,5 +106,135 @@ final class ContextMenuIconTests: XCTestCase {
         }
         menu.performActionForItem(at: try XCTUnwrap(menu.items.firstIndex { $0.title == "Duplicate Tab" }))
         XCTAssertTrue(duplicated)
+    }
+}
+
+// MARK: - Panel resource lifetime
+@MainActor
+final class PanelResourceLifetimeTests: XCTestCase {
+    // MARK: - Non-owning scroll references
+    func testScrollReferencesDoNotKeepDetachedViewAlive() {
+        var reference = PanelScrollReference()
+        var overlay = DragOverlayView(panelSide: .left, scrollView: nil, rows: { [] })
+        autoreleasepool {
+            let scroll = NSScrollView()
+            reference.view = scroll
+            overlay.scrollView = scroll
+            XCTAssertTrue(reference.view === scroll)
+            XCTAssertTrue(overlay.scrollView === scroll)
+        }
+        XCTAssertNil(reference.view)
+        XCTAssertNil(overlay.scrollView)
+    }
+
+    // MARK: - Detached drag snapshot
+    func testDismantledOverlayReleasesDirectorySnapshot() {
+        let view = DragNSView(appState: AppState())
+        weak var retained: CustomFile?
+        autoreleasepool {
+            let file = CustomFile(path: "/tmp")
+            retained = file
+            view.currentRows = { [file] in [file] }
+            view.onMouseDownFile = { [file] _, _ in _ = file.nameStr }
+        }
+        XCTAssertNotNil(retained)
+        DragOverlayView.dismantleNSView(view, coordinator: ())
+        XCTAssertNil(retained)
+        XCTAssertTrue(view.currentRows().isEmpty)
+    }
+
+    // MARK: - Pipe teardown
+    func testFinalReadClosesPipeAndIgnoresQueuedReads() throws {
+        let pipe = Pipe()
+        let output = MediaProcessOutput()
+        try pipe.fileHandleForWriting.write(contentsOf: Data("last".utf8))
+        try pipe.fileHandleForWriting.close()
+        let reader = pipe.fileHandleForReading
+        let descriptor = reader.fileDescriptor
+        let text = output.read(reader, toEnd: true)
+        let result = fcntl(descriptor, F_GETFD)
+        let failure = errno
+        XCTAssertEqual(text, "last")
+        XCTAssertEqual(result, -1)
+        XCTAssertEqual(failure, EBADF)
+        XCTAssertEqual(output.read(reader), "")
+        XCTAssertEqual(output.snapshot().bytes, 4)
+    }
+
+    // MARK: - Process completion and failure
+    func testConversionProcessReleasesActiveTask() async throws {
+        let service = MediaConversionService.shared
+        let panel = ProgressPanel.shared
+        let text = try await service.runProcess(executablePath: "/bin/echo", arguments: ["ok"], panel: panel)
+        XCTAssertEqual(text, "ok\n")
+        XCTAssertNil(service.activeProcess)
+        do {
+            _ = try await service.runProcess(executablePath: "/missing-\(UUID())", arguments: [], panel: panel)
+            XCTFail("Missing executable unexpectedly launched")
+        } catch {
+            XCTAssertNil(service.activeProcess)
+        }
+    }
+}
+
+// MARK: - Thumbnail menu lifetime
+extension PanelResourceLifetimeTests {
+    // MARK: - Menu must not retain unrelated directory entries
+    func testThumbnailMenuReleasesOffscreenFiles() async throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 220), styleMask: .titled, backing: .buffered, defer: false)
+        defer { window.orderOut(nil) }
+        let state = AppState()
+        var files = (0..<140).map { CustomFile(path: "/tmp/thumbnail-lifetime-\($0)") }
+        weak var offscreen: CustomFile?
+        offscreen = files.last
+        let host = NSHostingView(rootView: AnyView(ThumbnailGridView(
+            files: files, selectedID: nil, panelSide: .left, cellSize: 88,
+            onSelect: { _ in }, onDoubleClick: { _ in }
+        ).environment(state).environment(DragDropManager.shared)))
+        files.removeAll()
+        window.contentView = host
+        window.orderFront(nil)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: 58, y: 165), modifierFlags: [],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let menu = try XCTUnwrap(host.hitTest(event.locationInWindow)?.menu(for: event) ?? host.menu(for: event))
+        XCTAssertGreaterThan(menu.numberOfItems, 0)
+        XCTAssertNotNil(offscreen)
+        host.rootView = AnyView(Color.clear)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        withExtendedLifetime(menu) { XCTAssertNil(offscreen) }
+    }
+}
+
+// MARK: - Live table refresh
+extension PanelResourceLifetimeTests {
+    // MARK: - Native scrolling survives directory edits
+    func testTableRefreshKeepsScrollViewAndUpdatesRows() async throws {
+        let state = AppState()
+        let files = (0..<60).map { CustomFile(path: "/tmp/resource-test-\($0)") }
+        let tab = TabItem.directory(url: FileManager.default.homeDirectoryForCurrentUser, viewMode: .list)
+        state.tabManager(for: .left).restoreTabs(from: try JSONEncoder().encode([tab]))
+        state.displayedLeftFiles = files
+        let root = FilePanelView(selectedSide: .left, containerWidth: 1200, leftPanelWidth: .constant(600), appState: state)
+            .environment(state).environment(DragDropManager.shared)
+        let host = NSHostingView(rootView: root)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: .titled, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(300))
+        let overlay = try XCTUnwrap(DragDropManager.shared.dragOverlays.allObjects.first { $0.window === window && $0.fileScrollView != nil })
+        let scroll = try XCTUnwrap(overlay.fileScrollView)
+        XCTAssertTrue(overlay.currentRows().contains { $0.id == files[0].id })
+        state.displayedLeftFiles = Array(files.dropFirst())
+        window.setContentSize(NSSize(width: 620, height: 430))
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertTrue(overlay.fileScrollView === scroll)
+        XCTAssertFalse(overlay.currentRows().contains { $0.id == files[0].id })
+        XCTAssertTrue(overlay.currentRows().contains { $0.id == files[1].id })
     }
 }

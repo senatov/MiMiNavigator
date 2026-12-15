@@ -4,6 +4,7 @@ import Foundation
 final class MediaProcessOutput: @unchecked Sendable {
     private let lock = NSLock()
     private var tail = Data()
+    private var finished = false
     private var totalBytes = 0
     private let limit = 32 * 1_024
 
@@ -11,7 +12,12 @@ final class MediaProcessOutput: @unchecked Sendable {
     func read(_ handle: FileHandle, toEnd: Bool = false) -> String {
         lock.lock()
         defer { lock.unlock() }
+        guard !finished else { return "" }
         let data = toEnd ? handle.readDataToEndOfFile() : handle.availableData
+        if toEnd {
+            finished = true
+            try? handle.close()
+        }
         totalBytes += data.count
         tail.append(data)
         if tail.count > limit { tail = Data(tail.suffix(limit)) }

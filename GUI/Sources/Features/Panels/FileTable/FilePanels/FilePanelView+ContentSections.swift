@@ -75,16 +75,13 @@ extension FilePanelView {
     }
 
     var fileTableSection: some View {
-        StableKeyView(fileContentKey) {
-            PanelFileTableSection(
-                selectedID: selectedIDBinding,
-                panelSide: viewModel.panelSide,
-                onSelect: { file in
-                    viewModel.select(file)
-                },
-                onDoubleClick: handleDoubleClick
-            )
-        }
+        // PanelFileTableSection already keys the table by side and path.
+        PanelFileTableSection(
+            selectedID: selectedIDBinding,
+            panelSide: viewModel.panelSide,
+            onSelect: { file in viewModel.select(file) },
+            onDoubleClick: handleDoubleClick
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(panelDropTargetModifier)
     }

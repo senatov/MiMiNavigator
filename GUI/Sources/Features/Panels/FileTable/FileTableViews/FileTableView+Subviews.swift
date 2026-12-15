@@ -18,7 +18,7 @@ extension FileTableView {
 
     var mainScrollView: some View {
         ScrollViewReader { proxy in
-            PanelScrollView(hasScrollableContent: hasScrollableRows, onCapture: { nativeScrollView = $0 }) {
+            PanelScrollView(hasScrollableContent: hasScrollableRows, onCapture: { [ref = $scrollReference] in ref.wrappedValue = PanelScrollReference(view: $0) }) {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Section {
                         tableRowsSection

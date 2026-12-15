@@ -62,7 +62,8 @@ struct FileTableView: View {
 
     /// Reader fallback when the native scroll view is not available yet.
     @State var scrollAnchorID: CustomFile.ID? = nil
-    @State var nativeScrollView: NSScrollView? = nil
+    @State var scrollReference = PanelScrollReference()
+    var nativeScrollView: NSScrollView? { scrollReference.view }
 
     @State var showSpinner: Bool = false
     @State var spinnerTask: Task<Void, Never>? = nil

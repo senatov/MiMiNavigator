@@ -22,7 +22,7 @@ struct ThumbnailGridView: View {
 
     @Environment(AppState.self) var appState
     @State private var hasScrollableContent = false
-    @State private var nativeScrollView: NSScrollView?
+    @State private var scrollReference = PanelScrollReference()
 
     let files: [CustomFile]
     let selectedID: CustomFile.ID?
@@ -55,7 +55,7 @@ struct ThumbnailGridView: View {
                 columnSpacing: columnSpacing
             )
             ScrollViewReader { scrollProxy in
-                PanelScrollView(hasScrollableContent: hasScrollableContent, onCapture: { nativeScrollView = $0 }) {
+                PanelScrollView(hasScrollableContent: hasScrollableContent, onCapture: { [ref = $scrollReference] in ref.wrappedValue = PanelScrollReference(view: $0) }) {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.columnWidth), spacing: columnSpacing, alignment: .top), count: metrics.columnCount), alignment: .leading, spacing: 10) {
                         ForEach(files, id: \.id) { file in
                             ThumbnailCellView(
@@ -64,7 +64,7 @@ struct ThumbnailGridView: View {
                                 cellWidth: metrics.columnWidth,
                                 isSelected: selectedID == file.id || markedIDs.contains(file.id),
                                 panelSide: panelSide,
-                                onDoubleClick: { onDoubleClick(file) }
+                                onDoubleClick: onDoubleClick
                             )
                             .id(file.id)
                             .anchorPreference(key: ThumbnailCellFramesKey.self, value: .bounds) { [file.id: $0] }
@@ -91,7 +91,7 @@ struct ThumbnailGridView: View {
                     DragOverlayView(
                         panelSide: panelSide,
                         scrollView: nil,
-                        rows: { files },
+                        rows: { [files] in files },
                         gridFrames: anchors.mapValues { proxy[$0] },
                         onMouseDownFile: { file, modifiers in
                             handleSelection(for: file, modifiers: modifiers)
@@ -114,7 +114,7 @@ struct ThumbnailGridView: View {
 
     // MARK: - Jump to Edge
     private func scrollToEdge(top: Bool) {
-        guard let scrollView = nativeScrollView else { return }
+        guard let scrollView = scrollReference.view else { return }
         let clipView = scrollView.contentView
         let documentHeight = scrollView.documentView?.bounds.height ?? 0
         let targetY = top ? 0 : max(0, documentHeight - clipView.bounds.height)
@@ -142,7 +142,7 @@ private struct ThumbnailCellView: View {
     let cellWidth: CGFloat
     let isSelected: Bool
     let panelSide: FavPanelSide
-    let onDoubleClick: () -> Void
+    let onDoubleClick: (CustomFile) -> Void
 
     @Environment(\.displayScale) private var displayScale
     @State private var thumbnail: NSImage? = nil
@@ -221,10 +221,12 @@ private struct ThumbnailCellView: View {
         }
         .frame(width: cellWidth)
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) { onDoubleClick() }
-        .contextMenu {
-            FileItemContextMenu(file: file, panelSide: panelSide, showsPhotoMetadataAction: true)
+        .onHover { [hover = $isHovered] in hover.wrappedValue = $0 }
+        .onTapGesture(count: 2) { [weak file, onDoubleClick] in
+            if let file { onDoubleClick(file) }
+        }
+        .contextMenu { [weak file, panelSide] in
+            if let file { FileItemContextMenu(file: file, panelSide: panelSide, showsPhotoMetadataAction: true) }
         }
         .task(id: ThumbnailLoadID(revision: revision, width: Int(cellSize.rounded()), scale: displayScale)) {
             await loadThumbnail(for: revision)
