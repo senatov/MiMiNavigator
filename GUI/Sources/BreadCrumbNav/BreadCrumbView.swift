@@ -335,10 +335,8 @@ struct BreadCrumbView: View {
         guard let url = localDirectoryURL(for: segment) else { return }
         let destination: FavPanelSide = inNewTab ? panelSide : (panelSide == .left ? .right : .left)
         if inNewTab {
-            let manager = appState.tabManager(for: destination)
-            let previousID = manager.activeTabID
-            let tab = manager.addTab(url: url)
-            guard tab.id != previousID else { return }
+            appState.changeTab(on: destination) { $0.addTab(url: url) }
+            return
         }
         Task { await appState.navigateToDirectory(url.path, on: destination) }
     }

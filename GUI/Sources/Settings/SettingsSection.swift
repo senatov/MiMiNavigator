@@ -125,7 +125,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .preview:
             return "automatic known text image pdf media document archive executable unknown extension file type quick look binary remembered rules"
         case .tabs:
-            return "restore tabs launch close button maximum max open tabs font size text background color active inactive panel dim opacity corner radius preview"
+            return "new tab folder home current view list tree thumbnails restore tabs launch close button maximum max open tabs font size text background color active inactive panel dim opacity corner radius preview"
         case .archives:
             return "archive tools format zip tar gzip bzip xz compression level extract subfolder progress password encrypted keychain open browse default app repack confirm auto 7zip rar install"
         case .network:

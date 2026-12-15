@@ -181,13 +181,7 @@ extension CntMenuCoord {
             return
         }
 
-        let mgr = appState.tabManager(for: panel)
-        let newTab = mgr.addTab(url: resolvedURL)
-        log.info("[OpenInNewTab] directory tab added: '\(newTab.displayName)' panel=\(panel)")
-
-        Task { @MainActor in
-            await navigate(panel: panel, to: targetPath, appState: appState)
-        }
+        appState.changeTab(on: panel) { $0.addTab(url: resolvedURL) }
     }
 
     /// Opens a file's containing directory (or archive as directory) in a new tab
@@ -197,14 +191,14 @@ extension CntMenuCoord {
         if file.isBrowsableArchive {
             log.info("[OpenInNewTab] opening archive in new tab: '\(file.nameStr)'")
             let mgr = appState.tabManager(for: panel)
-
+            guard mgr.canAddTab else { return }
             Task { @MainActor in
                 do {
                     let tempDir = try await ArchiveManager.shared.openArchive(at: file.urlValue)
-                    let newTab = mgr.addTab(
-                        url: tempDir,
-                        archiveURL: file.urlValue
-                    )
+                    guard let newTab = mgr.addTab(url: tempDir, archiveURL: file.urlValue) else {
+                        try await ArchiveManager.shared.closeArchive(at: file.urlValue, repackIfDirty: true)
+                        return
+                    }
                     log.info("[OpenInNewTab] archive tab added: '\(newTab.displayName)' panel=\(panel)")
 
                     // Set archive navigation state
@@ -224,13 +218,7 @@ extension CntMenuCoord {
         let containingDirURL = file.urlValue.deletingLastPathComponent()
         log.info("[OpenInNewTab] file's parent dir in new tab: '\(containingDirURL.path)' for file '\(file.nameStr)'")
 
-        let mgr = appState.tabManager(for: panel)
-        let newTab = mgr.addTab(url: containingDirURL)
-        log.info("[OpenInNewTab] file parent tab added: '\(newTab.displayName)' panel=\(panel)")
-
-        Task { @MainActor in
-            await navigate(panel: panel, to: containingDirURL.path, appState: appState)
-        }
+        appState.changeTab(on: panel) { $0.addTab(url: containingDirURL) }
     }
 
     // MARK: - Private Directory Helpers

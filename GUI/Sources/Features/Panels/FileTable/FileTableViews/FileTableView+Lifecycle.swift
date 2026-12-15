@@ -56,16 +56,21 @@ extension FileTableView {
         scrollToSelectionFromState()
     }
 
+    // MARK: - Restore selection after navigation
     func scrollToSelectionFromState() {
         // Only scroll on explicit navigation, not on background refresh.
         // Background refreshes fire scrollToSelectionFromState every 3s via publish cycle,
         // which yanks the user back to the selected row mid-scroll on long directories.
         guard navigationScrollPending else { return }
+        selectionScrollTask?.cancel()
+        selectionScrollTask = nil
+        // The pending snapshot will retry with the destination directory's row indices.
+        guard sortTask == nil else { return }
         navigationScrollPending = false
         guard let selectedID = selectedFileIDFromState else { return }
-        Task { @MainActor in
+        selectionScrollTask = Task { @MainActor in
             for attempt in 1...5 {
-                try? await Task.sleep(nanoseconds: UInt64(attempt) * 50_000_000)
+                do { try await Task.sleep(for: .milliseconds(attempt * 50)) } catch { return }
                 guard selectedFileIDFromState == selectedID else { return }
                 guard let index = cachedIndexByID[selectedID] else { return }
                 if let scrollView = nativeScrollView {

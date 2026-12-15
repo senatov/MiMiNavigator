@@ -68,6 +68,7 @@ struct TabBarView: View {
                 .frame(width: 20, height: 18)
         }
         .buttonStyle(TabStripControlButtonStyle(isEmphasized: true))
+        .disabled(!tabManager.canAddTab)
         .accessibilityLabel("New Tab")
         .help("New Tab")
     }
@@ -102,46 +103,31 @@ struct TabBarView: View {
     // MARK: - Actions
 
     private func handleTabSelect(_ tab: TabItem) {
-        let mgr = tabManager
         appState.focusedPanel = panelSide
-        guard tab.id != mgr.activeTabID else { return }
+        guard tab.id != tabManager.activeTabID else { return }
         log.info("[TabBarView] selectTab panel=\(panelSide) tab='\(tab.displayName)'")
-        mgr.selectTab(tab.id)
-        syncToActiveTab()
+        appState.changeTab(on: panelSide) { $0.selectTab(tab.id) }
     }
 
     private func handleTabClose(_ tab: TabItem) {
-        let mgr = tabManager
-        let wasActive = (tab.id == mgr.activeTabID)
+        let wasActive = (tab.id == tabManager.activeTabID)
         log.info("[TabBarView] closeTab panel=\(panelSide) tab='\(tab.displayName)' wasActive=\(wasActive)")
-        mgr.closeTab(tab.id)
-        if wasActive {
-            syncToActiveTab()
-        }
+        appState.changeTab(on: panelSide) { $0.closeTab(tab.id) }
     }
 
     private func handleCloseOthers(keeping tab: TabItem) {
-        let mgr = tabManager
         log.info("[TabBarView] closeOthers panel=\(panelSide) keeping='\(tab.displayName)'")
-        mgr.closeOtherTabs(keeping: tab.id)
-        syncToActiveTab()
+        appState.changeTab(on: panelSide) { $0.closeOtherTabs(keeping: tab.id) }
     }
 
     private func handleCloseToRight(of tab: TabItem) {
-        let mgr = tabManager
-        let activeWasRight = mgr.activeTabIndex > (mgr.tabs.firstIndex(where: { $0.id == tab.id }) ?? 0)
         log.info("[TabBarView] closeToRight panel=\(panelSide) of='\(tab.displayName)'")
-        mgr.closeTabsToRight(of: tab.id)
-        if activeWasRight {
-            syncToActiveTab()
-        }
+        appState.changeTab(on: panelSide) { $0.closeTabsToRight(of: tab.id) }
     }
 
     private func handleDuplicate(_ tab: TabItem) {
-        let mgr = tabManager
         log.info("[TabBarView] duplicate panel=\(panelSide) tab='\(tab.displayName)'")
-        mgr.duplicateTab(tab.id)
-        syncToActiveTab()
+        appState.changeTab(on: panelSide) { $0.duplicateTab(tab.id) }
     }
 
     // MARK: - New tab
@@ -150,30 +136,13 @@ struct TabBarView: View {
     }
 
     private func handleSelectPrevious() {
-        let mgr = tabManager
         appState.focusedPanel = panelSide
-        mgr.selectPreviousTab()
-        syncToActiveTab()
+        appState.changeTab(on: panelSide) { $0.selectPreviousTab() }
     }
 
     private func handleSelectNext() {
-        let mgr = tabManager
         appState.focusedPanel = panelSide
-        mgr.selectNextTab()
-        syncToActiveTab()
-    }
-
-    // MARK: - Sync Helper
-
-    /// Navigate the panel to the current active tab's path.
-    private func syncToActiveTab() {
-        let newActive = tabManager.activeTab
-        Task { @MainActor in
-            let url = newActive.url
-            let target = url.isFileURL ? url.path : url.absoluteString
-            await appState.navigateToDirectory(target, on: panelSide)
-            AutoFitScheduler.shared.schedulePresentationFit(panel: panelSide, appState: appState)
-        }
+        appState.changeTab(on: panelSide) { $0.selectNextTab() }
     }
 }
 

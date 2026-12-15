@@ -122,6 +122,8 @@ extension FileTableView {
             .onReceive(jumpToFirstPublisher, perform: handleJumpToFirst)
             .onReceive(jumpToLastPublisher, perform: handleJumpToLast)
             .onDisappear {
+                selectionScrollTask?.cancel()
+                selectionScrollTask = nil
                 activationRefreshTask?.cancel()
                 activationRefreshTask = nil
                 spinnerTask?.cancel()

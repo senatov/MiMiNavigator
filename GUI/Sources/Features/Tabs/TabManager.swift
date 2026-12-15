@@ -101,8 +101,12 @@
             log.debug("[TabManager] selectPreviousTab panel=\(panelSide) index=\(currentIndex)→\(prevIndex)")
         }
 
+        var canAddTab: Bool {
+            tabs.count < max(2, Int(UserPreferences.shared.snapshot.tabsMaxTabs))
+        }
+
         // MARK: - New tab defaults
-        func addBlankTab(currentFolder: URL, preferences: NewTabPreferences = NewTabPreferences()) -> TabItem {
+        func addBlankTab(currentFolder: URL, preferences: NewTabPreferences = NewTabPreferences()) -> TabItem? {
             let folder = preferences.useCurrentFolder ? currentFolder : FileManager.default.homeDirectoryForCurrentUser
             return addTab(url: folder, initialMode: preferences.viewMode)
         }
@@ -111,12 +115,8 @@
 
         /// Open a new tab for the given path, inserted after active tab
         @discardableResult
-        func addTab(url: URL, archiveURL: URL? = nil, initialMode: PanelViewMode? = nil) -> TabItem {
-            let maxTabs = max(2, Int(UserPreferences.shared.snapshot.tabsMaxTabs))
-            guard tabs.count < maxTabs else {
-                log.warning("[TabManager] addTab: maxTabs (\(maxTabs)) reached, ignoring")
-                return activeTab
-            }
+        func addTab(url: URL, archiveURL: URL? = nil, initialMode: PanelViewMode? = nil) -> TabItem? {
+            guard canAddTab else { return nil }
 
             let newTab: TabItem
             if let archiveURL {
@@ -207,7 +207,7 @@
                 activeTabIndex = idx
             } else {
                 activeTabIndex = tabs.count - 1
-                activeTabID = tabs.last!.id
+                activeTabID = tabs[index].id
             }
 
             log.info("[TabManager] closeTabsToRight panel=\(panelSide) closed=\(removeCount) remaining=\(tabs.count)")
@@ -221,11 +221,7 @@
                 return nil
             }
 
-            let maxTabs = max(2, Int(UserPreferences.shared.snapshot.tabsMaxTabs))
-            guard tabs.count < maxTabs else {
-                log.warning("[TabManager] duplicateTab: maxTabs (\(maxTabs)) reached")
-                return nil
-            }
+            guard canAddTab else { return nil }
 
             let original = tabs[index]
             let duplicate = TabItem(

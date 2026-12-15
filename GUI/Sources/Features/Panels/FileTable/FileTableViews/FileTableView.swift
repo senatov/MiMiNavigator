@@ -74,6 +74,7 @@ struct FileTableView: View {
 
     /// True only when an explicit navigation occurred (directory change, back/forward, click-select).
     /// Background refreshes (periodic scan) must NOT scroll — it hijacks user's scroll position.
+    @State var selectionScrollTask: Task<Void, Never>?
     @State var navigationScrollPending: Bool = true
 
     /// True when keyboard nav moved above the first file row → parent strip is highlighted

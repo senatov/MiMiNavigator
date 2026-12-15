@@ -16,6 +16,7 @@ extension FileTableView {
 
     func recomputeSortedCache() {
         sortTask?.cancel()
+        sortTask = nil
         sortGeneration &+= 1
         let generation = sortGeneration
         let filesToSort = files
@@ -35,6 +36,7 @@ extension FileTableView {
                 worker.cancel()
             }
             guard !Task.isCancelled, generation == sortGeneration else { return }
+            sortTask = nil
             applySortedSnapshot(snapshot)
             Self.log.debug("[FileTableState] sorted snapshot panel=\(panelSide.rawValue) count=\(snapshot.rows.count) key=\(activeSorter.sortKey) ascending=\(activeSorter.ascending) reusedInput=\(snapshot.reusedInputOrder) elapsed=\(String(format: "%.3f", ProcessInfo.processInfo.systemUptime - sortStart))s")
         }

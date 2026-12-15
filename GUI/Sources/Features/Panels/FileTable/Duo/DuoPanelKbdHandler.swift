@@ -284,19 +284,17 @@ final class DuoFilePanelKeyboardHandler {
 
             case .closeTab:
                 log.info("[KEY] → Close Tab")
-                handleCloseTab(appState: appState)
+                appState.changeTab(on: appState.focusedPanel) { $0.closeActiveTab() }
                 return nil
 
             case .nextTab:
                 log.info("[KEY] → Next Tab")
-                appState.tabManager(for: appState.focusedPanel).selectNextTab()
-                syncPanelToActiveTab(appState: appState)
+                appState.changeTab(on: appState.focusedPanel) { $0.selectNextTab() }
                 return nil
 
             case .prevTab:
                 log.info("[KEY] → Previous Tab")
-                appState.tabManager(for: appState.focusedPanel).selectPreviousTab()
-                syncPanelToActiveTab(appState: appState)
+                appState.changeTab(on: appState.focusedPanel) { $0.selectPreviousTab() }
                 return nil
 
             // ── Search ──
@@ -330,36 +328,6 @@ final class DuoFilePanelKeyboardHandler {
             case .connectToServer, .networkNeighborhood:
                 log.debug("[KEY] Network action \(action.rawValue) not bound to keyboard handler")
                 return event
-        }
-    }
-
-    // MARK: - Tab Helpers
-
-    /// Closes the active tab on focused panel
-    private func handleCloseTab(appState: AppState) {
-        let panel = appState.focusedPanel
-        let mgr = appState.tabManager(for: panel)
-
-        guard mgr.tabs.count > 1 else {
-            log.debug("[KEY] closeTab: only one tab, ignoring")
-            return
-        }
-
-        mgr.closeActiveTab()
-        log.info("[KEY] closeTab panel=\(panel) remaining=\(mgr.tabs.count)")
-        syncPanelToActiveTab(appState: appState)
-    }
-
-    /// Syncs panel path/scanner to the currently active tab
-    private func syncPanelToActiveTab(appState: AppState) {
-        let panel = appState.focusedPanel
-        let mgr = appState.tabManager(for: panel)
-        let tab = mgr.activeTab
-
-        Task { @MainActor in
-            let url = tab.url
-            let target = url.isFileURL ? url.path : url.absoluteString
-            await appState.navigateToDirectory(target, on: panel)
         }
     }
 }

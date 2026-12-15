@@ -19,13 +19,21 @@ struct NewTabPreferences {
 extension AppState {
     // MARK: - Open a blank tab
     func openNewTab(on panel: FavPanelSide) {
+        changeTab(on: panel) { manager in
+            guard manager.addBlankTab(currentFolder: url(for: panel)) != nil else { return }
+            focusedPanel = panel
+        }
+    }
+
+    // MARK: - Follow the active tab across menu, keyboard and pointer actions
+    func changeTab(on panel: FavPanelSide, _ change: (TabManager) -> Void) {
         let manager = tabManager(for: panel)
         let previousID = manager.activeTabID
-        let tab = manager.addBlankTab(currentFolder: url(for: panel))
-        guard tab.id != previousID else { return }
-        focusedPanel = panel
+        change(manager)
+        guard manager.activeTabID != previousID else { return }
+        let tab = manager.activeTab
         Task { @MainActor in
-            guard manager.activeTabID == tab.id else { return }
+            guard manager.activeTabID == tab.id, manager.activeTab.url == tab.url else { return }
             await navigateToDirectory(Self.pathString(for: tab.url), on: panel)
             guard manager.activeTabID == tab.id else { return }
             AutoFitScheduler.shared.schedulePresentationFit(panel: panel, appState: self)

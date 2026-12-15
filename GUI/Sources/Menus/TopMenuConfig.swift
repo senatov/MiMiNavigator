@@ -46,8 +46,7 @@ import Foundation
                 hotKey: .newTab,
                 isEnabled: {
                     guard let appState = AppStateProvider.shared else { return false }
-                    let count = appState.tabManager(for: appState.focusedPanel).tabs.count
-                    return count < max(2, Int(UserPreferences.shared.snapshot.tabsMaxTabs))
+                    return appState.tabManager(for: appState.focusedPanel).canAddTab
                 }
             ),
             MenuItem(
@@ -55,15 +54,12 @@ import Foundation
                 icon: "plus.square.on.square",
                 action: {
                     guard let appState = AppStateProvider.shared else { return }
-                    let panel = appState.focusedPanel
-                    let mgr = appState.tabManager(for: panel)
-                    _ = mgr.duplicateTab(mgr.activeTab.id)
+                    appState.changeTab(on: appState.focusedPanel) { $0.duplicateTab($0.activeTabID) }
                 },
                 shortcut: "⌃D",
                 isEnabled: {
                     guard let appState = AppStateProvider.shared else { return false }
-                    let count = appState.tabManager(for: appState.focusedPanel).tabs.count
-                    return count < max(2, Int(UserPreferences.shared.snapshot.tabsMaxTabs))
+                    return appState.tabManager(for: appState.focusedPanel).canAddTab
                 }
             ),
             MenuItem(
@@ -71,7 +67,7 @@ import Foundation
                 icon: "xmark.square",
                 action: {
                     guard let appState = AppStateProvider.shared else { return }
-                    appState.tabManager(for: appState.focusedPanel).closeActiveTab()
+                    appState.changeTab(on: appState.focusedPanel) { $0.closeActiveTab() }
                 },
                 hotKey: .closeTab,
                 isEnabled: {
@@ -84,7 +80,7 @@ import Foundation
                 icon: "arrow.right.square",
                 action: {
                     guard let appState = AppStateProvider.shared else { return }
-                    appState.tabManager(for: appState.focusedPanel).selectNextTab()
+                    appState.changeTab(on: appState.focusedPanel) { $0.selectNextTab() }
                 },
                 hotKey: .nextTab,
                 isEnabled: {
@@ -97,7 +93,7 @@ import Foundation
                 icon: "arrow.left.square",
                 action: {
                     guard let appState = AppStateProvider.shared else { return }
-                    appState.tabManager(for: appState.focusedPanel).selectPreviousTab()
+                    appState.changeTab(on: appState.focusedPanel) { $0.selectPreviousTab() }
                 },
                 hotKey: .prevTab,
                 isEnabled: {

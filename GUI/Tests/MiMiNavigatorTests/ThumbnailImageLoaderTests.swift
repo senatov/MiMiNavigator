@@ -252,7 +252,7 @@ final class NewTabTests: XCTestCase {
             let manager = TabManager(panelSide: side, initialURL: current)
             let original = TabItem.directory(url: current, viewMode: .thumbnail)
             manager.restoreTabs(from: try JSONEncoder().encode([original]))
-            let tab = manager.addBlankTab(currentFolder: current, preferences: NewTabPreferences(defaults: defaults))
+            let tab = try XCTUnwrap(manager.addBlankTab(currentFolder: current, preferences: NewTabPreferences(defaults: defaults)))
             XCTAssertEqual(tab.url, FileManager.default.homeDirectoryForCurrentUser)
             XCTAssertEqual(tab.viewMode, .list)
             XCTAssertFalse(manager.activeTabNeedsDirectoryMode)
@@ -270,15 +270,56 @@ final class NewTabTests: XCTestCase {
         let manager = TabManager(panelSide: .left, initialURL: current)
         for mode in PanelViewMode.allCases {
             defaults.set(mode.rawValue, forKey: NewTabPreferences.viewModeKey)
-            let tab = manager.addBlankTab(currentFolder: current, preferences: NewTabPreferences(defaults: defaults))
+            let tab = try XCTUnwrap(manager.addBlankTab(currentFolder: current, preferences: NewTabPreferences(defaults: defaults)))
             XCTAssertEqual(tab.url, current)
             XCTAssertEqual(tab.viewMode, mode)
             XCTAssertFalse(manager.activeTabNeedsDirectoryMode)
             manager.closeActiveTab()
         }
         let target = FileManager.default.homeDirectoryForCurrentUser
-        XCTAssertEqual(manager.addTab(url: target).url, target)
+        XCTAssertEqual(manager.addTab(url: target)?.url, target)
         XCTAssertTrue(manager.activeTabNeedsDirectoryMode)
+    }
+
+    // MARK: - Capacity failures must not reuse the active tab
+    func testFullPanelRejectsAllNewTabs() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let manager = TabManager(panelSide: .left, initialURL: home)
+        for _ in 0..<64 where manager.canAddTab {
+            manager.addTab(url: home)
+        }
+        let ids = manager.tabs.map(\.id)
+        let active = manager.activeTabID
+        XCTAssertFalse(manager.canAddTab)
+        XCTAssertNil(manager.addBlankTab(currentFolder: home))
+        XCTAssertNil(manager.addTab(url: home.deletingLastPathComponent()))
+        XCTAssertNil(manager.addTab(url: home, archiveURL: home.appendingPathComponent("test.zip")))
+        XCTAssertNil(manager.duplicateTab(active))
+        XCTAssertEqual(manager.tabs.map(\.id), ids)
+        XCTAssertEqual(manager.activeTabID, active)
+        XCTAssertNil(manager.activeTab.archiveURL)
+    }
+
+    // MARK: - Start menu navigation
+    func testStartMenuFollowsActiveTab() async throws {
+        let previous = AppStateProvider.shared
+        defer { AppStateProvider.shared = previous }
+        let state = AppState()
+        AppStateProvider.shared = state
+        state.focusedPanel = .left
+        let manager = state.tabManager(for: .left)
+        let first = URL(fileURLWithPath: "/Users", isDirectory: true)
+        let second = FileManager.default.homeDirectoryForCurrentUser
+        let tabs = [first, second].map { TabItem.directory(url: $0, viewMode: .list) }
+        manager.restoreTabs(from: try JSONEncoder().encode(tabs))
+        manager.selectTab(tabs[0].id)
+        for (command, destination) in [("Next Tab", second), ("Previous Tab", first), ("Close Tab", second)] {
+            let item = try XCTUnwrap(startMenuCategory.items.first { $0.title == command })
+            item.action()
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertEqual(manager.activeTab.url.path, destination.path)
+            XCTAssertEqual(state.url(for: .left).path, destination.path)
+        }
     }
 
     // MARK: - Settings persistence
