@@ -12,6 +12,7 @@ import SwiftUI
 /// Separate tab strip row below the file panels.
 struct DuoPanelTabsSection: View {
 
+    @Environment(\.panelSurfaceOpacity) private var surfaceOpacity
     let font: NSFont
     let leftPanelWidth: CGFloat
     let containerWidth: CGFloat
@@ -43,7 +44,7 @@ struct DuoPanelTabsSection: View {
                 ],
                 startPoint: .top,
                 endPoint: .bottom
-            )
+            ).opacity(surfaceOpacity)
         )
         .overlay(alignment: .top) {
             Rectangle()

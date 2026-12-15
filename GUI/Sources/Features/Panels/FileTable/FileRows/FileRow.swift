@@ -25,6 +25,7 @@ struct FileRow: View, Equatable {
     let onSelect: (CustomFile) -> Void
     let onDoubleClick: (CustomFile) -> Void
 
+    @Environment(\.panelSurfaceOpacity) private var surfaceOpacity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppState.self) var appState
     @Environment(DragDropManager.self) var dragDropManager
@@ -144,7 +145,7 @@ struct FileRow: View, Equatable {
             ? (isOdd ? DesignTokens.zebraActiveOdd : DesignTokens.zebraActiveEven)
             : (isOdd ? DesignTokens.zebraInactiveOdd : DesignTokens.zebraInactiveEven)
 
-        return color.allowsHitTesting(false)
+        return color.opacity(surfaceOpacity).allowsHitTesting(false)
     }
 
     private var isDropTargetActive: Bool {

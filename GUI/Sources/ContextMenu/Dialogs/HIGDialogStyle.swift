@@ -46,13 +46,12 @@ struct HIGDialogStyle: ViewModifier {
 }
 
 // MARK: - Stable Dialog Window Surface
-/// Opaque dialog surface for standalone windows and sheets. Unlike a root
-/// glass effect, this never expands beyond the window or intercepts controls.
+/// Keep the material behind the controls and inside the dialog bounds.
 struct DialogWindowSurface: ViewModifier {
     let cornerRadius: CGFloat
     func body(content: Content) -> some View {
         content
-            .background(DialogColors.base)
+            .background { WindowMaterialBackground(tint: DialogColors.base) { DialogColors.base } }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }

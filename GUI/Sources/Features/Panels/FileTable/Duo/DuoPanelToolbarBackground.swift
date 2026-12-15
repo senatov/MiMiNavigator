@@ -19,6 +19,8 @@ enum CommandBarAppearanceDefaults {
 // MARK: - Duo Panel Chrome Background
 /// Bottom command-bar background.
 struct DuoPanelToolbarBackground: View {
+    @Environment(\.panelSurfaceOpacity) private var surfaceOpacity
+    @Environment(\.solidWindowChrome) private var solidChrome
     let cornerRadius: CGFloat
     @AppStorage("color.commandBarBackground")
     private var hexBackground: String = ""
@@ -29,7 +31,14 @@ struct DuoPanelToolbarBackground: View {
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(toolbarFill)
-            .overlay(moireOverlay)
+            .opacity(surfaceOpacity)
+            .overlay {
+                if solidChrome {
+                    SolidWindowHighlight().clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                } else {
+                    moireOverlay
+                }
+            }
             .overlay(toolbarHighlight)
             .overlay(toolbarBorder)
             .compositingGroup()

@@ -56,6 +56,7 @@ struct SettingsRow<Content: View>: View {
 }
 
 struct SettingsGroupBox<Content: View>: View {
+    @Environment(\.panelSurfaceOpacity) private var surfaceOpacity
     let content: Content
 
     init(@ViewBuilder content: () -> Content) {

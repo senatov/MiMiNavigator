@@ -11,6 +11,7 @@ import SwiftUI
 // MARK: - SettingsWindowView
 struct SettingsWindowView: View {
 
+    private var materials = WindowMaterialPreferences()
     let onDismiss: () -> Void
 
     @State private var selectedSection: SettingsSection = Self.restoredSection()
@@ -45,8 +46,13 @@ struct SettingsWindowView: View {
         }
         .frame(minWidth: 600, minHeight: 440)
         .keyboardFocusSection()
-        .background(.ultraThinMaterial)
-        .background(dialogBgColor.opacity(0.72).ignoresSafeArea())
+        .environment(\.panelSurfaceOpacity, materials.effectiveStyle.usesWash ? materials.layerOpacity(count: 2) : 1)
+        .background {
+            WindowMaterialBackground(tint: dialogBgColor, layerCount: 2) {
+                dialogBgColor.opacity(0.72).overlay(.ultraThinMaterial)
+            }
+            .ignoresSafeArea()
+        }
         .inAppNoticeHost(scope: .settings)
         .onAppear {
             if let pending = coordinator.pendingSection {
@@ -150,7 +156,10 @@ struct SettingsWindowView: View {
             }
             .overlay(alignment: .top) { Divider() }
         }
-        .background(.regularMaterial)
+        .background {
+            if materials.effectiveStyle == .defaults { Rectangle().fill(.regularMaterial) }
+            else { Color.primary.opacity(0.045) }
+        }
     }
 
     // MARK: - Group label (Nova-style section divider)
@@ -203,7 +212,7 @@ struct SettingsWindowView: View {
     @ViewBuilder
     private var contentPane: some View {
         ZStack {
-            dialogBgColor
+            if materials.effectiveStyle == .defaults { dialogBgColor }
 
             if selectedSection == .hotkeys {
                 // Hotkeys has its own HSplitView + ScrollView — fill the whole area

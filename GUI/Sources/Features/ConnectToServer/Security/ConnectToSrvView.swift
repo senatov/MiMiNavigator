@@ -112,7 +112,7 @@ struct ConnToSrvrView: View {
             minHeight: Layout.windowMinHeight,
             idealHeight: Layout.windowIdealHeight
         )
-        .background(dialogBgColor.ignoresSafeArea())
+        .background { WindowMaterialBackground(tint: dialogBgColor) { dialogBgColor }.ignoresSafeArea() }
         .inAppNoticeHost(scope: .connectToServer)
         .onAppear(perform: handleAppear)
         .onDisappear(perform: handleDisappear)

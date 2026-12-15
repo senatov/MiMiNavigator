@@ -9,6 +9,7 @@ import SwiftUI
 
 // MARK: - Zebra Background Fill
 struct ZebraBackgroundFill: View {
+    @Environment(\.panelSurfaceOpacity) private var surfaceOpacity
     private static let stripeCount = 200
     let startIndex: Int
     let isActivePanel: Bool
@@ -17,6 +18,7 @@ struct ZebraBackgroundFill: View {
     var body: some View {
         ZStack(alignment: .top) {
             stripesLayer
+                .opacity(surfaceOpacity)
                 .frame(maxWidth: .infinity, alignment: .top)
         }
         .allowsHitTesting(false)

@@ -27,7 +27,7 @@ struct FindFilesWindowContent: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                dialogBgColor.ignoresSafeArea()
+                WindowMaterialBackground(tint: dialogBgColor) { dialogBgColor }.ignoresSafeArea()
                 VStack(spacing: 0) {
                     if selectedTab == .cleanup {
                         if viewModel.isRemoteLocation {

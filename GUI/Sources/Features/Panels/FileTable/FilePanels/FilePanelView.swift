@@ -11,6 +11,7 @@ import SwiftUI
 
 // MARK: - File panel view for one side (left or right)
 struct FilePanelView: View {
+    @Environment(\.panelSurfaceOpacity) private var surfaceOpacity
     @Environment(AppState.self) var appState
     @Environment(DragDropManager.self) var dragDropManager
     @AppStorage("panel.systemAccent") private var useSystemAccent = false
@@ -87,7 +88,7 @@ struct FilePanelView: View {
             tx.disablesAnimations = true
             tx.animation = nil
         }
-        .background(DesignTokens.panelBg)
+        .background(DesignTokens.panelBg.opacity(surfaceOpacity))
         .overlay { panelEmptyStateOverlay }
         .overlay { navigationOverlay }
         .dragPreviewsFormation(.stack)
@@ -198,7 +199,7 @@ struct FilePanelView: View {
         let active = useSystemAccent ? Color(nsColor: .controlAccentColor) : theme.panelBorderActive
         let shape = RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous)
         return ZStack(alignment: .top) {
-            shape.fill(focused ? DesignTokens.warmWhite : DesignTokens.card.opacity(0.92))
+            shape.fill(focused ? DesignTokens.warmWhite : DesignTokens.card.opacity(0.92)).opacity(surfaceOpacity)
             shape.strokeBorder(focused && fullFrame ? active : theme.panelBorderInactive, lineWidth: theme.panelBorderWidth)
             if focused && !fullFrame {
                 Capsule()

@@ -109,7 +109,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     private var searchTerms: String {
         switch self {
         case .general:
-            return "appearance light dark language toolbar graphs memory threads intervals interface scale font hidden files extensions auto-fit columns startup home last visited desktop downloads"
+            return "appearance window materials defaults liquid glass translucent solid surface wash transparency light dark language toolbar graphs memory threads intervals interface scale font hidden files extensions auto-fit columns startup home last visited desktop downloads"
         case .colorsPanels:
             return "theme preset dark variant background file name directory symlink accent dialog selection active inactive border hidden marked parent archive path count column name size kind date permissions owner group divider line width"
         case .colorsChrome:

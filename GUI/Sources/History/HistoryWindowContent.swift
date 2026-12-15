@@ -5,7 +5,7 @@
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Content view for the standalone History NSPanel window.
 //              macOS 26 design: edge-to-edge content, system materials, progressive blur.
-//              Glass reserved for floating controls only (HIG 26).
+//              Uses the shared window appearance preference.
 
 import FileModelKit
 import SwiftUI
@@ -32,7 +32,7 @@ struct HistoryWindowContent: View {
         .frame(minWidth: 360, idealWidth: 558, maxWidth: .infinity)
         .frame(minHeight: 360, idealHeight: 768, maxHeight: .infinity)
         .keyboardFocusSection()
-        .background(.ultraThinMaterial)
+        .background { WindowMaterialBackground(tint: DesignTokens.card) { Rectangle().fill(.ultraThinMaterial) } }
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 4)
         .animation(.easeOut(duration: 0.22), value: appeared)

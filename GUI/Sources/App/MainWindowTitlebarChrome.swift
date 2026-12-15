@@ -15,6 +15,7 @@ enum WindowToolbarAppearanceDefaults {
 
 // MARK: - Main Window Titlebar Chrome
 struct MainWindowTitlebarChrome: NSViewRepresentable {
+    private var materials = WindowMaterialPreferences()
     @AppStorage("windowToolbar.backgroundColor") private var backgroundHex = ""
     @AppStorage("windowToolbar.borderColor") private var borderHex = ""
     @AppStorage("windowToolbar.borderWidth") private var borderWidth = WindowToolbarAppearanceDefaults.borderWidth
@@ -27,7 +28,7 @@ struct MainWindowTitlebarChrome: NSViewRepresentable {
     // MARK: - Update View
     func updateNSView(_ view: TitlebarChromeProbe, context: Context) {
         view.configure(
-            background: NSColor(Color(hex: backgroundHex) ?? WindowToolbarAppearanceDefaults.background),
+            background: materials.effectiveStyle.usesWash ? .clear : NSColor(Color(hex: backgroundHex) ?? WindowToolbarAppearanceDefaults.background),
             border: NSColor(Color(hex: borderHex) ?? WindowToolbarAppearanceDefaults.border),
             width: CGFloat(borderWidth)
         )
@@ -68,6 +69,7 @@ final class TitlebarChromeProbe: NSView {
         window.titlebarAppearsTransparent = true
         window.toolbar?.displayMode = .iconOnly
         window.toolbar?.sizeMode = .regular
+        window.isOpaque = fillColor.alphaComponent == 1
         window.backgroundColor = fillColor
         if outline == nil {
             let newOutline = TitlebarOutlineView(frame: .zero)

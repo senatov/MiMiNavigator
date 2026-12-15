@@ -40,7 +40,7 @@ extension MiMiNavigatorApp {
             .navigationTitle("")
             .toolbar { appToolbarContent }
             .background { MainWindowTitlebarChrome() }
-            .glassEffect(.identity)
+            .modifier(MainWindowMaterial())
             .inAppNoticeHost(scope: .main)
             .overlayPreferenceValue(NoticeHistoryButtonAnchor.self) { anchor in
                 if let anchor {

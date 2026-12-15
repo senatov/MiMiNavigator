@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 
 @testable import MiMiNavigator
@@ -128,5 +129,66 @@ final class ResourceDiagnosticsTests: XCTestCase {
         XCTAssertNotNil(sample.cpu)
         XCTAssertEqual(sample.scans, 0)
         XCTAssertNil(HelperProcessCleanup.Worker(child.processIdentifier))
+    }
+}
+
+// MARK: - Window materials
+@MainActor
+final class WindowMaterialTests: XCTestCase {
+    // MARK: - Accessibility fallback
+    func testReduceTransparencyKeepsPreferencesIntact() {
+        for style in WindowMaterialStyle.allCases {
+            XCTAssertEqual(style.resolved(reduceTransparency: false), style)
+            XCTAssertEqual(style.resolved(reduceTransparency: true), style.usesWash ? .solid : style)
+        }
+    }
+
+    // MARK: - Live material changes
+    func testMaterialSwitchingAndWash() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = WindowMaterialSettings()
+            .frame(width: 720, height: 140)
+            .modifier(MainWindowMaterial())
+            .defaultAppStorage(defaults)
+        let host = NSHostingView(rootView: root)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 140), styleMask: .titled, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        for style in WindowMaterialStyle.allCases {
+            defaults.set(style.rawValue, forKey: WindowMaterialPreferences.styleKey)
+            try await Task.sleep(for: .milliseconds(150))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(backdrops(in: host), style.usesWash && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 0)
+        }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency else { return }
+        try click(window, at: NSPoint(x: 315, y: 93))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(defaults.string(forKey: WindowMaterialPreferences.styleKey), "Liquid Glass")
+        try click(window, at: NSPoint(x: 548, y: 62))
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertGreaterThan(defaults.double(forKey: WindowMaterialPreferences.washKey), 0.45)
+        XCTAssertEqual(backdrops(in: host), 1)
+    }
+
+    // MARK: - Exercise the visible controls
+    private func click(_ window: NSWindow, at point: NSPoint) throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+            window.sendEvent(event)
+        }
+    }
+
+    // MARK: - Count background effects
+    private func backdrops(in view: NSView) -> Int {
+        let effect = view as? NSVisualEffectView
+        let matches = effect?.material == .underWindowBackground && effect?.blendingMode == .behindWindow
+        return (matches ? 1 : 0) + view.subviews.reduce(0) { $0 + backdrops(in: $1) }
     }
 }

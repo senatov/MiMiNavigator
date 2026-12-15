@@ -98,6 +98,8 @@ struct SettingsGeneralPane: View {
                 }
             }
 
+            WindowMaterialSettings()
+
             // ── Language ──
             SettingsGroupBox {
                 VStack(spacing: 0) {
