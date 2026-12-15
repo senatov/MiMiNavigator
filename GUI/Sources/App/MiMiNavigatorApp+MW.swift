@@ -13,7 +13,20 @@ extension MiMiNavigatorApp {
     var body: some Scene {
         let defaultSize = WindowFrameRestorer.defaultFrame().size
         return WindowGroup(id: "main") {
-            mainWindowContent
+            if startupAccess == nil && !accessCheckDelayed {
+                ProgressView("Checking disk and folder access…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onAppear { checkStartupAccess() }
+                    .task {
+                        // A file provider may stall. Finish checking in the background.
+                        do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                        guard startupAccess == nil else { return }
+                        accessCheckDelayed = true
+                        log.warning("[StartupAccess] slow directory probe, continuing launch")
+                    }
+            } else {
+                mainWindowContent
+            }
         }
         .defaultSize(width: defaultSize.width, height: defaultSize.height)
         .defaultPosition(.center)
@@ -56,7 +69,13 @@ extension MiMiNavigatorApp {
 
             // MARK: - Lifecycle
             .onAppear { handleOnAppear() }
-            .onChange(of: scenePhase) { handleScenePhaseChange() }
+            .onChange(of: scenePhase) {
+                handleScenePhaseChange()
+                if scenePhase == .active, pendingFolderCheck {
+                    pendingFolderCheck = false
+                    checkStartupAccess(foldersOnly: true)
+                }
+            }
 
             .onChange(of: dragDropManager.pendingOperation?.id) {
                 guard dragDropManager.pendingOperation != nil, !dragDropManager.showConfirmationDialog else { return }
@@ -71,9 +90,6 @@ extension MiMiNavigatorApp {
             }
             .sheet(isPresented: $showAutomationOnboarding) {
                 AutomationPermissionOnboarding(isPresented: $showAutomationOnboarding)
-            }
-            .sheet(isPresented: $showFullDiskOnboarding) {
-                FullDiskAccessOnboarding(isPresented: $showFullDiskOnboarding)
             }
             .sheet(isPresented: $showToolBootstrap) {
                 InitialToolBootstrapView(bootstrap: toolBootstrap) {
@@ -112,28 +128,49 @@ extension MiMiNavigatorApp {
         scheduleGitHubStarPromptIfNeeded()
     }
 
+    // MARK: - Check once per process before constructing the file panels
+    private func checkStartupAccess(foldersOnly: Bool = false) {
+        guard !checkingAccess, foldersOnly || startupAccess == nil else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            startupAccess = StartupAccess(diskDenied: false, foldersDenied: false)
+            return
+        }
+        #endif
+        checkingAccess = true
+        let tabs = StatePersistence.startupTabURLs()
+        Task { @MainActor in
+            let result = await Task.detached(priority: .userInitiated) {
+                StartupAccess.check(home: FileManager.default.homeDirectoryForCurrentUser, tabs: tabs)
+            }.value
+            checkingAccess = false
+            startupAccess = result
+            log.info("[StartupAccess] diskDenied=\(result.diskDenied) foldersDenied=\(result.foldersDenied)")
+            if result.diskDenied && !foldersOnly {
+                pendingFolderCheck = result.foldersDenied
+                SystemSettingsHelper.openFullDiskAccess()
+            } else if result.foldersDenied {
+                SystemSettingsHelper.openFilesAndFolders()
+            }
+        }
+    }
+
     // MARK: - Permission Onboarding
     private func schedulePermissionOnboarding() {
-        // full-disk access first — most critical for a file manager
-        if FullDiskAccessOnboarding.needsOnboarding {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                showFullDiskOnboarding = true
-            }
-        } else if AutomationPermissionOnboarding.needsOnboarding {
-            // automation only if disk access already granted
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                showAutomationOnboarding = true
-            }
+        guard startupAccess?.diskDenied == false, startupAccess?.foldersDenied == false,
+              AutomationPermissionOnboarding.needsOnboarding else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            showAutomationOnboarding = true
         }
     }
 
     // MARK: - GitHub Star Prompt
 
     private func scheduleGitHubStarPromptIfNeeded(after delay: TimeInterval = 2.5) {
-        guard !didScheduleGitHubStarPrompt, gitHubStarStore.shouldAutoPrompt else { return }
+        guard startupAccess?.diskDenied == false, startupAccess?.foldersDenied == false, !didScheduleGitHubStarPrompt, gitHubStarStore.shouldAutoPrompt else { return }
         didScheduleGitHubStarPrompt = true
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            if showToolBootstrap || showFullDiskOnboarding || showAutomationOnboarding {
+            if showToolBootstrap || showAutomationOnboarding {
                 didScheduleGitHubStarPrompt = false
                 scheduleGitHubStarPromptIfNeeded(after: 1.5)
                 return

@@ -168,7 +168,7 @@
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>MiMiNavigator needs access to network volumes when you browse, copy, move, or compare files on mounted shares.</string>
 	<key>NSAppDataUsageDescription</key>
-	<string>MiMiNavigator may need access to application data folders only when you explicitly open or manage files there.</string>
+	<string>MiMiNavigator checks folder access at startup and needs permission to browse and manage protected application data.</string>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>MiMiNavigator needs access to your media library only when you explicitly open or manage files inside Music-related locations.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -192,3 +192,46 @@ final class WindowMaterialTests: XCTestCase {
         return (matches ? 1 : 0) + view.subviews.reduce(0) { $0 + backdrops(in: $1) }
     }
 }
+
+// MARK: - Startup access tests
+final class StartupAccessTests: XCTestCase {
+    // MARK: - Permission failures and unavailable locations
+    func testDeniedAndUnavailableFolders() {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let music = home.appendingPathComponent("Music")
+        let safari = home.appendingPathComponent("Library/Safari")
+        for code in [ENOENT, ENOTDIR, ETIMEDOUT, EIO, 0] {
+            XCTAssertEqual(StartupAccess.check(home: home, tabs: []) { _ in code },
+                           StartupAccess(diskDenied: false, foldersDenied: false))
+        }
+        let result = StartupAccess.check(home: home, tabs: []) { url in
+            if url.path == music.path { return EACCES }
+            if url.path == safari.path { return EPERM }
+            return 0
+        }
+        XCTAssertTrue(result.diskDenied)
+        XCTAssertTrue(result.foldersDenied)
+    }
+
+    // MARK: - Cloud accounts and restored tabs
+    func testCloudAndSavedFolders() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let account = home.appendingPathComponent("Library/CloudStorage/OneDrive-Work")
+        try fm.createDirectory(at: account, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: home) }
+        let folder = home.appendingPathComponent("Documents/Reports")
+        let remote = try XCTUnwrap(URL(string: "sftp://example.org/Reports"))
+        var paths = [String]()
+        let result = StartupAccess.check(home: home, tabs: [folder, folder, remote]) { url in
+            paths.append(url.path)
+            return url.lastPathComponent == account.lastPathComponent ? EPERM : 0
+        }
+        XCTAssertFalse(result.diskDenied)
+        XCTAssertTrue(result.foldersDenied)
+        XCTAssertEqual(paths.filter { $0 == folder.path }.count, 1)
+        XCTAssertFalse(paths.contains(remote.path))
+        XCTAssertEqual(StartupAccess.directoryError(account), 0)
+        XCTAssertEqual(StartupAccess.directoryError(folder), ENOENT)
+    }
+}

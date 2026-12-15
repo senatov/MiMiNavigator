@@ -272,6 +272,14 @@ private static func loadPersistentState() -> PersistentState? {
         return frame
     }
 
+    // MARK: - Check saved locations before restoration filters inaccessible tabs
+    static func startupTabURLs() -> [URL] {
+        guard UserPreferences.shared.snapshot.tabsRestoreOnLaunch, let state = loadPersistentState() else { return [] }
+        return [state.leftTabs, state.rightTabs].compactMap { $0 }.flatMap { data in
+            (try? JSONDecoder().decode([TabItem].self, from: data))?.map(\.url) ?? []
+        }
+    }
+
     // MARK: - Restore Tabs
 
     static func restoreTabs(into state: AppState) {

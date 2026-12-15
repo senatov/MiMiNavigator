@@ -20,7 +20,10 @@ struct MiMiNavigatorApp: App {
     @State var dragDropManager = DragDropManager()
     @State var cntMenuCoord = CntMenuCoord.shared
     @State var showAutomationOnboarding = false
-    @State var showFullDiskOnboarding = false
+    @State var checkingAccess = false
+    @State var accessCheckDelayed = false
+    @State var startupAccess: StartupAccess?
+    @State var pendingFolderCheck = false
     @State var showToolBootstrap = false
     @State var toolBootstrap = InitialToolBootstrap()
     @State var showGitHubStarPrompt = false
