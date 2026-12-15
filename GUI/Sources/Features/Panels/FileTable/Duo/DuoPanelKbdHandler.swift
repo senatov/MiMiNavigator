@@ -279,7 +279,7 @@ final class DuoFilePanelKeyboardHandler {
             // ── Tabs ──
             case .newTab:
                 log.info("[KEY] → New Tab")
-                handleNewTab(appState: appState)
+                appState.openNewTab(on: appState.focusedPanel)
                 return nil
 
             case .closeTab:
@@ -334,35 +334,6 @@ final class DuoFilePanelKeyboardHandler {
     }
 
     // MARK: - Tab Helpers
-
-    /// Opens a new tab with the selected file/directory or current path
-    private func handleNewTab(appState: AppState) {
-        let panel = appState.focusedPanel
-        let selectedFile = panel == .left ? appState.selectedLeftFile : appState.selectedRightFile
-        let currentPath = appState.path(for: panel)
-
-        let targetURL: URL
-        if let file = selectedFile {
-            if file.isDirectory || file.isSymbolicDirectory {
-                targetURL = file.urlValue.resolvingSymlinksInPath()
-            } else if file.isBrowsableArchive {
-                // Browsable archive — open as virtual directory in new tab
-                log.info("[KEY] newTab on archive: '\(file.nameStr)'")
-                CntMenuCoord.shared.openFileInNewTab(file, panel: panel, appState: appState)
-                return
-            } else {
-                // Regular file — open containing directory
-                targetURL = file.urlValue.deletingLastPathComponent()
-            }
-        } else {
-            targetURL = URL(fileURLWithPath: currentPath)
-        }
-
-        let mgr = appState.tabManager(for: panel)
-        mgr.addTab(url: targetURL)
-        log.info("[KEY] newTab panel=\(panel) path='\(targetURL.path)'")
-        syncPanelToActiveTab(appState: appState)
-    }
 
     /// Closes the active tab on focused panel
     private func handleCloseTab(appState: AppState) {

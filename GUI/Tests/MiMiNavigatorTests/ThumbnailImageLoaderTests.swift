@@ -238,3 +238,101 @@ extension PanelResourceLifetimeTests {
         XCTAssertTrue(overlay.currentRows().contains { $0.id == files[1].id })
     }
 }
+
+// MARK: - New tab tests
+@MainActor
+final class NewTabTests: XCTestCase {
+    // MARK: - Home and list override the previous tab
+    func testBlankTabDefaultsOnBothSides() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let current = URL(fileURLWithPath: "/Users", isDirectory: true)
+        for side in [FavPanelSide.left, .right] {
+            let manager = TabManager(panelSide: side, initialURL: current)
+            let original = TabItem.directory(url: current, viewMode: .thumbnail)
+            manager.restoreTabs(from: try JSONEncoder().encode([original]))
+            let tab = manager.addBlankTab(currentFolder: current, preferences: NewTabPreferences(defaults: defaults))
+            XCTAssertEqual(tab.url, FileManager.default.homeDirectoryForCurrentUser)
+            XCTAssertEqual(tab.viewMode, .list)
+            XCTAssertFalse(manager.activeTabNeedsDirectoryMode)
+            XCTAssertEqual(manager.tabs.first?.viewMode, .thumbnail)
+        }
+    }
+
+    // MARK: - Explicit destinations retain their own behavior
+    func testConfiguredAndExplicitTabs() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: NewTabPreferences.currentFolderKey)
+        let current = URL(fileURLWithPath: "/Users", isDirectory: true)
+        let manager = TabManager(panelSide: .left, initialURL: current)
+        for mode in PanelViewMode.allCases {
+            defaults.set(mode.rawValue, forKey: NewTabPreferences.viewModeKey)
+            let tab = manager.addBlankTab(currentFolder: current, preferences: NewTabPreferences(defaults: defaults))
+            XCTAssertEqual(tab.url, current)
+            XCTAssertEqual(tab.viewMode, mode)
+            XCTAssertFalse(manager.activeTabNeedsDirectoryMode)
+            manager.closeActiveTab()
+        }
+        let target = FileManager.default.homeDirectoryForCurrentUser
+        XCTAssertEqual(manager.addTab(url: target).url, target)
+        XCTAssertTrue(manager.activeTabNeedsDirectoryMode)
+    }
+
+    // MARK: - Settings persistence
+    func testNewTabPickersInSettings() async throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let host = NSHostingView(rootView: NewTabSettingsGroup().defaultAppStorage(defaults).frame(width: 720))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 110), styleMask: .titled, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        // Rightmost segments in the folder and view rows.
+        try click(window, at: NSPoint(x: 420, y: 68))
+        try click(window, at: NSPoint(x: 470, y: 33))
+        try await Task.sleep(for: .milliseconds(100))
+        let preferences = NewTabPreferences(defaults: defaults)
+        XCTAssertTrue(preferences.useCurrentFolder)
+        XCTAssertEqual(preferences.viewMode, .tree)
+    }
+
+    // MARK: - Tab bar action
+    func testPlusButtonOpensConfiguredTabOnItsOwnPanel() async throws {
+        let state = AppState()
+        let manager = state.tabManager(for: .right)
+        let previous = manager.activeTabID
+        let preferences = NewTabPreferences()
+        let expected = preferences.useCurrentFolder ? state.url(for: .right) : FileManager.default.homeDirectoryForCurrentUser
+        let host = NSHostingView(rootView: TabBarView(panelSide: .right, font: .systemFont(ofSize: 12)).environment(state))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 50), styleMask: .titled, backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        let point = host.convert(NSPoint(x: host.bounds.maxX - 10, y: host.bounds.midY), to: nil)
+        try click(window, at: point)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNotEqual(manager.activeTabID, previous)
+        XCTAssertEqual(state.focusedPanel, .right)
+        XCTAssertEqual(manager.activeViewMode, preferences.viewMode)
+        XCTAssertEqual(manager.activeTab.url.path, expected.path)
+        XCTAssertEqual(state.url(for: .right).path, expected.path)
+    }
+
+    // MARK: - Click a visible control
+    private func click(_ window: NSWindow, at point: NSPoint) throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+            window.sendEvent(event)
+        }
+    }
+}

@@ -41,8 +41,7 @@ import Foundation
                 icon: "plus.square",
                 action: {
                     guard let appState = AppStateProvider.shared else { return }
-                    let panel = appState.focusedPanel
-                    _ = appState.tabManager(for: panel).addTab(url: appState.url(for: panel))
+                    appState.openNewTab(on: appState.focusedPanel)
                 },
                 hotKey: .newTab,
                 isEnabled: {

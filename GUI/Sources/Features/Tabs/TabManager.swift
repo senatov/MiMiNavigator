@@ -101,11 +101,17 @@
             log.debug("[TabManager] selectPreviousTab panel=\(panelSide) index=\(currentIndex)→\(prevIndex)")
         }
 
+        // MARK: - New tab defaults
+        func addBlankTab(currentFolder: URL, preferences: NewTabPreferences = NewTabPreferences()) -> TabItem {
+            let folder = preferences.useCurrentFolder ? currentFolder : FileManager.default.homeDirectoryForCurrentUser
+            return addTab(url: folder, initialMode: preferences.viewMode)
+        }
+
         // MARK: - Add Tab
 
         /// Open a new tab for the given path, inserted after active tab
         @discardableResult
-        func addTab(url: URL, archiveURL: URL? = nil) -> TabItem {
+        func addTab(url: URL, archiveURL: URL? = nil, initialMode: PanelViewMode? = nil) -> TabItem {
             let maxTabs = max(2, Int(UserPreferences.shared.snapshot.tabsMaxTabs))
             guard tabs.count < maxTabs else {
                 log.warning("[TabManager] addTab: maxTabs (\(maxTabs)) reached, ignoring")
@@ -116,7 +122,7 @@
             if let archiveURL {
                 newTab = TabItem.archive(extractedURL: url, archiveURL: archiveURL, viewMode: activeViewMode)
             } else {
-                newTab = TabItem.directory(url: url, viewMode: activeViewMode)
+                newTab = TabItem.directory(url: url, viewMode: initialMode ?? activeViewMode)
             }
 
             // Insert after active tab
@@ -124,7 +130,8 @@
             tabs.insert(newTab, at: insertIndex)
             activeTabIndex = insertIndex
             activeTabID = newTab.id
-            if archiveURL == nil { newDirectoryTabID = newTab.id }
+            // Only explicit directory targets should restore the folder's cached view.
+            if archiveURL == nil && initialMode == nil { newDirectoryTabID = newTab.id }
 
             log.info("[TabManager] addTab panel=\(panelSide) path='\(url.path)' index=\(insertIndex) total=\(tabs.count)")
             return newTab

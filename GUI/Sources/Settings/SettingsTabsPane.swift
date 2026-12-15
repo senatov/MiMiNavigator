@@ -36,6 +36,7 @@ struct SettingsTabsPane: View {
     var body: some View {
         let font = tabFont.font
         VStack(alignment: .leading, spacing: 16) {
+            NewTabSettingsGroup()
             SettingsGroupBox {
                 VStack(spacing: 0) {
                     SettingsRow(label: "Restore tabs:", help: "Reopen tabs from the last session on launch") {
@@ -166,5 +167,36 @@ private struct TabAppearancePreview: View {
     // MARK: - Preview Tab
     private func tab(_ title: String, selected: Bool) -> some View {
         TabFace(title: title, systemIcon: "folder", font: font, isSelected: selected, isFocused: focused)
+    }
+}
+
+// MARK: - New tab settings
+struct NewTabSettingsGroup: View {
+    @AppStorage(NewTabPreferences.currentFolderKey) private var useCurrentFolder = false
+    @AppStorage(NewTabPreferences.viewModeKey) private var viewMode: PanelViewMode = .list
+
+    var body: some View {
+        SettingsGroupBox {
+            VStack(spacing: 0) {
+                SettingsRow(label: "New tab folder:", help: "Choose where New Tab opens in either panel") {
+                    Picker("New tab folder", selection: $useCurrentFolder) {
+                        Text("Home Folder (~/)").tag(false)
+                        Text("Current Folder").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                Divider()
+                SettingsRow(label: "New tab view:", help: "Choose the starting view for new tabs") {
+                    Picker("New tab view", selection: $viewMode) {
+                        Text("List").tag(PanelViewMode.list)
+                        Text("Thumbnails").tag(PanelViewMode.thumbnail)
+                        Text("Tree").tag(PanelViewMode.tree)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+            }
+        }
     }
 }

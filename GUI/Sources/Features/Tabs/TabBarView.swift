@@ -144,13 +144,9 @@ struct TabBarView: View {
         syncToActiveTab()
     }
 
+    // MARK: - New tab
     private func handleAddTab() {
-        let mgr = tabManager
-        appState.focusedPanel = panelSide
-        let url = appState.url(for: panelSide)
-        log.info("[TabBarView] addTab panel=\(panelSide) path='\(url.path)'")
-        _ = mgr.addTab(url: url)
-        syncToActiveTab()
+        appState.openNewTab(on: panelSide)
     }
 
     private func handleSelectPrevious() {
