@@ -93,7 +93,7 @@ struct ExpandableSegmentButton: View {
             .truncationMode(.middle)
             .padding(.vertical, isHovered ? 7 : 3)
             .padding(.horizontal, isHovered ? 14 : 4)
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize()
             .background { raisedSurface.opacity(isHovered ? 1 : 0) }
             .padding(.horizontal, isHovered ? 3 : 0)
             .zIndex(isHovered ? 1_000 : 0)

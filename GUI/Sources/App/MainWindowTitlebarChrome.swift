@@ -46,7 +46,7 @@ final class TitlebarChromeProbe: NSView {
     private var strokeColor = NSColor(WindowToolbarAppearanceDefaults.border)
     private var strokeWidth = CGFloat(WindowToolbarAppearanceDefaults.borderWidth)
     private var outline: TitlebarOutlineView?
-    private var resizeObserver: Any?
+    private var layoutObservation: NSKeyValueObservation?
 
     // MARK: - Configure
     func configure(background: NSColor, border: NSColor, width: CGFloat) {
@@ -75,11 +75,7 @@ final class TitlebarChromeProbe: NSView {
             let newOutline = TitlebarOutlineView(frame: .zero)
             frameView.addSubview(newOutline, positioned: .above, relativeTo: nil)
             outline = newOutline
-            resizeObserver = NotificationCenter.default.addObserver(
-                forName: NSWindow.didResizeNotification,
-                object: window,
-                queue: .main
-            ) { [weak self] _ in
+            layoutObservation = window.observe(\.contentLayoutRect) { [weak self] _, _ in
                 Task { @MainActor [weak self] in self?.layoutOutline() }
             }
         }
@@ -91,17 +87,17 @@ final class TitlebarChromeProbe: NSView {
     // MARK: - Layout Outline
     private func layoutOutline() {
         guard let window, let frameView = window.contentView?.superview, let outline else { return }
-        let titlebarHeight = max(40, window.frame.height - window.contentLayoutRect.maxY)
+        let content = window.contentLayoutRect
+        let titlebarHeight = frameView.bounds.height - content.maxY
+        outline.isHidden = content.isEmpty || titlebarHeight <= strokeWidth
+        guard !outline.isHidden else { return }
         let y = frameView.isFlipped ? 0 : frameView.bounds.height - titlebarHeight
         outline.frame = NSRect(x: 0, y: y, width: frameView.bounds.width, height: titlebarHeight)
     }
 
     // MARK: - Remove Chrome
     func removeChrome() {
-        if let resizeObserver {
-            NotificationCenter.default.removeObserver(resizeObserver)
-            self.resizeObserver = nil
-        }
+        layoutObservation = nil
         outline?.removeFromSuperview()
         outline = nil
     }

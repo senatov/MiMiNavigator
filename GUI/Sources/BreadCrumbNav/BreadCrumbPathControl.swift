@@ -58,7 +58,8 @@ struct BreadCrumbPathControl: View {
         BreadCrumbView(selectedSide: panelSide)
             .environment(appState)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clipped()
+            // Keep long paths out of adjacent controls while allowing the raised button to overflow.
+            .mask { Rectangle().padding(.vertical, -32) }
     }
 
     private var ellipsisSection: some View {
