@@ -44,17 +44,6 @@ import FileModelKit
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    // MARK: - Programs
-    static func programs(_ urls: [URL]) async {
-        while true {
-            let lines = await Task.detached {
-                FileOperationDiagnostics.programs(urls)
-            }.value
-            let details = lines?.joined(separator: "\n") ?? "Could not read open files. The query failed or timed out."
-            if !report("Programs Using Selection", details.isEmpty ? "No visible open handles found." : details, action: "Refresh") { return }
-        }
-    }
-
     // MARK: - Refresh
     static func refresh(_ state: AppState) async {
         for side in [FavPanelSide.left, .right] {
@@ -116,6 +105,79 @@ struct TagCommands: View {
             }.value
             await FileTools.refresh(state)
             if !failures.isEmpty { _ = FileTools.report("Tag Update Failed", failures.joined(separator: "\n")) }
+        }
+    }
+}
+
+// MARK: - ProgramsCommand
+struct ProgramsCommand: View {
+    let urls: [URL]
+    let title: String
+
+    var body: some View {
+        Button(contextTitle: title, systemImage: "wrench.and.screwdriver") {
+            DispatchQueue.main.async { showReport() }
+        }
+    }
+
+    // MARK: - Present after AppKit finishes tracking the menu
+    private func showReport() {
+        guard let parent = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main-AppWindow") == true }) ?? NSApp.mainWindow,
+              parent.attachedSheet == nil else { return }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 472, height: 296), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = String(title.dropLast())
+        window.contentViewController = NSHostingController(rootView: OpenProgramsView(urls: urls) { [weak window] in
+            if let window { window.sheetParent?.endSheet(window) }
+        })
+        log.debug("[FileOps] presenting open programs for \(urls.count) items")
+        parent.beginSheet(window)
+    }
+}
+
+// MARK: - OpenProgramsView
+struct OpenProgramsView: View {
+    let urls: [URL]
+    let close: () -> Void
+    @State private var details = ""
+    @State private var loading = true
+    @State private var revision = 0
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(urls.count == 1 ? urls[0].path : "\(urls.count) selected items")
+                .lineLimit(1).truncationMode(.middle).font(.headline)
+            ScrollView {
+                Text(details).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Button("Refresh") {
+                    loading = true
+                    revision += 1
+                }.disabled(loading)
+                if loading {
+                    ProgressView().controlSize(.small)
+                    Text("Checking open files…").foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Close", action: close).keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 472, height: 296)
+        .task(id: revision) {
+            let selection = urls
+            let lines = await Task.detached(priority: .userInitiated) {
+                FileOperationDiagnostics.programs(selection)
+            }.value
+            guard !Task.isCancelled else { return }
+            if let lines {
+                details = lines.isEmpty ? "No visible open handles found." : lines.joined(separator: "\n")
+            } else {
+                details = "Could not read open files. The query failed or timed out."
+            }
+            log.debug("[FileOps] open programs finished: \(lines?.count ?? -1) processes")
+            loading = false
         }
     }
 }

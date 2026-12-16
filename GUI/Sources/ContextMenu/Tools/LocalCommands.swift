@@ -28,11 +28,13 @@ struct LocalCommands: View {
         }
         TagCommands(files: files, panel: panel)
         ArchiveCommands(files: files, panel: panel, directory: directory)
-        Menu(contextTitle: "Tools", systemImage: "wrench.and.screwdriver") {
-            Button(files.count > 1 ? "Programs Using Selection…" : first.isDirectory ? "Programs Using This Folder…" : "Programs Using This File…") { Task { await FileTools.programs(urls) } }
-            if files.count == 1 && first.isDirectory {
+        if files.count == 1 && first.isDirectory {
+            Menu(contextTitle: "Tools", systemImage: "wrench.and.screwdriver") {
+                ProgramsCommand(urls: urls, title: "Programs Using This Folder…")
                 FolderAnalysis(directory: first.urlValue)
             }
+        } else {
+            ProgramsCommand(urls: urls, title: files.count == 1 ? "Programs Using This File…" : "Programs Using Selection…")
         }
     }
 }

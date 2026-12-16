@@ -223,15 +223,15 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
         flags: [FSEventStreamEventFlags],
         watchedPath: String
     ) -> (paths: [String], flags: [FSEventStreamEventFlags]) {
-        if Self.isIgnoredApplicationPath(watchedPath) {
-            return (paths, flags)
+        let browsingApplicationFiles = Self.isIgnoredApplicationPath(watchedPath)
+        let ignored = zip(paths, flags).map { path, flag in
+            Self.isLogWrite(path, flag) || (!browsingApplicationFiles && Self.isIgnoredApplicationPath(path))
         }
-        let pairs = zip(paths, flags)
-        let containsIgnoredPath = pairs.contains { path, _ in Self.isIgnoredApplicationPath(path) }
+        let containsIgnoredPath = ignored.contains(true)
         var relevantPaths: [String] = []
         var relevantFlags: [FSEventStreamEventFlags] = []
-        for (path, flag) in zip(paths, flags) {
-            if Self.isIgnoredApplicationPath(path) { continue }
+        for (index, (path, flag)) in zip(paths, flags).enumerated() {
+            if ignored[index] { continue }
             if containsIgnoredPath && normalizedPath(path) == watchedPath { continue }
             relevantPaths.append(path)
             relevantFlags.append(flag)
@@ -239,6 +239,17 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
         return (relevantPaths, relevantFlags)
     }
 
+    private static let logPaths = Set(AppLogger.protectedLogFileURLs.map(\.path) + [
+        AppLogger.tmpLogFileURL.path, "/private/tmp/" + AppLogger.tmpLogFileURL.lastPathComponent
+    ])
+
+    // MARK: - Break the feedback loop between log writes and panel refresh logging
+    private static func isLogWrite(_ path: String, _ flags: FSEventStreamEventFlags) -> Bool {
+        // An append may arrive as Created | Modified even for an existing file.
+        return flags & FSEventStreamEventFlags(kFSEventStreamEventFlagItemModified) != 0 && logPaths.contains(path)
+    }
+
+    // MARK: - Application directories
     private static func isIgnoredApplicationPath(_ path: String) -> Bool {
         let normalized = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
         return ignoredApplicationRoots.contains { normalized == $0 || normalized.hasPrefix($0 + "/") }

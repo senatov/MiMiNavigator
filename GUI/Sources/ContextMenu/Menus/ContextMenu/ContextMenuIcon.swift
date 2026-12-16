@@ -15,7 +15,8 @@ enum ContextMenuIcon {
         let ink = quick && name == "wrench" ? NSColor.systemTeal : color(for: name)
         // A non-template drawing keeps AppKit from replacing the palette with menu text color.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
-            let scale = min(1, bounds.width / glyph.size.width, bounds.height / glyph.size.height)
+            let drawingArea = quick ? bounds.insetBy(dx: 2, dy: 2) : bounds
+            let scale = min(1, drawingArea.width / glyph.size.width, drawingArea.height / glyph.size.height)
             let size = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
             let rect = NSRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
             glyph.draw(in: rect)

@@ -325,6 +325,23 @@ final class FSEventsContinuityTests: XCTestCase {
         XCTAssertFalse(FSEventsDirectoryWatcher.entryExists(at: link.path))
     }
 
+    // MARK: - Live log feedback
+    func testLogWritesDoNotRepublishTemporaryDirectory() {
+        let watcher = FSEventsDirectoryWatcher { _ in }
+        let changed = FSEventStreamEventFlags(kFSEventStreamEventFlagItemModified)
+        let renamed = FSEventStreamEventFlags(kFSEventStreamEventFlagItemRenamed)
+        for folder in ["/tmp", "/private/tmp"] {
+            let log = folder + "/MiMiNavigator.log"
+            let neighbor = folder + "/other.log"
+            let append = changed | FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated)
+            XCTAssertTrue(watcher.filteredEvents(paths: [log], flags: [append], watchedPath: folder).paths.isEmpty)
+            let batch = watcher.filteredEvents(paths: [folder, log, neighbor], flags: [changed, changed, changed], watchedPath: folder)
+            XCTAssertEqual(batch.paths, [neighbor])
+            XCTAssertEqual(batch.flags, [changed])
+            XCTAssertEqual(watcher.filteredEvents(paths: [log], flags: [renamed], watchedPath: folder).paths, [log])
+        }
+    }
+
     // MARK: - Watched Application Directory
     func testApplicationEventsRemainVisibleWhenBrowsingTheirDirectory() {
         let home = FileManager.default.homeDirectoryForCurrentUser
