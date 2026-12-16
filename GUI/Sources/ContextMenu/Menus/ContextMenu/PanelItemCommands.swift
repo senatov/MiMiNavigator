@@ -8,6 +8,7 @@ struct PanelItemCommands: View {
     let files: [CustomFile]
     let clicked: CustomFile
     let panel: FavPanelSide
+    var compact = false
     private var other: FavPanelSide { panel == .left ? .right : .left }
 
     var body: some View {
@@ -29,13 +30,15 @@ struct PanelItemCommands: View {
                 }
             }
         }
-        if files.count == 1 {
+        if files.count == 1 && !compact {
             Button(contextTitle: "Rename…", systemImage: "pencil") {
                 CntMenuCoord.shared.beginInlineRename(file: clicked, panel: panel, appState: state)
             }
-        } else if local && files.allSatisfy({ $0.urlValue.isFileURL && !$0.isParentEntry }) {
-            Button(contextTitle: "Multi-Rename…", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                MultiRenameCoordinator.shared.open(panel: panel, appState: state, selection: files)
+        } else if files.count > 1 && local && files.allSatisfy({ $0.urlValue.isFileURL && !$0.isParentEntry }) {
+            if !compact {
+                Button(contextTitle: "Multi-Rename…", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                    MultiRenameCoordinator.shared.open(panel: panel, appState: state, selection: files)
+                }
             }
             if files.allSatisfy({ $0.urlValue.deletingLastPathComponent().standardizedFileURL.path == source.standardizedFileURL.path }) {
                 Button(contextTitle: "New Folder with Selection…", systemImage: "folder.badge.plus") {

@@ -72,7 +72,7 @@ struct TagCommands: View {
     var body: some View {
         let counts = files.flatMap(\.finderTags).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
         let current = Set(counts.keys)
-        let tags = current.union(NSWorkspace.shared.fileLabels.filter { !$0.isEmpty }).sorted()
+        let tags = current.union(NSWorkspace.shared.fileLabels.dropFirst().filter { !$0.isEmpty }).sorted()
         Menu(contextTitle: "Finder Tags", systemImage: "tag") {
             ForEach(tags, id: \.self) { tag in
                 let count = counts[tag, default: 0]

@@ -64,6 +64,7 @@ struct FileContextMenu: View {
     let instanceID: Int
     let file: CustomFile
     let isOptionHeld: Bool
+    let compact: Bool
     let onAction: (FileAction) -> Void
 
     // Keep submenu data frozen for the lifetime of one context menu instance.
@@ -112,12 +113,13 @@ struct FileContextMenu: View {
         Self.isMediaFile(file)
     }
 
-    init(file: CustomFile, panelSide _: FavPanelSide, isOptionHeld: Bool = false, onAction: @escaping (FileAction) -> Void) {
+    init(file: CustomFile, panelSide _: FavPanelSide, isOptionHeld: Bool = false, compact: Bool = false, onAction: @escaping (FileAction) -> Void) {
         _ = Self.cacheObserver
         let instanceID = Self.makeNextDebugID()
         self.instanceID = instanceID
         self.file = file
         self.isOptionHeld = isOptionHeld
+        self.compact = compact
         self.onAction = onAction
         let apps = Self.loadOpenWithApps(for: file)
         openWithApps = apps

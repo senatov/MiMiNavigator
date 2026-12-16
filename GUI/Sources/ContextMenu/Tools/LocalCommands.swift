@@ -18,9 +18,13 @@ struct LocalCommands: View {
         ForEach([false, true], id: \.self) { move in
             TransferMenu(files: files, panel: panel, directory: directory, move: move)
         }
-        Menu(contextTitle: "Shelf (\(FileShelf.shared.urls.count))", systemImage: "tray.full") {
-            Button("Add to Shelf") { FileShelf.shared.add(urls) }
-            ShelfActions(panel: panel, directory: directory)
+        if FileShelf.shared.urls.isEmpty {
+            Button(contextTitle: "Add to Shelf", systemImage: "tray.and.arrow.down") { FileShelf.shared.add(urls) }
+        } else {
+            Menu(contextTitle: "Shelf (\(FileShelf.shared.urls.count))", systemImage: "tray.full") {
+                Button("Add to Shelf") { FileShelf.shared.add(urls) }
+                ShelfActions(panel: panel, directory: directory)
+            }
         }
         TagCommands(files: files, panel: panel)
         ArchiveCommands(files: files, panel: panel, directory: directory)
@@ -41,7 +45,7 @@ struct TransferMenu: View {
     let directory: URL
     let move: Bool
     var body: some View {
-        Menu(contextTitle: move ? "Move To" : "Copy To", systemImage: move ? "folder.badge.arrow.forward" : "doc.on.doc") {
+        Menu(contextTitle: move ? "Move To" : "Copy To", systemImage: move ? "arrowshape.turn.up.right" : "doc.on.doc") {
             Button("Choose Folder…") {
                 if let folder = FileTools.choose(directory) { transfer(folder) }
             }
@@ -110,26 +114,48 @@ struct QuickFileActions: View {
     let panel: FavPanelSide
     var body: some View {
         ControlGroup {
-            Button("Cut", systemImage: "scissors") { ClipboardManager.shared.cut(files: files, from: panel) }
-            Button("Copy", systemImage: "doc.on.doc") { ClipboardManager.shared.copy(files: files, from: panel) }
-            Button("Paste", systemImage: "doc.on.clipboard") {
+            Button(quick: "Cut", systemImage: "scissors") { ClipboardManager.shared.cut(files: files, from: panel) }
+                .help("Cut (⌘X)")
+            Button(quick: "Copy", systemImage: "doc.on.doc") { ClipboardManager.shared.copy(files: files, from: panel) }
+                .help("Copy (⌘C)")
+            Button(quick: "Paste", systemImage: "clipboard") {
                 Task { await CntMenuCoord.shared.performPaste(to: panel, appState: state) }
             }
+            .help("Paste (⌘V)")
             .disabled(!ClipboardManager.shared.hasContent)
-            Button("Rename", systemImage: "pencil") {
+            Button(quick: files.count == 1 ? "Rename" : "Multi-Rename…", systemImage: "pencil") {
                 if files.count == 1 {
                     CntMenuCoord.shared.beginInlineRename(file: files[0], panel: panel, appState: state)
                 } else {
                     MultiRenameCoordinator.shared.open(panel: panel, appState: state, selection: files)
                 }
             }
-            Button("Share", systemImage: "square.and.arrow.up") { CntMenuCoord.shared.share(files) }
-            Button("Get Info", systemImage: "info.circle") {
-                CntMenuCoord.shared.handleMultiSelectionAction(.getInfo, panel: panel, appState: state, selection: files)
-            }
-            Button("Move to Trash", systemImage: "trash") {
+            .help(files.count == 1 ? "Rename (F2)" : "Multi-Rename…")
+            Button(quick: "Share", systemImage: "square.and.arrow.up") { CntMenuCoord.shared.share(files) }
+                .help("Share")
+            Button(quick: "Move to Trash", systemImage: "trash") {
                 CntMenuCoord.shared.requestDelete(files: files, sourcePanel: panel, appState: state)
             }
-        }.controlGroupStyle(.compactMenu)
+            .help("Move to Trash (⌘⌫)")
+            Button(quick: "Get Info", systemImage: "wrench") {
+                GetInfoService.shared.showGetInfo(for: files.map(\.urlValue))
+            }
+            .help("Get Info (⌘I)")
+        }
+        .controlGroupStyle(.palette)
+    }
+}
+
+// MARK: - Quick action label
+extension Button where Label == SwiftUI.Label<Text, Image> {
+    @MainActor
+    init(quick title: String, systemImage: String, action: @escaping @MainActor () -> Void) {
+        self.init(action: action) {
+            SwiftUI.Label {
+                Text(title)
+            } icon: {
+                Image(nsImage: ContextMenuIcon.image(systemImage, quick: true)).renderingMode(.original)
+            }
+        }
     }
 }

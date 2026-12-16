@@ -47,7 +47,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 }
 // MARK: - SettingsGeneralPane
 struct SettingsGeneralPane: View {
-    @AppStorage("menu.quickBar") private var quickBar = false
+    @AppStorage("menu.quickBar") private var quickBar = true
 
     @State private var prefs = UserPreferences.shared
     @State private var selectedLanguage: AppLanguage = AppLanguage.current()
@@ -190,7 +190,7 @@ struct SettingsGeneralPane: View {
             SettingsGroupBox {
                 VStack(spacing: 0) {
                     SettingsRow(label: "Context menu:", help: "Show compact actions above the file menu") {
-                        Toggle("Quick Action Bar (experimental)", isOn: $quickBar).toggleStyle(.checkbox)
+                        Toggle("Quick Action Bar", isOn: $quickBar).toggleStyle(.checkbox)
                     }
                     Divider()
                     SettingsRow(label: "Hidden files:", help: "Show files and folders starting with dot (.)") {

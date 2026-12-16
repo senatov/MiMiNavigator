@@ -13,8 +13,6 @@ extension FileContextMenu {
     // MARK: - Menu Content
     @ViewBuilder
     var menuContent: some View {
-        moreFileOperationsMenu
-        Divider()
         menuButton(.open)
         if file.isAppBundle || file.isArchiveFile {
             menuButton(.browseContents)
@@ -25,15 +23,16 @@ extension FileContextMenu {
         archiveSourceIndicator
         mediaSection
         Divider()
+        moreFileOperationsMenu
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.openInNewTab)
             menuButton(.revealInFinder)
             menuButton(.console)
         }
-        PanelShareMenu(url: file.urlValue, includeMediaProvider: CloudflareR2ShareService.isMedia(file.urlValue)) {
+        PanelShareMenu(url: file.urlValue, linksOnly: compact, includeMediaProvider: CloudflareR2ShareService.isMedia(file.urlValue)) {
             performAction(.share)
         }
-        menuButton(.getInfo)
+        if !compact { menuButton(.getInfo) }
     }
 
     // MARK: - Media

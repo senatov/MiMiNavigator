@@ -6,12 +6,13 @@ enum ContextMenuIcon {
     private static var images: [String: NSImage] = [:]
 
     // MARK: - Original artwork for SwiftUI and AppKit
-    static func image(_ name: String) -> NSImage {
-        if let cached = images[name] { return cached }
+    static func image(_ name: String, quick: Bool = false) -> NSImage {
+        let key = quick ? "quick:" + name : name
+        if let cached = images[key] { return cached }
         let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)
             ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)!
-        let glyph = symbol.withSymbolConfiguration(.init(pointSize: 13, weight: .semibold)) ?? symbol
-        let ink = color(for: name)
+        let glyph = symbol.withSymbolConfiguration(.init(pointSize: quick ? 16 : 13, weight: quick ? .light : .semibold)) ?? symbol
+        let ink = quick && name == "wrench" ? NSColor.systemTeal : color(for: name)
         // A non-template drawing keeps AppKit from replacing the palette with menu text color.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
             let scale = min(1, bounds.width / glyph.size.width, bounds.height / glyph.size.height)
@@ -21,12 +22,13 @@ enum ContextMenuIcon {
             let dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             let solid = ink.usingColorSpace(.sRGB) ?? ink
             let tint = solid.blended(withFraction: dark ? 0.30 : 0.24, of: dark ? .white : .black) ?? solid
-            tint.setFill()
+            let muted = quick ? tint.blended(withFraction: 0.34, of: dark ? .lightGray : .darkGray) : nil
+            (muted ?? tint).setFill()
             bounds.fill(using: .sourceAtop)
             return true
         }
         image.isTemplate = false
-        images[name] = image
+        images[key] = image
         return image
     }
 
@@ -40,12 +42,12 @@ enum ContextMenuIcon {
         case "star.fill", "sparkles", "wand.and.stars", "folder.badge.plus": .systemYellow
         case "terminal", "apple.terminal.fill", "checkmark", "checkmark.square", "checklist",
              "plus.square", "doc.badge.plus", "network", "calendar.badge.plus", "externaldrive.badge.icloud": .systemGreen
-        case "arrowshape.turn.up.left.fill", "arrowshape.turn.up.right.fill", "arrow.right.doc.on.clipboard", "rectangle.split.2x1", "arrow.clockwise",
+        case "arrowshape.turn.up.right", "arrowshape.turn.up.left.fill", "arrowshape.turn.up.right.fill", "arrow.right.doc.on.clipboard", "rectangle.split.2x1", "arrow.clockwise",
              "arrow.left.arrow.right.square", "arrow.right", "person.2", "textformat.abc": .systemTeal
         case "link", "square.and.arrow.up", "antenna.radiowaves.left.and.right", "clock",
              "arrow.up.right.square", "plus.square.on.square", "text.bubble": .systemPurple
         case "mappin.and.ellipse", "film", "waveform", "calendar.badge.clock", "tag", "photo.fill", "arrow.up.arrow.down": .systemPink
-        case "doc.on.clipboard", "eye", "number", "curlybraces", "text.magnifyingglass", "text.alignleft",
+        case "clipboard", "doc.on.clipboard", "eye", "number", "curlybraces", "text.magnifyingglass", "text.alignleft",
              "arrow.triangle.2.circlepath", "chevron.left.forwardslash.chevron.right", "tablecells",
              "folder.badge.gearshape", "person", "arrow.left", "square.stack.3d.up": .systemIndigo
         case "folder.fill.badge.gearshape", "square.stack", "externaldrive", "internaldrive", "gearshape", "eye.slash",

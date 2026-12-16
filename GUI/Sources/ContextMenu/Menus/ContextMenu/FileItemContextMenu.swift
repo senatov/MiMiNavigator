@@ -12,6 +12,7 @@ import SwiftUI
 @MainActor
 struct FileItemContextMenu: View {
     @Environment(AppState.self) private var appState
+    @AppStorage("menu.quickBar") private var quickBar = true
     let file: CustomFile
     let panelSide: FavPanelSide
     var showsPhotoMetadataAction = true
@@ -21,15 +22,18 @@ struct FileItemContextMenu: View {
     var body: some View {
         let optionHeld = NSEvent.modifierFlags.contains(.option)
         let files = appState.filesForContextAction(clicked: file, on: panelSide)
-        if UserDefaults.standard.bool(forKey: "menu.quickBar"), !file.isParentEntry, !files.isEmpty,
-           !appState.isRemotePanel(panelSide), !appState.archiveState(for: panelSide).isInsideArchive {
+        let compact = quickBar && !file.isParentEntry && !files.isEmpty && appState.url(for: panelSide).isFileURL
+            && !appState.isRemotePanel(panelSide) && !appState.archiveState(for: panelSide).isInsideArchive
+            && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
+        if compact {
             QuickFileActions(files: files, panel: panelSide)
+            Divider()
         }
         if files.count > 1 {
             Text("\(files.count) items selected")
             Divider()
         }
-        if !file.isParentEntry {
+        if !compact && !file.isParentEntry {
             PanelItemCommands(files: files, clicked: file, panel: panelSide)
             Divider()
         }
@@ -37,22 +41,26 @@ struct FileItemContextMenu: View {
             MultiSelectionContextMenu(
                 markedCount: files.count,
                 panelSide: panelSide,
-                isOptionHeld: optionHeld
+                isOptionHeld: optionHeld, compact: compact
             ) { action in
                 log.debug("[ContextMenu] multi action=\(action.rawValue) panel=\(panelSide)")
                 CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState, selection: files)
             }
             BatchMediaConversionMenu(files: files, appState: appState)
         } else if isDirectory {
-            DirectoryContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld) { action in
+            DirectoryContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld, compact: compact) { action in
                 log.debug("[ContextMenu] directory action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleDirectoryAction(action, for: file, panel: panelSide, appState: appState)
             }
         } else {
-            FileContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld) { action in
+            FileContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld, compact: compact) { action in
                 log.debug("[ContextMenu] file action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }
+        }
+        if compact {
+            Divider()
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, compact: true)
         }
         if showsPhotoMetadataAction && !appState.archiveState(for: panelSide).isInsideArchive && files.contains(where: PhotoMetadataUpdate.supports) {
             Button(contextTitle: "Apply Photo Metadata", systemImage: "calendar.badge.clock") {

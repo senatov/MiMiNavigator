@@ -14,15 +14,19 @@ extension FileContextMenu {
     @ViewBuilder
     var moreFileOperationsMenu: some View {
         Menu {
-            menuButton(.cut)
-            menuButton(.copy)
+            if !compact {
+                menuButton(.cut)
+                menuButton(.copy)
+            }
             menuButton(.duplicate)
             Divider()
             menuButton(.createLink)
             menuButton(.compress)
             menuButton(.attributes)
-            Divider()
-            menuButton(.delete)
+            if !compact {
+                Divider()
+                menuButton(.delete)
+            }
         } label: {
             ContextMenuLabel("File Operations", systemImage: "square.stack")
         }

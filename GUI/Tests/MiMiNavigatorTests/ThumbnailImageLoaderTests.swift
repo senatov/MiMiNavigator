@@ -42,6 +42,16 @@ final class ContextMenuIconTests: XCTestCase {
         }
     }
 
+    // MARK: - Quick actions
+    func testQuickActionSymbolsKeepTheirOwnArtwork() {
+        for name in ["scissors", "doc.on.doc", "clipboard", "pencil", "square.and.arrow.up", "trash", "wrench", "arrowshape.turn.up.right"] {
+            XCTAssertNotNil(NSImage(systemSymbolName: name, accessibilityDescription: nil), name)
+            let quick = ContextMenuIcon.image(name, quick: true)
+            XCTAssertFalse(quick.isTemplate)
+            XCTAssertFalse(quick === ContextMenuIcon.image(name))
+        }
+    }
+
     // MARK: - Color separation in both appearances
     func testActionColorsSurviveDrawing() throws {
         for mode in [NSAppearance.Name.aqua, .darkAqua] {

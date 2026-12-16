@@ -14,6 +14,7 @@ struct MultiSelectionContextMenu: View {
     let markedCount: Int
     let panelSide: FavPanelSide
     let isOptionHeld: Bool
+    var compact = false
     let onAction: (MultiSelectionAction) -> Void
 
     @ViewBuilder
@@ -30,17 +31,19 @@ struct MultiSelectionContextMenu: View {
     }
 
     var body: some View {
-        moreSelectionOperationsMenu
+        if compact { menuButton(.attributes) } else { moreSelectionOperationsMenu }
         Divider()
         menuButton(.compress)
-        menuButton(.share)
+        if !compact { menuButton(.share) }
         Divider()
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.revealInFinder)
             menuButton(.console)
         }
-        Divider()
-        menuButton(.getInfo)
+        if !compact {
+            Divider()
+            menuButton(.getInfo)
+        }
     }
 
     // MARK: - Menu Button Builder

@@ -15,24 +15,24 @@ struct DirectoryContextMenu: View {
     let file: CustomFile
     let panelSide: FavPanelSide
     let isOptionHeld: Bool
+    var compact = false
     let onAction: (DirectoryAction) -> Void
     @State private var userFavorites = UserFavoritesStore.shared
 
     var body: some View {
-        moreFolderOperationsMenu
-        Divider()
         menuButton(.open)
         menuButton(.openInNewTab)
         menuButton(.openOnOtherPanel)
         menuButton(.viewLister)
         Divider()
+        moreFolderOperationsMenu
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.openInFinder)
             menuButton(.openInTerminal)
         }
         favoritesToggleButton
-        PanelShareMenu(url: file.urlValue) { onAction(.share) }
-        menuButton(.getInfo)
+        PanelShareMenu(url: file.urlValue, linksOnly: compact) { onAction(.share) }
+        if !compact { menuButton(.getInfo) }
     }
 
     // MARK: - Add / Remove Favorites toggle
@@ -101,14 +101,18 @@ struct DirectoryContextMenu: View {
     @ViewBuilder
     private var moreFolderOperationsMenu: some View {
         Menu {
-            menuButton(.cut)
-            menuButton(.copy)
+            if !compact {
+                menuButton(.cut)
+                menuButton(.copy)
+            }
             menuButton(.duplicate)
             Divider()
             menuButton(.createLink)
             menuButton(.compress)
-            Divider()
-            menuButton(.delete)
+            if !compact {
+                Divider()
+                menuButton(.delete)
+            }
         } label: {
             ContextMenuLabel("Folder Operations", systemImage: "folder.fill.badge.gearshape")
         }
