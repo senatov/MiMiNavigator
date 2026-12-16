@@ -21,7 +21,7 @@ final class MultiRenameCoordinator {
         open(panel: panel, appState: appState)
     }
 
-    func open(panel: FavPanelSide, appState: AppState, selection: [CustomFile]? = nil) {
+    func open(panel: FavPanelSide, appState: AppState, selection: [CustomFile]? = nil, selectionOnly: Bool = false) {
         WindowReplacement.close(window)
         window = nil
         viewModel = MultiRenameViewModel()
@@ -29,7 +29,7 @@ final class MultiRenameCoordinator {
         let selectedFiles = (selection ?? appState.filesForOperation(on: panel)).filter { !$0.isParentEntry }
         let allSources = allFiles.map { MultiRenameSource(url: $0.urlValue, isDirectory: $0.isDirectory) }
         let selectedSources = selectedFiles.map { MultiRenameSource(url: $0.urlValue, isDirectory: $0.isDirectory) }
-        viewModel.configure(allSources: allSources, selectedSources: selectedSources, panel: panel, appState: appState)
+        viewModel.configure(allSources: selectionOnly ? selectedSources : allSources, selectedSources: selectedSources, panel: panel, appState: appState)
         let hostingView = NSHostingView(rootView: MultiRenameWindowContent(viewModel: viewModel).frame(minWidth: 680, minHeight: 520))
         let panelWindow = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable, .utilityWindow], backing: .buffered, defer: false)
         panelWindow.contentView = hostingView

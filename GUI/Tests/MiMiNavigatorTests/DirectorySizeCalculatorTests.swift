@@ -4,6 +4,7 @@
 import Foundation
 import FileModelKit
 import Testing
+import XCTest
 @testable import MiMiNavigator
 
 // MARK: - Directory Size Calculator Tests
@@ -142,5 +143,129 @@ struct ScannerPublicationPreparationTests {
         let nested = DualDirectoryScanner.sanitizedPublishedFiles(from: [alpha, parent, beta, parent])
         #expect(flat.map(\.id) == [alpha.id, beta.id])
         #expect(nested.map(\.id) == [parent.id, alpha.id, beta.id])
+    }
+}
+
+// MARK: - LocalCommandsTests
+@MainActor final class LocalCommandsTests: XCTestCase {
+    private let fm = FileManager.default
+
+    // MARK: - Shelf
+    func testShelfPersistsUniquePathsAndLeavesOriginalsAlone() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = try fixture()
+        defer { try? fm.removeItem(at: root) }
+        let item = root.appendingPathComponent("a")
+        try Data([1]).write(to: item)
+        let shelf = FileShelf(defaults: defaults)
+        shelf.add([item, item])
+        let restored = FileShelf(defaults: defaults)
+        XCTAssertEqual(restored.urls.map(\.path), [item.standardizedFileURL.path])
+        restored.remove(Set(restored.urls))
+        XCTAssertTrue(FileShelf(defaults: defaults).urls.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: item), Data([1]))
+    }
+
+    // MARK: - Undo and redo
+    func testUndoRedoAndReplacedSource() async throws {
+        let root = try fixture()
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("original")
+        let current = root.appendingPathComponent("renamed")
+        try Data([1]).write(to: current)
+        let history = OperationHistory()
+        let step = OperationHistory.Step(current, source)
+        let action = try XCTUnwrap(history.register("Rename", [step]) {})
+        action.action()
+        while history.busy { await Task.yield() }
+        XCTAssertEqual(try Data(contentsOf: source), Data([1]))
+        XCTAssertFalse(action.isAvailable())
+        history.perform(redoing: true)
+        while history.busy { await Task.yield() }
+        XCTAssertEqual(try Data(contentsOf: current), Data([1]))
+        try fm.moveItem(at: current, to: root.appendingPathComponent("other"))
+        try Data([2]).write(to: current)
+        XCTAssertFalse(step.available)
+    }
+
+    // MARK: - Open file query
+    func testOpenFileQueryFindsCurrentProcess() async throws {
+        let root = try fixture()
+        defer { try? fm.removeItem(at: root) }
+        let url = root.appendingPathComponent("held")
+        try Data([1]).write(to: url)
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let lines = await Task.detached { FileOperationDiagnostics.programs([url]) }.value
+        XCTAssertTrue(try XCTUnwrap(lines).contains { $0.contains("(pid \(getpid()))") })
+    }
+
+    // MARK: - Background Tab
+    func testBackgroundTabKeepsActiveDirectory() throws {
+        let tabs = TabManager(panelSide: .left, initialURL: fm.homeDirectoryForCurrentUser)
+        let active = tabs.activeTabID
+        let tab = try XCTUnwrap(tabs.addTab(url: fm.temporaryDirectory, activate: false))
+        XCTAssertEqual(tabs.activeTabID, active)
+        XCTAssertEqual(tabs.activeTabIndex, 0)
+        tabs.selectTab(tab.id)
+        XCTAssertEqual(tabs.activeTabID, tab.id)
+    }
+
+    // MARK: - Flatten
+    func testFlattenSkipsPackagesHiddenFilesAndLinks() throws {
+        let root = try fixture()
+        defer { try? fm.removeItem(at: root) }
+        for directory in ["nested", ".hidden", "Sample.app"] {
+            let folder = root.appendingPathComponent(directory)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+            try Data([1]).write(to: folder.appendingPathComponent("test.txt"))
+        }
+        try Data([2]).write(to: root.appendingPathComponent("test.txt"))
+        try fm.createSymbolicLink(at: root.appendingPathComponent("nested/link"), withDestinationURL: root)
+        let plan = try FolderPlan(root, flatten: true)
+        XCTAssertEqual(plan.moves.map { $0.target.lastPathComponent }, ["test (2).txt"])
+        XCTAssertNil(plan.execute().error)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("test.txt")), Data([2]))
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("test (2).txt")), Data([1]))
+    }
+
+    // MARK: - Archive
+    func testSmartExtractionAndConflict() async throws {
+        let root = try fixture()
+        defer { try? fm.removeItem(at: root) }
+        XCTAssertEqual(ArchiveCommands.stem(root.appendingPathComponent("foo.tar.gz")), "foo")
+        let input = root.appendingPathComponent("input")
+        try fm.createDirectory(at: input, withIntermediateDirectories: false)
+        try Data([1]).write(to: input.appendingPathComponent("a"))
+        try Data([2]).write(to: input.appendingPathComponent("b"))
+        for single in [true, false] {
+            let archive = root.appendingPathComponent(single ? "single.zip" : "multiple.zip")
+            let process = Process()
+            process.currentDirectoryURL = single ? root : input
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+            process.arguments = ["-qr", archive.path] + (single ? ["input"] : ["a", "b"])
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+            let dest = root.appendingPathComponent(single ? "one" : "two")
+            try fm.createDirectory(at: dest, withIntermediateDirectories: false)
+            try await ArchiveManager.shared.unpack(archive, into: dest, mode: .smart)
+            let output = dest.appendingPathComponent(single ? "input/a" : "multiple/a")
+            XCTAssertEqual(try Data(contentsOf: output), Data([1]))
+            try Data([3]).write(to: output)
+            do {
+                try await ArchiveManager.shared.unpack(archive, into: dest, mode: .smart)
+                XCTFail("Existing destination must be preserved")
+            } catch { XCTAssertEqual(try Data(contentsOf: output), Data([3])) }
+        }
+    }
+
+    // MARK: - Fixture
+    private func fixture() throws -> URL {
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        return root
     }
 }

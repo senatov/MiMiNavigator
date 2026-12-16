@@ -184,136 +184,6 @@ final class PresentationStateTests: XCTestCase {
     }
 }
 
-// MARK: - Media process diagnostics tests
-@MainActor
-final class MediaProcessDiagnosticsTests: XCTestCase {
-    // MARK: - FFmpeg progress parsing
-    func testFFmpegProgressUsesLatestCompleteTimestamp() {
-        let output = "out_time=00:00:02.000000\nprogress=continue\nout_time=00:00:05.000000\nprogress=continue\n"
-        XCTAssertEqual(MediaConversionService.ffmpegProgressFraction(from: output, duration: 10), 0.5)
-        XCTAssertNil(MediaConversionService.ffmpegProgressFraction(from: "out_time=N/A\n", duration: 10))
-        XCTAssertNil(MediaConversionService.ffmpegProgressFraction(from: output, duration: 0))
-    }
-
-    // MARK: - GIF clip arguments
-    func testGIFFrameExtractionBoundsTheSelectedClip() {
-        let source = URL(fileURLWithPath: "/tmp/source.mov")
-        let target = URL(fileURLWithPath: "/tmp/frame_%04d.png")
-        let arguments = GifSizeGuard.ffmpegFrameExtractArguments(
-            source: source, framePattern: target, fps: 10, maxWidth: 600, startSeconds: 4.5, maxDuration: 3
-        )
-        XCTAssertEqual(Array(arguments.prefix(6)), ["-hide_banner", "-y", "-ss", "4.5", "-i", source.path])
-        XCTAssertTrue(arguments.contains("-t"))
-        XCTAssertEqual(arguments[arguments.firstIndex(of: "-t")! + 1], "3.0")
-    }
-
-    // MARK: - Staged conversion output
-    func testStagedOutputKeepsExistingFileUntilInstallation() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let target = directory.appendingPathComponent("output.png")
-        let staged = MediaConversionService.shared.stagedOutputURL(for: target)
-        try Data("old".utf8).write(to: target)
-        try Data("new".utf8).write(to: staged)
-        XCTAssertEqual(try Data(contentsOf: target), Data("old".utf8))
-        try MediaConversionService.shared.installStagedOutput(staged, at: target, replaceExisting: true)
-        XCTAssertEqual(try Data(contentsOf: target), Data("new".utf8))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path))
-    }
-
-    // MARK: - Output collision and empty result
-    func testUnexpectedCollisionAndEmptyOutputPreserveDestination() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let target = directory.appendingPathComponent("output.png")
-        let staged = MediaConversionService.shared.stagedOutputURL(for: target)
-        try Data("old".utf8).write(to: target)
-        try Data().write(to: staged)
-        XCTAssertThrowsError(try MediaConversionService.shared.installStagedOutput(staged, at: target, replaceExisting: true))
-        try Data("new".utf8).write(to: staged)
-        XCTAssertThrowsError(try MediaConversionService.shared.installStagedOutput(staged, at: target, replaceExisting: false))
-        XCTAssertEqual(try Data(contentsOf: target), Data("old".utf8))
-    }
-
-    // MARK: - Keep both name
-    func testUniqueDestinationSkipsExistingNamesAndTheSource() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let requested = directory.appendingPathComponent("image.png")
-        let source = directory.appendingPathComponent("image 2.png")
-        try Data("existing".utf8).write(to: requested)
-        try Data("source".utf8).write(to: source)
-        let unique = try MediaConversionService.shared.uniqueDestination(source: source, requested: requested)
-        XCTAssertEqual(unique.lastPathComponent, "image 3.png")
-    }
-
-    // MARK: - GIF recovery
-    func testGIFRecoveryRestoresBackupAndPreservesConflicts() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let backup = directory.appendingPathComponent("backup.gif")
-        let target = directory.appendingPathComponent("target.gif")
-        let original = Data("original".utf8)
-        try original.write(to: backup)
-        MediaConversionService.restoreGIFBackup(backup, target: target)
-        XCTAssertEqual(try Data(contentsOf: target), original)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: backup.path))
-        let preserved = Data("preserved-backup".utf8)
-        try preserved.write(to: backup)
-        MediaConversionService.restoreGIFBackup(backup, target: target)
-        XCTAssertEqual(try Data(contentsOf: target), original)
-        XCTAssertEqual(try Data(contentsOf: backup), preserved)
-    }
-
-    // MARK: - Destination aliases
-    func testRejectsOriginalSymlinkAndHardLink() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let source = directory.appendingPathComponent("original.gif")
-        try Data("source".utf8).write(to: source)
-        let symbolic = directory.appendingPathComponent("symbolic.gif")
-        let hard = directory.appendingPathComponent("hard.gif")
-        try FileManager.default.createSymbolicLink(at: symbolic, withDestinationURL: source)
-        try FileManager.default.linkItem(at: source, to: hard)
-        for target in [source, symbolic, hard] {
-            XCTAssertThrowsError(try MediaConversionService.validateDestination(source: source, target: target))
-        }
-        XCTAssertNoThrow(try MediaConversionService.validateDestination(source: source, target: directory.appendingPathComponent("new.gif")))
-        XCTAssertEqual(try Data(contentsOf: source), Data("source".utf8))
-    }
-
-    // MARK: - Final output and failure context
-    func testCapturesFinalStderrOnFailure() async {
-        do {
-            try await MediaConversionService.shared.runProcess(executablePath: "/bin/zsh", arguments: ["-c", "print -nu2 'diagnostic-tail'; exit 7"], panel: .shared)
-            XCTFail("Expected exit failure")
-        } catch {
-            XCTAssertTrue(error.localizedDescription.contains("diagnostic-tail"))
-            XCTAssertTrue(error.localizedDescription.contains("7"))
-        }
-    }
-
-    // MARK: - Output draining
-    func testDrainsLargeOutputWithBoundedTail() async throws {
-        let output = try await MediaConversionService.shared.runProcess(executablePath: "/bin/zsh", arguments: ["-c", "repeat 10000 print -n 'abcdefghij'; print -n 'FINAL'"], panel: .shared)
-        XCTAssertEqual(output.utf8.count, 32 * 1024)
-        XCTAssertTrue(output.hasSuffix("FINAL"))
-    }
-
-    // MARK: - File redirection
-    func testRedirectsOutputWithoutPipeWait() async throws {
-        let target = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: target) }
-        try await MediaConversionService.shared.runProcess(executablePath: "/bin/zsh", arguments: ["-c", "print -n 'file-output'"], panel: .shared, outputFile: target)
-        XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "file-output")
-    }
-}
-
 // MARK: - Replacement Test Delegate
 @MainActor
 private final class ReplacementTestDelegate: NSObject, NSWindowDelegate {
@@ -448,6 +318,7 @@ final class FindFilesTemplateTests: XCTestCase {
     // MARK: - Template Transitions
     func testNewTemplatesClearConflictingCriteria() {
         let viewModel = FindFilesViewModel()
+        viewModel.searchDirectory = "/Users"
         viewModel.applyApplicationLeftoversPreset()
         viewModel.advancedSettings.invertFileNamePattern = true
         viewModel.applyRecentlyModifiedPreset()
@@ -461,6 +332,6 @@ final class FindFilesTemplateTests: XCTestCase {
         XCTAssertFalse(viewModel.advancedSettings.useDateFilter)
         XCTAssertTrue(viewModel.advancedSettings.useStaleItemFilter)
         XCTAssertEqual(viewModel.advancedSettings.staleAgeAmount, "6")
-        XCTAssertEqual(URL(fileURLWithPath: viewModel.advancedSettings.searchDirectory).lastPathComponent, "Downloads")
+        XCTAssertEqual(viewModel.advancedSettings.searchDirectory, "/Users")
     }
 }

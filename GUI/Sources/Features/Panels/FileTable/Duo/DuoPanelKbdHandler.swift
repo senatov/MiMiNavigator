@@ -79,6 +79,7 @@ final class DuoFilePanelKeyboardHandler {
             return event
         }
 
+        if FileShelf.shared.presented == appState.focusedPanel { return event }
         let keyCode = event.keyCode
         let modifiers = event.modifierFlags
 
@@ -87,6 +88,14 @@ final class DuoFilePanelKeyboardHandler {
         // unmodified Up/Down bindings and won't match Shift+Arrow.
         let cleanMods = modifiers.intersection(.deviceIndependentFlagsMask)
             .subtracting([.function, .numericPad])
+        if keyCode == 0x06 && (cleanMods == .command || cleanMods == [.command, .shift]) {
+            let history = OperationHistory.shared
+            let redo = cleanMods.contains(.shift)
+            if !(redo ? history.redo : history.undo).isEmpty {
+                history.perform(redoing: redo)
+                return nil
+            }
+        }
         if keyCode == 0x23 && cleanMods == [.command, .shift] {
             log.info("[Preview] ⇧⌘P → Toggle Preview")
             onTogglePreview?()
@@ -320,7 +329,10 @@ final class DuoFilePanelKeyboardHandler {
                 return nil
 
             // ── Extended File Operations (not keyboard-driven yet) ──
-            case .packFiles, .unpackFiles, .compareContent, .syncDirectories:
+            case .unpackFiles:
+                ArchiveCommands.unpack(appState)
+                return nil
+            case .packFiles, .compareContent, .syncDirectories:
                 log.debug("[KEY] Action \(action.rawValue) not bound to keyboard handler")
                 return event
 

@@ -74,6 +74,11 @@ struct PanelsRowView: View {
             appState: appState
         )
         .id("panel-left")
+        .disabled(FileShelf.shared.presented == .left)
+        .accessibilityHidden(FileShelf.shared.presented == .left)
+        .overlay {
+            if FileShelf.shared.presented == .left { ShelfBrowser(panel: .left) }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             appState.focusedPanel = .left
@@ -93,6 +98,11 @@ struct PanelsRowView: View {
             appState: appState
         )
         .id("panel-right")
+        .disabled(FileShelf.shared.presented == .right)
+        .accessibilityHidden(FileShelf.shared.presented == .right)
+        .overlay {
+            if FileShelf.shared.presented == .right { ShelfBrowser(panel: .right) }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             appState.focusedPanel = .right

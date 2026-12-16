@@ -43,6 +43,9 @@ struct PanelItemCommands: View {
                 }
             }
         }
+        if local && !files.isEmpty && files.allSatisfy({ !$0.isParentEntry && $0.urlValue.isFileURL }) {
+            LocalCommands(files: files, panel: panel, directory: source)
+        }
         Menu(contextTitle: "Copy As", systemImage: "doc.on.clipboard") {
             Button(contextTitle: "Name", systemImage: "textformat") { copy { $0.lastPathComponent } }
             Button(contextTitle: "Name Without Extension", systemImage: "textformat.abc") { copy { $0.deletingPathExtension().lastPathComponent } }

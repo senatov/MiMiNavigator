@@ -106,31 +106,15 @@ enum FileOperationOutcomePresenter {
 
     static func moveUndo(from currentURLs: [URL], to originalURLs: [URL], refresh: @escaping () -> Void) -> UndoOperation? {
         guard currentURLs.count == originalURLs.count, !currentURLs.isEmpty else { return nil }
-        return UndoOperation(
-            isAvailable: {
-                zip(currentURLs, originalURLs).allSatisfy {
-                    FileManager.default.fileExists(atPath: $0.0.path) && !FileManager.default.fileExists(atPath: $0.1.path)
-                }
-            },
-            action: {
-                var restoredCount = 0
-                do {
-                    for (current, original) in zip(currentURLs, originalURLs) {
-                        try FileManager.default.moveItem(at: current, to: original)
-                        restoredCount += 1
-                    }
-                    refresh()
-                    log.info("[FileOps] undo restored \(currentURLs.count) item(s)")
-                } catch {
-                    if restoredCount > 0 { refresh() }
-                    let message = "Restored \(restoredCount) of \(currentURLs.count) item(s). \(error.localizedDescription)"
-                    log.error("[FileOps] undo failed: \(message)")
-                    InAppNoticeCenter.shared.showError(title: "Undo Failed", message: message)
-                }
-            }
-        )
+        let trashed = currentURLs.first?.pathComponents.contains(where: { $0 == ".Trash" || $0 == ".Trashes" }) == true
+        let renamed = currentURLs.first?.deletingLastPathComponent() == originalURLs.first?.deletingLastPathComponent()
+        let name = trashed ? "Move to Trash" : renamed ? "Rename" : "Move"
+        if !trashed { FileShelf.shared.relocate(Array(zip(originalURLs, currentURLs))) }
+        let steps = zip(currentURLs, originalURLs).map { OperationHistory.Step($0, $1) }
+        return OperationHistory.shared.register(name, steps, followsShelf: !trashed, refresh: refresh)
     }
 
+    // MARK: - Undo Copy
     static func copyUndo(progress: FileOpProgress, sources: [URL], refresh: @escaping () -> Void) -> UndoOperation? {
         guard !progress.replacedCopyDestination,
               sources.allSatisfy({ (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }) else { return nil }
@@ -139,30 +123,7 @@ enum FileOperationOutcomePresenter {
 
     // MARK: - Undo Copied URLs
     static func copyUndo(copiedURLs: [URL], refresh: @escaping () -> Void) -> UndoOperation? {
-        guard !copiedURLs.isEmpty else { return nil }
-        return UndoOperation(
-            isAvailable: {
-                copiedURLs.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
-            },
-            action: {
-                Task { @MainActor in
-                    var recycledCount = 0
-                    do {
-                        for copiedURL in copiedURLs {
-                            _ = try await FileRecycleService.recycle(copiedURL)
-                            recycledCount += 1
-                        }
-                        refresh()
-                        log.info("[FileOps] undo removed \(copiedURLs.count) copied item(s)")
-                    } catch {
-                        if recycledCount > 0 { refresh() }
-                        let message = "Removed \(recycledCount) of \(copiedURLs.count) copied item(s). \(error.localizedDescription)"
-                        log.error("[FileOps] undo failed: \(message)")
-                        InAppNoticeCenter.shared.showError(title: "Undo Failed", message: message)
-                    }
-                }
-            }
-        )
+        OperationHistory.shared.register("Copy", copiedURLs.map { OperationHistory.Step($0, nil) }, followsShelf: false, refresh: refresh)
     }
 
     // MARK: - Failure

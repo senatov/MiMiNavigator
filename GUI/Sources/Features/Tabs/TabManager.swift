@@ -115,7 +115,7 @@
 
         /// Open a new tab for the given path, inserted after active tab
         @discardableResult
-        func addTab(url: URL, archiveURL: URL? = nil, initialMode: PanelViewMode? = nil) -> TabItem? {
+        func addTab(url: URL, archiveURL: URL? = nil, initialMode: PanelViewMode? = nil, activate: Bool = true) -> TabItem? {
             guard canAddTab else { return nil }
 
             let newTab: TabItem
@@ -128,6 +128,7 @@
             // Insert after active tab
             let insertIndex = activeTabIndex + 1
             tabs.insert(newTab, at: insertIndex)
+            guard activate else { return newTab }
             activeTabIndex = insertIndex
             activeTabID = newTab.id
             // Only explicit directory targets should restore the folder's cached view.

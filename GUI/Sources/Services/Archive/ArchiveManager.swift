@@ -153,6 +153,31 @@ actor ArchiveManager {
         return format
     }
 
+    // MARK: - Unpack
+    func unpack(_ url: URL, into target: URL, mode: ExtractionMode,
+                onProgress: ArchiveExtractor.ProgressLine? = nil, processHandle: ActiveArchiveProcess? = nil) async throws {
+        let format = try detectFormat(for: url)
+        let stage = target.appendingPathComponent(".mimi-" + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: stage) }
+        try await extractWithPasswordFlow(archiveURL: url, format: format, to: stage, explicitPassword: nil, onProgress: onProgress, processHandle: processHandle)
+        let children = try fm.contentsOfDirectory(at: stage, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        let roots = children.filter { !["__MACOSX", ".DS_Store"].contains($0.lastPathComponent) }
+        let root = try roots.first?.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        let single = roots.count == 1 && root?.isDirectory == true && root?.isSymbolicLink != true
+        if mode == .separate || (mode == .smart && !single) {
+            try fm.moveItem(at: stage, to: target.appendingPathComponent(ArchiveCommands.stem(url)))
+            return
+        }
+        let moves = (mode == .smart ? roots : children).map { ($0, target.appendingPathComponent($0.lastPathComponent)) }
+        for (_, destination) in moves where fm.fileExists(atPath: destination.path) {
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
+        }
+        for (source, destination) in moves {
+            try fm.moveItem(at: source, to: destination)
+        }
+    }
+
     // MARK: - Open
 
     func openArchive(

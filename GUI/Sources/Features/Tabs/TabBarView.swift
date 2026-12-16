@@ -55,6 +55,7 @@ struct TabBarView: View {
                     onDuplicate: { handleDuplicate(tab) }
                 )
             }
+            ShelfTab(panel: panelSide)
             addTabButton
         }
     }
@@ -104,6 +105,7 @@ struct TabBarView: View {
 
     private func handleTabSelect(_ tab: TabItem) {
         appState.focusedPanel = panelSide
+        if FileShelf.shared.presented == panelSide { FileShelf.shared.presented = nil }
         guard tab.id != tabManager.activeTabID else { return }
         log.info("[TabBarView] selectTab panel=\(panelSide) tab='\(tab.displayName)'")
         appState.changeTab(on: panelSide) { $0.selectTab(tab.id) }

@@ -50,9 +50,10 @@ import Foundation
             MenuItem(
                 title: "Unpack…",
                 icon: "archivebox.fill",
-                action: stub("Unpack…"),
-                hotKey: .unpackFiles,
-                isEnabled: { false }
+                action: {
+                    if let state = AppStateProvider.shared { ArchiveCommands.unpack(state) }
+                },
+                hotKey: .unpackFiles
             ),
             MenuItem(
                 title: "Test Archive(s)",

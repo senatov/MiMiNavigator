@@ -21,6 +21,10 @@ struct FileItemContextMenu: View {
     var body: some View {
         let optionHeld = NSEvent.modifierFlags.contains(.option)
         let files = appState.filesForContextAction(clicked: file, on: panelSide)
+        if UserDefaults.standard.bool(forKey: "menu.quickBar"), !file.isParentEntry, !files.isEmpty,
+           !appState.isRemotePanel(panelSide), !appState.archiveState(for: panelSide).isInsideArchive {
+            QuickFileActions(files: files, panel: panelSide)
+        }
         if files.count > 1 {
             Text("\(files.count) items selected")
             Divider()

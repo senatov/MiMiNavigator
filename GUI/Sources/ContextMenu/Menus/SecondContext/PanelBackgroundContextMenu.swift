@@ -36,6 +36,7 @@ struct PanelBackgroundContextMenu: View {
             menuButton(.newFile)
             menuButton(.paste)
             PasteSpecialMenu(panel: panelSide, directory: currentPath)
+            FolderTools(panel: panelSide, directory: currentPath)
             menuButton(.copyAsPathname)
             Divider()
             if currentPath.path != "/" { menuButton(.goUp) }

@@ -37,7 +37,7 @@ enum FileOperationDiagnostics {
 
         let lockingProcesses = lockingProcessDescriptions(for: source)
         if !lockingProcesses.isEmpty {
-            lines.append("Locked by: \(lockingProcesses.joined(separator: ", "))")
+            lines.append("Open in: \(lockingProcesses.joined(separator: ", "))")
         }
 
         return FileOperationDiagnosticInfo(
@@ -78,7 +78,7 @@ enum FileOperationDiagnostics {
 
         let lockingProcesses = lockingProcessDescriptions(for: source)
         if !lockingProcesses.isEmpty {
-            lines.append("Locked by: \(lockingProcesses.joined(separator: ", "))")
+            lines.append("Open in: \(lockingProcesses.joined(separator: ", "))")
         }
 
         return FileOperationDiagnosticInfo(
@@ -176,26 +176,38 @@ enum FileOperationDiagnostics {
     }
 
     private static func lockingProcessDescriptions(for url: URL) -> [String] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        Array((programs([url]) ?? []).prefix(5))
+    }
 
+    // MARK: - Programs
+    nonisolated static func programs(_ urls: [URL]) -> [String]? {
+        guard !urls.isEmpty else { return [] }
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
-        process.arguments = ["-Fpc", "--", url.path]
-        process.standardOutput = output
-        process.standardError = Pipe()
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return []
+        var arguments = ["-Fpc", "-nP"]
+        var files: [String] = []
+        for url in urls {
+            var directory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &directory), directory.boolValue {
+                arguments += ["+d", url.path]
+            } else {
+                files.append(url.path)
+            }
         }
-
-        guard process.terminationStatus == 0 || process.terminationStatus == 1 else { return [] }
+        process.arguments = arguments + (files.isEmpty ? [] : ["--"] + files)
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let timeout = DispatchWorkItem {
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 6, execute: timeout)
+        defer { timeout.cancel() }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        guard let text = String(data: data, encoding: .utf8), !text.isEmpty else { return [] }
-
+        process.waitUntilExit()
+        guard process.terminationReason == .exit, process.terminationStatus <= 1 else { return nil }
+        let text = String(decoding: data, as: UTF8.self)
         var pid: String?
         var command: String?
         var results: [String] = []
@@ -218,6 +230,6 @@ enum FileOperationDiagnostics {
             }
         }
 
-        return Array(NSOrderedSet(array: results).array as? [String] ?? []).prefix(5).map { $0 }
+        return Array(Set(results)).sorted()
     }
 }
