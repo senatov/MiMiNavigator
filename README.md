@@ -210,7 +210,13 @@ MiMiNavigator remains a filesystem browser. Its narrow Google Drive and Dropbox 
 
 MiMiNavigator uses a **Total Commander/Norton Commander** shortcut layout by default. Globally reserved macOS combinations remain unassigned, and attempts to record them show a warning without changing the current shortcut. Function keys are displayed as `F2`, `F4`, and so on even when the physical keyboard requires `Fn`. See [Keyboard shortcuts](GUI/Docs/Keyboard_Shortcuts.md).
 
+### Local file actions
+
+Right-click a local file to use the quick action row. Choose **Add to Shelf** in several directories to collect a batch for copying or moving. **Programs Using This File…** opens a separate sheet with a refresh action.
+
 ## Build from source
+
+For [v0.9.3.0](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.3.0), check out the matching tag before opening Xcode. The eleven public binary packages use MiMiKits revision `24ceab1`.
 
 MiMiNavigator downloads the compiled MiMiKits libraries through Swift Package
 Manager. Contributors do not need access to their private implementation sources.

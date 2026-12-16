@@ -1,3 +1,25 @@
+# MiMiNavigator v0.9.3.0
+
+Right-click a file to collect it on the Shelf, edit its attributes or see which programs have it open.
+
+## Added
+
+- Collect files from several folders with Add to Shelf, then copy or move them together.
+- Edit file attributes for one file or a selection. Apply Finder tags and check which programs have files open from the context menu.
+- Choose window materials and adjust the background tint in General settings.
+
+## Changed
+
+- The local context menu puts common actions in a compact top row. Smaller icons keep their full click targets.
+- New tabs open at Home in List view by default. Restoring tabs checks disk and folder access first.
+- Archive extraction stages files before placing them in the destination to avoid overwriting existing items.
+
+## Fixed
+
+- Programs Using This File opens directly in a single sheet. Refreshing the results keeps the sheet open. Watching the temporary folder no longer triggers repeated refreshes from the app’s own logs.
+- The window border follows the toolbar as it appears and resizes. Hovering over a folder in the path now shows the whole raised button and its shadow.
+- File panels follow tab changes more reliably. Date sorting respects the minute displayed in the panel.
+
 # MiMiNavigator v0.9.2.9
 
 Check the destination before you drop a file. The folder under the pointer stands out without shifting the list.

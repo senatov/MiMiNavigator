@@ -2,12 +2,12 @@
 
 ## Status
 
-MiMiNavigator v0.9.2.9 uses eleven static Apple silicon XCFrameworks built with
-Swift 6.4.4 from MiMiKits revision `1107f76`. The [public binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-b5d8f8c4ef6b6b41)
-includes the archives, build metadata and redistribution license. On December 14,
-2026, the app built from an isolated checkout without private package sources.
-All eleven public ZIPs downloaded without authentication and matched the SHA-256
-checksums in the SwiftPM manifests.
+MiMiNavigator [v0.9.3.0](https://github.com/senatov/MiMiNavigator/tree/v0.9.3.0) uses eleven static Apple silicon XCFrameworks built with
+Swift 6.4.4 from MiMiKits revision `24ceab17f9521dde19c188530bf797ef3d380f63`.
+The [binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-2b95bcf6e1432039)
+includes the archives, build metadata and redistribution license. On December 16,
+2026, all eleven archives downloaded anonymously and matched the SHA-256 checksums
+in the public SwiftPM manifests. Both revision files now point to the same commit.
 
 Current builds require macOS 27 or later and Xcode 27 with Swift 6.4.
 [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2)
