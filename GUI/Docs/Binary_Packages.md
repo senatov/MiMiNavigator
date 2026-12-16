@@ -7,7 +7,8 @@ Swift 6.4.4 from MiMiKits revision `24ceab17f9521dde19c188530bf797ef3d380f63`.
 The [binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-2b95bcf6e1432039)
 includes the archives, build metadata and redistribution license. On December 16,
 2026, all eleven archives downloaded anonymously and matched the SHA-256 checksums
-in the public SwiftPM manifests. Both revision files now point to the same commit.
+in the public SwiftPM manifests. The release resolver also completed in a fresh
+checkout without the private sources. Both revision files point to the same commit.
 
 Current builds require macOS 27 or later and Xcode 27 with Swift 6.4.
 [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2)
@@ -34,6 +35,11 @@ release. Run `zsh Scripts/rebuild_private_kits.zsh` to refresh them.
 With a private checkout, `Scripts/build_debug.zsh` also uses the pinned archives.
 Opening the main project directly in Xcode still uses the public manifests.
 Publishing a DMG does not publish new library archives or change those manifests.
+
+During package resolution the release script sets `core.fsmonitor=false` for
+its Git subprocesses. A detached monitor can keep SwiftPM output pipes open
+after Git exits, leaving Xcode waiting at “Resolve Package Graph”. The override
+expires when the resolver returns and leaves the developer’s Git settings intact.
 
 ## Module ownership
 
