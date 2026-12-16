@@ -1,4 +1,5 @@
 import AppKit
+import FileModelKit
 import Foundation
 import FindFilesKit
 import XCTest
@@ -333,5 +334,43 @@ final class FindFilesTemplateTests: XCTestCase {
         XCTAssertTrue(viewModel.advancedSettings.useStaleItemFilter)
         XCTAssertEqual(viewModel.advancedSettings.staleAgeAmount, "6")
         XCTAssertEqual(viewModel.advancedSettings.searchDirectory, "/Users")
+    }
+}
+
+// MARK: - Archive artwork
+@MainActor
+final class ArchiveArtworkTests: XCTestCase {
+    // MARK: - Check actual bundle resources, including encrypted archives
+    func testEveryArchiveFamilyHasArtwork() throws {
+        var names = Set(ArchiveExtensions.all.map {
+            SmartIconService.archiveIconAssetName(for: $0, isEncrypted: false)
+        })
+        names.insert(SmartIconService.archiveIconAssetName(for: "zip", isEncrypted: true))
+        for name in names {
+            let image = try XCTUnwrap(NSImage(named: name), name)
+            XCTAssertTrue(image.isValid, name)
+        }
+    }
+
+    // MARK: - Exercise the file row and preview with and without a local file
+    func testDiskImageRendersBundledArtwork() throws {
+        let artwork = try XCTUnwrap(NSImage(named: "DiskImageInstaller"))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".DMG")
+        let size = NSSize(width: 18, height: 18)
+        SmartIconService.clearMemoryCache()
+        defer {
+            SmartIconService.clearMemoryCache()
+            try? FileManager.default.removeItem(at: url)
+        }
+        let expected = SystemIconNormalizer.normalize(artwork, size: size)
+        XCTAssertEqual(SmartIconService.icon(for: url, size: size).tiffRepresentation, expected.tiffRepresentation)
+        try Data().write(to: url)
+        let file = CustomFile(path: url.path)
+        for scale in [CGFloat(1), CGFloat(2)] {
+            let row = SmartIconService.icon(for: file, size: size.width, displayScale: scale)
+            let reference = SystemIconNormalizer.normalize(artwork, size: size, displayScale: scale)
+            XCTAssertEqual(row.tiffRepresentation, reference.tiffRepresentation)
+        }
+        XCTAssertEqual(SmartIconService.icon(for: url, size: size).tiffRepresentation, expected.tiffRepresentation)
     }
 }

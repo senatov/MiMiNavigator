@@ -54,7 +54,10 @@ enum SmartIconService {
         let workspace = NSWorkspace.shared
         if !url.isFileURL || !FileManager.default.fileExists(atPath: url.path) {
             let icon = remoteIcon(for: file, size: iconSize, displayScale: displayScale)
-            iconCache.setObject(icon, forKey: sizedKey, cost: iconCost(for: iconSize))
+            // A missing local file must not seed the extension cache with a placeholder.
+            if !url.isFileURL {
+                iconCache.setObject(icon, forKey: sizedKey, cost: iconCost(for: iconSize))
+            }
             return icon
         }
         if file.isSymbolicLink {
@@ -73,10 +76,10 @@ enum SmartIconService {
         }
         let pathExtension = url.pathExtension.lowercased()
         if file.isArchiveFile && content.isEncrypted {
-            return archiveIcon(for: pathExtension, isEncrypted: true, size: iconSize, fallbackURL: url, displayScale: displayScale)
+            return archiveIcon(for: pathExtension, isEncrypted: true, size: iconSize, displayScale: displayScale)
         }
         if file.isArchiveFile {
-            let icon = archiveIcon(for: pathExtension, isEncrypted: false, size: iconSize, fallbackURL: url, displayScale: displayScale)
+            let icon = archiveIcon(for: pathExtension, isEncrypted: false, size: iconSize, displayScale: displayScale)
             iconCache.setObject(icon, forKey: sizedKey, cost: iconCost(for: iconSize))
             return icon
         }
@@ -121,8 +124,12 @@ enum SmartIconService {
     @MainActor
     static func icon(for url: URL, size: NSSize = NSSize(width: 128, height: 128)) -> NSImage {
         let workspace = NSWorkspace.shared
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            let ext = url.pathExtension.lowercased()
+        let ext = url.pathExtension.lowercased()
+        var isDir: ObjCBool = false
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else {
+            if ArchiveExtensions.isArchive(ext) {
+                return archiveIcon(for: ext, isEncrypted: false, size: size)
+            }
             if !ext.isEmpty, let uttype = UTType(filenameExtension: ext) {
                 let icon = workspace.icon(for: uttype)
                 icon.size = size
@@ -135,15 +142,13 @@ enum SmartIconService {
         if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
             return AliasIconComposer.compose(symlinkURL: url, size: size)
         }
-        var isDir: ObjCBool = false
-        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+        if isDir.boolValue {
             let icon = workspace.icon(forFile: url.path)
             icon.size = size
             return icon
         }
-        let ext = url.pathExtension.lowercased()
         if ArchiveExtensions.isArchive(ext) {
-            return archiveIcon(for: ext, isEncrypted: false, size: size, fallbackURL: url)
+            return archiveIcon(for: ext, isEncrypted: false, size: size)
         }
         if let special = specialTypeIcon(for: ext) {
             special.size = size
@@ -172,6 +177,9 @@ enum SmartIconService {
             return SystemIconNormalizer.normalize(NSWorkspace.shared.icon(for: .folder), size: size, displayScale: displayScale)
         }
         let ext = file.fileExtension.lowercased()
+        if ArchiveExtensions.isArchive(ext) {
+            return archiveIcon(for: ext, isEncrypted: false, size: size, displayScale: displayScale)
+        }
         if !ext.isEmpty, let uttype = UTType(filenameExtension: ext) {
             let icon = NSWorkspace.shared.icon(for: uttype)
             return SystemIconNormalizer.normalize(icon, size: size, displayScale: displayScale)
@@ -218,25 +226,17 @@ enum SmartIconService {
         if systemFormats.contains(normalized) { return "ArchiveSystem" }
         return "ArchiveZip"
     }
+    // MARK: - Render archive artwork
     @MainActor
     private static func archiveIcon(
         for ext: String,
         isEncrypted: Bool,
         size: NSSize,
-        fallbackURL: URL,
         displayScale: CGFloat? = nil
     ) -> NSImage {
         let assetName = archiveIconAssetName(for: ext, isEncrypted: isEncrypted)
-        if assetName == "DiskImageInstaller" {
-            return SystemIconNormalizer.normalize(NSWorkspace.shared.icon(forFile: fallbackURL.path), size: size, displayScale: displayScale)
-        }
-        let asset = NSImage(named: assetName)?.copy() as? NSImage
-        if let asset {
-            return SystemIconNormalizer.normalize(asset, size: size, displayScale: displayScale)
-        }
-        let icon = asset ?? NSWorkspace.shared.icon(forFile: fallbackURL.path)
-        icon.size = size
-        return icon
+        let icon = NSImage(named: assetName) ?? NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
+        return SystemIconNormalizer.normalize(icon, size: size, displayScale: displayScale)
     }
 
     // MARK: - SF Symbol to NSImage

@@ -18,6 +18,7 @@ echo "[1/3] Updating version file..."
 zsh "${PROJECT_DIR}/Scripts/stamp_version.zsh"
 
 echo "[2/3] Building ${SCHEME} (${CONFIG})..."
+source "${PROJECT_DIR}/Scripts/swiftpm_git_environment.zsh"
 zsh "${PROJECT_DIR}/Scripts/preserve_tmp_log.zsh" "${BUILD_LOG}"
 if [[ -e Packages/.git ]] && ! cmp -s Scripts/BinaryPackages/MiMiKits.revision BinaryPackages/MiMiKits.revision; then
     echo "Using pinned MiMiKits archives instead of older public wrappers."

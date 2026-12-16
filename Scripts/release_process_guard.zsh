@@ -98,10 +98,7 @@ TRAPTERM() {
 }
 
 resolve_release_packages() {
-    # A detached Git fsmonitor can inherit SwiftPM pipes and prevent EOF after git exits.
-    local config_index="${GIT_CONFIG_COUNT:-0}"
-    local -x "GIT_CONFIG_KEY_${config_index}=core.fsmonitor" "GIT_CONFIG_VALUE_${config_index}=false"
-    local -x GIT_CONFIG_COUNT=$((config_index + 1))
+    source "${PROJECT_DIR}/Scripts/swiftpm_git_environment.zsh"
     local attempt
     local current_size
     local idle_seconds
