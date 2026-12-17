@@ -72,6 +72,14 @@ final class UpdateCoordinator: NSObject, NSWindowDelegate {
         }
     }
 
+    // MARK: - Cancel the Preflight Check When the Panel Closes
+    func installLatest() {
+        let checker = UpdateChecker.shared
+        guard panel != nil, checker.updateAvailable, !checker.isChecking, !checker.isInstalling else { return }
+        manualCheckTask?.cancel()
+        manualCheckTask = Task { await checker.installUpdate() }
+    }
+
     // MARK: - Bring to Front
     func bringToFront() {
         guard let panel, panel.isVisible else { return }

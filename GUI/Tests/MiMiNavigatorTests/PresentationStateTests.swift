@@ -78,6 +78,25 @@ final class RemoteServerURLParserTests: XCTestCase {
         XCTAssertFalse(UpdateChecker.isNewer("0.9.1", than: "0.9.2"))
     }
 
+    // MARK: - Refresh Stale Update Offers
+    func testUpdateSkipsIntermediateVersionsAndOlderRebuilds() {
+        func image(_ id: Int) -> GitHubAsset {
+            GitHubAsset(id: id, name: "MiMiNavigator.dmg", browserDownloadURL: "https://example.org/\(id).dmg",
+                        size: 100, digest: nil, createdAt: nil, updatedAt: "2026-12-17T10:0\(id):00Z")
+        }
+        func release(_ version: String, _ ids: [Int]) -> GitHubRelease {
+            GitHubRelease(tagName: "v" + version, name: "", body: "", htmlURL: "", publishedAt: "", assets: ids.map(image))
+        }
+        let offer = release("0.9.2.1", [1])
+        let newest = release("0.9.3.0", [1, 3, 2])
+        XCTAssertTrue(UpdateChecker.canReplaceOffer(offer, with: newest))
+        XCTAssertEqual(newest.installableDMG?.id, 3)
+        XCTAssertFalse(UpdateChecker.canReplaceOffer(newest, with: offer))
+        XCTAssertTrue(UpdateChecker.canReplaceOffer(release("0.9.3.0", [1]), with: newest))
+        XCTAssertFalse(UpdateChecker.canReplaceOffer(newest, with: release("0.9.3.0", [2])))
+        XCTAssertFalse(UpdateChecker.canReplaceOffer(offer, with: release("0.9.4.0", [])))
+    }
+
     // MARK: - Resource Chart Scale
     func testResourceChartScaleKeepsHeadroomWithoutExaggeratingThreadChanges() {
         let samples = [MemoryGraphSample(footprint: 101, compressed: 0), MemoryGraphSample(footprint: 108, compressed: 8)]

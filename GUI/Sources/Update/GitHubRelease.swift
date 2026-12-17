@@ -14,6 +14,16 @@ struct GitHubRelease: Codable {
     let htmlURL: String
     let publishedAt: String
     let assets: [GitHubAsset]
+    // MARK: - Latest Disk Image for This Release
+    var installableDMG: GitHubAsset? {
+        let images = assets.filter { $0.name.lowercased().hasSuffix(".dmg") && $0.size > 0 && $0.downloadURL != nil }
+        return images.max {
+            let lhs = $0.releaseDate ?? .distantPast
+            let rhs = $1.releaseDate ?? .distantPast
+            return lhs == rhs ? ($0.id ?? 0) < ($1.id ?? 0) : lhs < rhs
+        }
+    }
+
     var normalizedVersion: String {
         tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
     }

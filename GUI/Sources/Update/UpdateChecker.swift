@@ -43,12 +43,14 @@ final class UpdateChecker: ObservableObject {
         guard !isChecking, !isInstalling, !Task.isCancelled else { return }
         log.info("[Update] check started current=\(currentVersion) url=\(apiURL.absoluteString)")
         isChecking = true
+        latestRelease = nil
         updateAvailable = false
         availabilityReason = nil
         error = nil
         defer { isChecking = false }
         do {
-            var request = URLRequest(url: apiURL)
+            var request = URLRequest(url: apiURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setValue("MiMiNavigator/\(currentVersion)", forHTTPHeaderField: "User-Agent")
             request.timeoutInterval = 15
@@ -111,7 +113,9 @@ final class UpdateChecker: ObservableObject {
         guard release.normalizedVersion == currentVersion, let asset = preferredAsset(in: release) else { return nil }
         let remoteFingerprint = UpdateAssetIdentityStore.assetFingerprint(asset)
         if let installed = UpdateAssetIdentityStore.installedIdentity(), installed.version == currentVersion {
-            return installed.assetFingerprint == remoteFingerprint ? nil : .replacedAsset
+            guard installed.assetFingerprint != remoteFingerprint else { return nil }
+            if let date = installed.assetDate, let remote = asset.releaseDate, remote < date { return nil }
+            return .replacedAsset
         }
         guard let localBuildDate = UpdateAssetIdentityStore.localBuildDate(), let remoteDate = asset.releaseDate else {
             log.warning("[Update] same-version asset comparison has no installed fingerprint or usable dates")
@@ -125,14 +129,14 @@ final class UpdateChecker: ObservableObject {
         bundleURL.standardizedFileURL.pathComponents.contains("DerivedData")
     }
     private func preferredAsset(in release: GitHubRelease) -> GitHubAsset? {
-        release.assets.first { $0.name.lowercased().hasSuffix(".dmg") }
+        release.installableDMG
             ?? release.assets.first { $0.name.lowercased().hasSuffix(".zip") }
             ?? release.assets.first
     }
     
     // MARK: - Download Asset
     var dmgAsset: GitHubAsset? {
-        latestRelease?.assets.first { $0.name.hasSuffix(".dmg") }
+        latestRelease?.installableDMG
     }
     
     var zipAsset: GitHubAsset? {
@@ -158,12 +162,30 @@ final class UpdateChecker: ObservableObject {
         NSWorkspace.shared.open(url)
     }
 
+    // MARK: - Reject Older Offers During an Install Refresh
+    static func canReplaceOffer(_ previous: GitHubRelease, with fresh: GitHubRelease) -> Bool {
+        guard let asset = fresh.installableDMG else { return false }
+        if previous.normalizedVersion != fresh.normalizedVersion {
+            return isNewer(fresh.normalizedVersion, than: previous.normalizedVersion)
+        }
+        guard let old = previous.installableDMG, let date = old.releaseDate else { return true }
+        return (asset.releaseDate ?? .distantPast) >= date
+    }
+
     // MARK: - Install Update
     func installUpdate() async {
-        guard updateAvailable, !isChecking, !isInstalling else { return }
+        guard !Task.isCancelled, updateAvailable, !isChecking, !isInstalling, let offer = latestRelease else { return }
+        // The panel may have been open across several releases or same-tag rebuilds.
+        await checkForUpdates()
+        guard !Task.isCancelled, error == nil, updateAvailable else { return }
         guard let release = latestRelease, let asset = dmgAsset else {
             error = "No installable DMG was found"
             log.error("[Update] install requested but no DMG asset is available")
+            return
+        }
+        guard Self.canReplaceOffer(offer, with: release) else {
+            updateAvailable = false
+            error = "The update service returned an older build. Please check again."
             return
         }
         log.info("[Update] install requested tag=\(release.tagName) asset=\(asset.name) size=\(asset.size) digest=\(asset.digest ?? "nil")")

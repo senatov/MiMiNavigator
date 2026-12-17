@@ -11,6 +11,7 @@ struct InstalledUpdateIdentity: Codable, Equatable, Sendable {
     let version: String
     let assetFingerprint: String
     let buildStamp: String
+    let assetDate: Date?
 }
 
 // MARK: - Update Asset Identity Store
@@ -30,7 +31,8 @@ enum UpdateAssetIdentityStore {
         let identity = InstalledUpdateIdentity(
             version: release.normalizedVersion,
             assetFingerprint: assetFingerprint(asset),
-            buildStamp: buildStamp(in: Bundle(url: appURL)) ?? ""
+            buildStamp: buildStamp(in: Bundle(url: appURL)) ?? "",
+            assetDate: asset.releaseDate
         )
         save(identity, forKey: pendingKey)
         MiMiDefaults.shared.synchronize()

@@ -168,7 +168,7 @@ struct UpdateView: View {
                     .help("Ask again next time MiMiNavigator starts")
                 }
                 DownToolbarButtonView(title: checker.isInstalling ? "Installing..." : "Install Update", systemImage: "arrow.down.app") {
-                    Task { await checker.installUpdate() }
+                    UpdateCoordinator.shared.installLatest()
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(checker.isInstalling || checker.dmgAsset == nil)

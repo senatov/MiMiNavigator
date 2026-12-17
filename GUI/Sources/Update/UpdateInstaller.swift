@@ -103,7 +103,8 @@ enum UpdateInstaller {
             throw UpdateInstallerError.invalidDownload
         }
         log.info("[Update] download begin asset=\(asset.name) url=\(url.absoluteString)")
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         request.setValue("MiMiNavigator-Updater", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 120
         let (temporaryURL, response) = try await URLSession.shared.download(for: request)
