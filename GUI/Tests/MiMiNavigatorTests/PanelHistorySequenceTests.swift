@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import FileModelKit
 import XCTest
 @testable import MiMiNavigator
@@ -6,6 +7,22 @@ import XCTest
 // MARK: - Panel History Sequence Tests
 @MainActor
 final class PanelHistorySequenceTests: XCTestCase {
+    // MARK: - Preserve the Parent Label Under Horizontal Compression
+    func testBreadcrumbKeepsParentLabel() async throws {
+        let state = AppState()
+        let view = BreadCrumbToolBar(selectedSide: .left)
+            .environment(state).environment(DragDropManager.shared)
+            .padding(12).background(Color(nsColor: .windowBackgroundColor))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        let host = try XCTUnwrap(window.contentView)
+        for _ in 0..<50 where host.bounds.width <= 140 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertGreaterThan(host.bounds.width, 140)
+    }
+
     // MARK: - Chronological Back and Forward
     func testHistoryPreservesRepeatedVisitsAndForwardPath() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

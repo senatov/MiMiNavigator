@@ -37,26 +37,23 @@ struct ParentFolderButton: View {
             Task { await appState.navigateToParent(on: panelSide) }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 19, weight: .bold))
+                Image(systemName: "arrowshape.up")
                     .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : pulse)
-                    .offset(y: hovering && !reduceMotion ? -1.5 : 0)
+                    .offset(y: hovering && !reduceMotion ? -1 : 0)
                 Text("Parent")
-                    .font(.system(size: size, weight: .light))
+                    .font(.system(size: size, weight: .medium))
                     .lineLimit(1)
             }
-            .foregroundStyle(theme.parentEntryColor)
             .padding(.horizontal, 8)
-            .frame(height: 27)
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(theme.parentEntryColor.opacity(highlighted ? 0.28 : hovering ? 0.16 : 0.06)).interactive(), in: .capsule)
-        .overlay { Capsule().strokeBorder(theme.parentEntryColor.opacity(highlighted ? 1 : 0.25), lineWidth: highlighted ? 2 : 0.75) }
+        .buttonStyle(BreadcrumbNavigationStyle(
+            foreground: theme.parentEntryColor,
+            highlighted: highlighted, highlightColor: theme.parentEntryColor
+        ))
+        .fixedSize(horizontal: true, vertical: false)
         .overlay { ParentStripCursorView(side: panelSide, isHovering: $hovering) }
         .animation(reduceMotion ? nil : .spring(duration: 0.22), value: hovering)
         .disabled(target == nil)
-        .opacity(target == nil ? 0.45 : 1)
         .accessibilityLabel("Parent folder")
         .accessibilityValue(target.map { AppState.pathString(for: $0) } ?? "Root")
         .help(target.map { "Go up to " + AppState.pathString(for: $0) } ?? "Already at root")

@@ -29,8 +29,6 @@ struct BreadCrumbPathControl: View {
     var body: some View {
         HStack(spacing: 2) {
             breadcrumbMenuSection.fixedSize()
-            ParentFolderButton(panelSide: panelSide)
-                .fixedSize()
             breadcrumbPathSection
             ellipsisSection.fixedSize()
             let mode = appState.tabManager(for: panelSide).activeViewMode

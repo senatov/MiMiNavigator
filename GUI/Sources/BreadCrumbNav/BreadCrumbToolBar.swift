@@ -67,6 +67,7 @@ struct BreadCrumbToolBar: View {
         HStack(spacing: Metrics.groupSpacing) {
             backButton()
             forwardButton()
+            ParentFolderButton(panelSide: panelSide)
         }
     }
 
@@ -87,14 +88,14 @@ struct BreadCrumbToolBar: View {
     private func backButton() -> some View {
         let canGoBack = appState.navigationHistory(for: panelSide).canGoBack
             && !appState.historyNavigationInProgress.contains(panelSide)
-        return ToolBarIconButton(
-            iconName: "arrowshape.left",
-            iconColor: iconColor,
-            surfaceTint: Color.accentColor,
-            isEnabled: canGoBack,
-            isRaised: true,
-            action: { handleBackTap(canGoBack: canGoBack) }
-        )
+        return Button {
+            handleBackTap(canGoBack: canGoBack)
+        } label: {
+            Image(systemName: "arrowshape.left")
+        }
+        .buttonStyle(BreadcrumbNavigationStyle(foreground: iconColor))
+        .disabled(!canGoBack)
+        .accessibilityLabel("Back")
         .gesture(
             TapGesture(count: 1)
                 .modifiers(.control)
@@ -109,14 +110,14 @@ struct BreadCrumbToolBar: View {
     private func forwardButton() -> some View {
         let canGoForward = appState.navigationHistory(for: panelSide).canGoForward
             && !appState.historyNavigationInProgress.contains(panelSide)
-        return ToolBarIconButton(
-            iconName: "arrowshape.right",
-            iconColor: iconColor,
-            surfaceTint: Color.accentColor,
-            isEnabled: canGoForward,
-            isRaised: true,
-            action: { handleForwardTap(canGoForward: canGoForward) }
-        )
+        return Button {
+            handleForwardTap(canGoForward: canGoForward)
+        } label: {
+            Image(systemName: "arrowshape.right")
+        }
+        .buttonStyle(BreadcrumbNavigationStyle(foreground: iconColor))
+        .disabled(!canGoForward)
+        .accessibilityLabel("Forward")
         .gesture(
             TapGesture(count: 1)
                 .modifiers(.control)
