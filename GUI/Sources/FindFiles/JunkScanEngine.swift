@@ -331,6 +331,7 @@ enum JunkScanEngine {
 
     // MARK: - Recheck Candidate Before Trash
     static func stillMatchesCandidate(_ candidate: JunkCandidate, access: JunkScanAccess, authorizedRoots: [URL], excludedPaths: [String]) async -> Bool {
+        guard !ServiceAudit.protected(candidate.url) else { return false }
         if candidate.group != nil { return await stillMatchesDuplicate(candidate) }
         let url = candidate.url
         guard let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey, .contentModificationDateKey]),
@@ -341,7 +342,10 @@ enum JunkScanEngine {
         case .oldInstaller, .temporary:
             return values.isRegularFile == true && values.contentModificationDate.map { staleFileKind(url: url, modified: $0) == candidate.kind } == true
         case .appLeftover:
-            return values.contentModificationDate.map { Date().timeIntervalSince($0) > 180 * 86400 } == true
+            guard access == .full, let modified = candidate.modified, modified == values.contentModificationDate,
+                  Date().timeIntervalSince(modified) > 180 * 86400, !JunkScanScope.isUserExcluded(url.path, excludedPaths: excludedPaths)
+            else { return false }
+            return await ServiceAudit.mayRemove(url)
         case .processArtifact:
             return values.isRegularFile == true && values.contentModificationDate.map { Date().timeIntervalSince($0) > 30 * 86400 } == true
                 && processID(in: url).map { !isProcessRunning($0) } == true

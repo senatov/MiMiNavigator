@@ -10,6 +10,7 @@ struct JunkFinderView: View {
     @State private var model = JunkFinderModel.shared
     @State private var sortOrder = [KeyPathComparator(\JunkCandidate.name)]
     @State private var highlightedIDs: Set<JunkCandidate.ID> = []
+    @State private var showingDiagnostics = false
     @State private var showingExclusions = false
     @State private var columnCustomization: TableColumnCustomization<JunkCandidate>
     var appState: AppState?
@@ -45,7 +46,7 @@ struct JunkFinderView: View {
                     )
                     .font(.default)
                     .foregroundStyle(Color(#colorLiteral(red: 0, green: 0, blue: 0, alpha: 1)))
-                    Text("AI reviews only possible leftovers from uninstalled apps, older than 180 days, in the user's Library. It receives entry names and categories only; it does not inspect files or classify browser data.")
+                    Text("For app leftovers older than 180 days, AI receives only entry names and categories. Diagnostics can also send aggregate statistics on request. File contents stay private.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text("The browser sweep excludes the current system default. Other known browsers are offered for cache, cookies, history, and site storage inactive for more than 3 days. Clearing site data may sign you out.")
@@ -67,6 +68,7 @@ struct JunkFinderView: View {
                 Text(model.status).font(.default).foregroundStyle(Color(#colorLiteral(red: 0.2549019754, green: 0.2745098174, blue: 0.3019607961, alpha: 1)))
                 Spacer()
                 Text("\(model.candidates.count) candidates").font(.caption.monospacedDigit())
+                Button("Diagnostics…") { showingDiagnostics = true }
                 Button("Excluded (\(model.excludedPaths.count))") { showingExclusions = true }
             }
             .padding(.horizontal, 14)
@@ -99,6 +101,7 @@ struct JunkFinderView: View {
             guard let data = try? JSONEncoder().encode(columnCustomization) else { return }
             MiMiDefaults.shared.set(data, forKey: Self.columnsKey)
         }
+        .sheet(isPresented: $showingDiagnostics) { CleanupDiagnosticsView(excluded: model.excludedPaths) }
         .sheet(isPresented: $showingExclusions) {
             exclusionsSheet
         }

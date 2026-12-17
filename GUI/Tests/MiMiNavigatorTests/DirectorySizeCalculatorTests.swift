@@ -1,6 +1,7 @@
 // DirectorySizeCalculatorTests.swift
 // MiMiNavigatorTests
 
+import SQLite3
 import AppKit
 import SwiftUI
 import Foundation
@@ -320,5 +321,79 @@ struct LocalAIProviderTests {
         #expect(host.fittingSize.width == 290)
         #expect(host.fittingSize.height > 44)
         #expect(host.fittingSize.height <= 200)
+    }
+
+    @Test @MainActor func checksLocalModelBudget() {
+        #expect(LocalAISetup.fits(memory: 8 << 30, disk: 3_000_000_000))
+        #expect(!LocalAISetup.fits(memory: 4 << 30, disk: 4_000_000_000))
+        #expect(!LocalAISetup.fits(memory: 16 << 30, disk: 2_000_000_000))
+    }
+
+    @Test func serviceEvidenceRequiresMissingAbsoluteProgram() throws {
+        func plist(_ program: String) throws -> Data {
+            try PropertyListSerialization.data(fromPropertyList: ["Label": "org.example.agent", "ProgramArguments": [program]], format: .binary, options: 0)
+        }
+        #expect(ServiceAudit.hasReceipt("org.example.app.plist", in: ["org.example.app"]))
+        #expect(!ServiceAudit.hasReceipt("org.example.apple", in: ["org.example.app"]))
+        #expect(try ServiceAudit.missingProgram(plist("/bin/sh")) == nil)
+        #expect(try ServiceAudit.missingProgram(plist("relative")) == nil)
+        #expect(try ServiceAudit.missingProgram(plist("/Volumes/Offline/Helper")) == nil)
+        #expect(try ServiceAudit.missingProgram(plist("/missing-\(UUID())"))?.label == "org.example.agent")
+        #expect(ServiceAudit.protected(URL(filePath: "/Library/LaunchDaemons/org.example.plist")))
+        #expect(!ServiceAudit.protected(URL(filePath: "/Library/LaunchDaemons-Backup/org.example.plist")))
+    }
+
+    @Test func maintenanceIsBoundedAndKeepsFreshDigests() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = JunkScanDatabase(databaseURL: folder.appendingPathComponent("test.sqlite"))
+        try await db.seedExpiredHashes()
+        await db.saveDigest("fresh", for: folder, size: 1, modified: .distantPast)
+        try await db.blockPruning(true)
+        await #expect(throws: JunkScanError.self) { try await db.maintainCache() }
+        #expect(try await db.cacheMetrics().contains("expired 501"))
+        try await db.blockPruning(false)
+        #expect(try await db.maintainCache() == 500)
+        #expect(try await db.cacheMetrics().contains("expired 1"))
+        #expect(try await db.maintainCache() == 1)
+        #expect(try await db.maintainCache() == 0)
+        #expect(await db.digest(for: folder, size: 1, modified: .distantPast) == "fresh")
+    }
+
+    @Test @MainActor func skippingSetupKeepsPreferences() async throws {
+        let previous = LocalAIService.selection
+        LocalAISetup.shared.present([QwenHelper(mode: "fast", size: "1.7")])
+        #expect(!LocalAISetup.shared.offerInstall)
+        let win = NSWindow(contentViewController: NSHostingController(rootView: CleanupDiagnosticsView(excluded: [])))
+        win.title = "Diagnostics fixture"
+        win.orderFront(nil)
+        defer { win.orderOut(nil) }
+        if ProcessInfo.processInfo.environment["MIMI_VERIFY_UI"] == "1" {
+            try await Task.sleep(for: .seconds(12))
+        }
+        LocalAISetup.shared.close()
+        #expect(!LocalAISetup.shared.busy)
+        #expect(LocalAIService.selection == previous)
+    }
+
+    @Test func offlineQwenWhenFixtureIsProvided() async throws {
+        guard let path = ProcessInfo.processInfo.environment["MIMI_TEST_QWEN"] else { return }
+        let url = URL(filePath: path)
+        #expect(try ManagedQwen.checksum(url) == ManagedQwen.digest)
+        let model = ManagedQwen(modelURL: url)
+        #expect(try await model.classify(instructions: "Always answer KEEP.", input: "Test") == false)
+    }
+}
+
+// MARK: - Temporary Cleanup Cache Fixture
+private extension JunkScanDatabase {
+    func blockPruning(_ block: Bool) throws {
+        let sql = block ? "CREATE TRIGGER reject_delete AFTER DELETE ON hashes BEGIN SELECT RAISE(FAIL, 'failure'); END" : "DROP TRIGGER reject_delete"
+        try check(sqlite3_exec(database, sql, nil, nil, nil), operation: "inject failure")
+    }
+
+    func seedExpiredHashes() throws {
+        let sql = "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<501) INSERT INTO hashes SELECT i,1,0,'stale',0 FROM n"
+        try check(sqlite3_exec(database, sql, nil, nil, nil), operation: "seed fixture")
     }
 }

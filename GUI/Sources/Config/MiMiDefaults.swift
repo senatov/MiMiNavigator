@@ -18,6 +18,7 @@ final class MiMiDefaults {
     private var storage: [String: Any] = [:]
     private let fileURL: URL
     private let dirURL: URL
+    let isNewProfile: Bool
     private var isDirty = false
     private var coalesceTimer: Timer?
 
@@ -41,6 +42,7 @@ final class MiMiDefaults {
     private init() {
         dirURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(Constants.defaultsDirectoryName, isDirectory: true)
         fileURL = dirURL.appendingPathComponent(Constants.defaultsFileName)
+        isNewProfile = !FileManager.default.fileExists(atPath: fileURL.path)
         ensureDirectory()
         load()
         migrateFromUserDefaultsIfNeeded()

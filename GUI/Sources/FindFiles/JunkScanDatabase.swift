@@ -39,6 +39,7 @@ actor JunkScanDatabase {
     private static let schema = """
         BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS hashes (path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL, digest TEXT NOT NULL, seen REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS hashes_seen ON hashes(seen);
         CREATE TABLE IF NOT EXISTS snapshots (root TEXT PRIMARY KEY, payload BLOB NOT NULL, saved REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS local_ai_reviews (path TEXT NOT NULL, provider TEXT NOT NULL, modified REAL NOT NULL, recommend INTEGER NOT NULL, PRIMARY KEY(path, provider));
         CREATE TABLE IF NOT EXISTS scan_state (root TEXT PRIMARY KEY, active INTEGER NOT NULL, visited INTEGER NOT NULL);
@@ -126,9 +127,9 @@ actor JunkScanDatabase {
 
     // MARK: - Prune Old Digests
     func pruneOldDigests() {
-        guard let database, Date().timeIntervalSince(lastPrune) > 86_400 else { return }
+        guard database != nil, Date().timeIntervalSince(lastPrune) > 86_400 else { return }
         writeCache("prune old digests") {
-            try check(sqlite3_exec(database, "DELETE FROM hashes WHERE seen < strftime('%s','now') - 2592000", nil, nil, nil), operation: "prune old digests")
+            _ = try maintainCache()
             lastPrune = .now
         }
     }

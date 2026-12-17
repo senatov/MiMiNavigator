@@ -92,6 +92,7 @@ import LogKit
         UpdateCoordinator.shared.startAutomaticChecks()
         logStartupStep("automatic update checks scheduled")
 
+        LocalAISetup.shared.firstRun()
         JunkFinderModel.shared.startAutomatic()
         logStartupStep("automatic cleanup scan scheduled")
 

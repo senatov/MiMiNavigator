@@ -12,9 +12,32 @@ The scanner proceeds only when all of these conditions are true:
 
 It checks again every five seconds while waiting. A completed automatic pass is followed by an approximately three-hour delay before the next pass. The scanner uses a background task priority, so it yields to foreground work. The UI reports that it pauses while MiMiNavigator is active or the system is busy.
 
+## Optional setup and runtime ownership
+
+The absence of ~/.mimi/defaults.json at preference initialization identifies a new profile. Four seconds after launch, eligible profiles check Apple Intelligence with a synthetic request. A successful reply suppresses setup. No third-party model receives a prompt until the user chooses it. **Skip Setup** keeps the existing preference. Open **Find Files → Cleanup → Setup** later to retry.
+
+- Eligibility policy requires Apple silicon, 8 GiB physical memory, 3 GB free on the Application Support volume, nominal temperature, no memory pressure and Low Power Mode off.
+- Prefer **Test and Use** with a trusted installed provider. If it fails or the user reports that no detected model is suitable, offer **Install and Test Qwen3**. The button authorizes Homebrew installation of llama.cpp and dependencies if needed, then a 1.11 GB download of [Unsloth Qwen3 1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF). Homebrew or llama-completion must already exist under /opt/homebrew.
+- ManagedQwen streams SHA-256 verification against the pinned digest before moving the model into ~/Library/Application Support/MiMiNavigator/Models. Existing weights are never overwritten. A changed upstream digest requires review. A cancelled setup can leave installed packages or verified weights in place. Test before updating the preference.
+- The managed provider launches llama-completion offline per request with constrained output. The process exits after use. No shared server is stopped. For removal, switch providers before removing the managed GGUF. Other apps may use the Homebrew runtime.
+
+## Diagnostics and maintenance
+
+**Cleanup → Diagnostics** samples application footprint and panel cache rows. The baseline footprint is captured synchronously, row counts asynchronously. Measurements settle for one second after navigation, tab closure or a local search. Growth of at least 64 MiB without additional cached rows warrants inspection. Verify retention with Instruments. Only the latest sample per operation is retained.
+
+ServiceAudit reads accessible user LaunchAgents and /Library launch agents and daemons. It skips excluded paths, symbolic link entries, oversized plists, relative commands and external volume targets. Missing absolute executables are reported with best-effort process, installer receipt and application evidence. No service is unloaded or removed. App leftovers with matching receipt IDs are excluded. Receipt absence alone cannot establish ownership.
+
+The database panel measures file and WAL sizes, reusable pages, table sizes up to a 128 MiB database, row counts, expired hashes and query latency. After a scan or snapshot, automatic maintenance runs at most daily per process. **Maintain Cache** also allows a confirmed manual batch. A transaction expires at most 500 hashes older than 30 days. A passive checkpoint follows commit and may leave WAL pages in use. An error during deletion rolls back the batch. A checkpoint failure cannot undo an already committed batch.
+
+**Review Statistics with AI** sends only numeric summaries with fixed labels and the missing-target count. Service names and paths stay out of this request. The binary response is advisory. SQL is fixed in the database actor. Resource checks run before and during inference. Background inference additionally requires an inactive app and AC power. The 60-second budget uses cooperative cancellation. The displayed footprint delta covers the app process only, excluding model servers and child processes.
+
+### Verification
+
+Run LocalAIProviderTests and JunkScanSafetyTests. To exercise real inference, set TEST_RUNNER_MIMI_TEST_QWEN to an absolute path to the verified Q4_K_M file when invoking xcodebuild test. Check Skip Setup, a failed connection, the success path, pressure cancellation and rollback on a temporary database. Never run destructive service fixtures on the user account.
+
 ## Local AI in Find Files → Cleanup
 
-1. Open **Cleanup** on a local volume. **Discover** refreshes the provider list without loading model weights. Apple Intelligence remains the default. Choose **Automatic** to prefer a ready Apple model, then the installed local-qwen helper (1.7B before 8B). If neither helper exists, the Apple adapter retains its short preparation wait. Select a specific model to pin it. **Off** disables new reviews. Changes apply to the next review pass. Saved candidates may remain visible until the next completed scan.
+1. Open **Cleanup** on a local volume. **Discover** refreshes the provider list without loading model weights. Apple Intelligence remains the default. Choose **Automatic** to prefer a ready Apple model, then managed Qwen3, then the installed local-qwen helper (1.7B before 8B). If neither helper exists, the Apple adapter retains its short preparation wait. Select a specific model to pin it. **Off** disables new reviews. Changes apply to the next review pass. Saved candidates may remain visible until the next completed scan.
 2. **Test Connection** sends a synthetic KEEP request without any filename. A model listing alone cannot confirm inference. Testing can start a model. A failed or unavailable pinned provider never redirects work to another model.
 3. Review the suggestions. Only potential app leftovers older than 180 days in the user Library qualify, with full scan access. The model sees only the entry name and category. It never receives full paths, file contents or browser records. KEEP suppresses a suggestion. REVIEW only invites manual inspection. A malformed response or inference failure stops new requests for this pass. The cache distinguishes provider, model ID, path and modification time.
 
@@ -23,7 +46,7 @@ It checks again every five seconds while waiting. A completed automatic pass is 
 - The Apple adapter uses Foundation Models. Check Apple Intelligence & Siri in System Settings if it is unavailable.
 - The Qwen adapter recognizes the executable at `~/.local/bin/local-qwen` alongside the corresponding Qwen3 1.7B or 8B Q4_K_M weights in `~/.local/share/local-qwen/models`. It passes metadata through standard input. The helper manages llama.cpp startup, credentials and idle unloading. Only enable this option or Automatic if you trust that executable.
 - Discovery also queries the OpenAI-compatible `/v1/models` route at 127.0.0.1 on ports 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). These labels identify conventional ports. Select a trusted offline model explicitly before inference. A local listener can forward data elsewhere. Redirects are blocked. Only servers without required API credentials are supported by this adapter. Chat requests use `/v1/chat/completions`.
-- MiMiNavigator does not install servers or download weights. Configure external servers to avoid cloud forwarding or automatic downloads. The built-in detection does not search arbitrary folders or launch arbitrary GGUF files.
+- Discovery never installs software. Only the explicit Setup installation action downloads model weights. Configure external servers to avoid cloud forwarding or automatic downloads. The built-in detection does not search arbitrary folders or launch arbitrary GGUF files.
 
 ## What the scan can identify
 

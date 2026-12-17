@@ -152,6 +152,8 @@
                 return
             }
 
+            let finishMeasurement = AIWorkload.begin("Tab close")
+            defer { finishMeasurement() }
             let closedURL = tabs[index].url
             let wasActive = (tabID == activeTabID)
             tabs.remove(at: index)

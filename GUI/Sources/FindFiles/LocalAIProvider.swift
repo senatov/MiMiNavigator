@@ -32,6 +32,7 @@ enum LocalAIService {
     // MARK: - Discover Installed Helpers and Running Servers
     static func discover() async -> [any LocalAIProvider] {
         var providers: [any LocalAIProvider] = [JunkAIReviewer()]
+        if ManagedQwen.installed { providers.append(ManagedQwen()) }
         providers.append(contentsOf: QwenHelper.installed)
         for endpoint in LoopbackAI.Endpoint.allCases {
             if Task.isCancelled { break }
@@ -47,8 +48,10 @@ enum LocalAIService {
         case "apple": return JunkAIReviewer()
         case automatic:
             if JunkAIReviewer.isAvailable { return JunkAIReviewer() }
+            if ManagedQwen.installed { return ManagedQwen() }
             if let helper = QwenHelper.installed.first { return helper }
             return JunkAIReviewer()
+        case ManagedQwen().id: return ManagedQwen.installed ? ManagedQwen() : nil
         default:
             if let helper = QwenHelper.installed.first(where: { $0.id == selection }) { return helper }
             guard let endpoint = LoopbackAI.Endpoint.allCases.first(where: { selection.hasPrefix($0.rawValue + ":") }) else { return nil }
@@ -58,7 +61,7 @@ enum LocalAIService {
 
     // MARK: - Synthetic Connection Test
     static func test(_ provider: any LocalAIProvider) async throws -> Bool {
-        try await provider.classify(instructions: "For this connection test always return KEEP.", input: "Test") == false
+        try await AIWorkload.classify(provider, instructions: "For this connection test always return KEEP.", input: "Test", background: false) == false
     }
 }
 
@@ -82,30 +85,8 @@ struct QwenHelper: LocalAIProvider {
 
     // MARK: - Use Standard Input to Keep Names Out of Process Arguments
     func classify(instructions: String, input: String) async throws -> Bool? {
-        try Task.checkCancellation()
-        let process = Process()
-        let output = Pipe()
-        let source = Pipe()
-        process.executableURL = Self.executable
-        process.arguments = [mode]
-        process.standardInput = source
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
         let prompt = "\(instructions)\n\(LocalAIService.outputRule)\n\(input)\n/no_think"
-        guard prompt.utf8.count <= 4096 else { throw URLError(.dataLengthExceedsMaximum) }
-        try source.fileHandleForWriting.write(contentsOf: Data(prompt.utf8))
-        try source.fileHandleForWriting.close()
-        try process.run()
-        defer { if process.isRunning { process.terminate() } }
-        let deadline = ContinuousClock.now + .seconds(60)
-        while process.isRunning {
-            if ContinuousClock.now >= deadline { throw URLError(.timedOut) }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        try Task.checkCancellation()
-        guard process.terminationStatus == 0 else { throw URLError(.cannotConnectToHost) }
-        let data = try output.fileHandleForReading.read(upToCount: 128) ?? Data()
-        guard data.count < 128 else { return nil }
-        return LocalAIService.verdict(String(decoding: data, as: UTF8.self))
+        let output = try await LocalProcess.run(Self.executable, [mode], prompt)
+        return LocalAIService.verdict(output)
     }
 }

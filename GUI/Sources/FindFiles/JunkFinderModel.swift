@@ -226,7 +226,7 @@ final class JunkFinderModel {
     private func prune(_ items: [JunkCandidate]) -> [JunkCandidate] {
         let runningBundleIdentifiers = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier).map { $0.lowercased() })
         let existing = Dictionary(items.filter { candidate in
-            !JunkScanScope.isUserExcluded(candidate.id, excludedPaths: activeExcludedPaths) &&
+            !ServiceAudit.protected(candidate.url) && !JunkScanScope.isUserExcluded(candidate.id, excludedPaths: activeExcludedPaths) &&
                 (scanAccess == .full || candidate.kind != .appLeftover) &&
                 activeScanRoots.contains { root in
                     (candidate.id == root.path || candidate.id.hasPrefix(root.path + "/"))
@@ -352,6 +352,7 @@ final class JunkFinderModel {
     private func isAllowed(candidate: JunkCandidate) -> Bool {
         let path = candidate.url.standardizedFileURL.path
         guard !JunkScanScope.isUserExcluded(path, excludedPaths: activeExcludedPaths) else { return false }
+        guard !ServiceAudit.protected(candidate.url) else { return false }
         if candidate.kind == .appLeftover {
             let directChild = FindFilesLeftoverSafety.searchDirectories.contains {
                 path == $0.appendingPathComponent(candidate.url.lastPathComponent).path

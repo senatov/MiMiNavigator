@@ -208,6 +208,8 @@ final class FindFilesViewModel {
         let generation = searchGeneration
         startStatsPolling()
         searchTask = Task { @MainActor [weak self] in
+            let finishMeasurement = AIWorkload.begin("Search")
+            defer { finishMeasurement() }
             let stream = await engine.search(
                 criteria: criteria,
                 passwordCallback: { @concurrent [weak self] archiveName in

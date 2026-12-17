@@ -143,9 +143,10 @@ extension JunkScanEngine {
         let running = await MainActor.run {
             Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier).map { $0.lowercased() })
         }
+        let receipts = ServiceAudit.receiptIDs()
         var reviewAttempts = 0
         var reviewFailed = false
-        for directory in FindFilesLeftoverSafety.searchDirectories {
+        for directory in FindFilesLeftoverSafety.searchDirectories where directory.lastPathComponent != "LaunchAgents" {
             if JunkScanScope.isUserExcluded(directory.path, excludedPaths: excludedPaths) { continue }
             guard let children = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isSymbolicLinkKey, .contentModificationDateKey]) else { continue }
             for child in children {
@@ -154,6 +155,7 @@ extension JunkScanEngine {
                 let name = child.lastPathComponent.lowercased()
                 guard !name.hasPrefix("."), name.contains("."),
                       !name.hasPrefix("com.apple."), !name.hasPrefix("group.com.apple."),
+                      !ServiceAudit.hasReceipt(name, in: receipts),
                       FindFilesLeftoverSafety.isCandidate(child, installedIdentities: installed),
                       !running.contains(where: { name.contains($0) }),
                       let values = try? child.resourceValues(forKeys: [.isSymbolicLinkKey, .contentModificationDateKey]),
@@ -171,7 +173,7 @@ extension JunkScanEngine {
                     reviewAttempts += 1
                     let input = "Category: \(String(reflecting: directory.lastPathComponent))\nEntry name: \(String(reflecting: child.lastPathComponent))"
                     do {
-                        guard let review = try await provider.classify(instructions: JunkAIReviewer.instructions, input: input) else {
+                        guard let review = try await AIWorkload.classify(provider, instructions: JunkAIReviewer.instructions, input: input, background: true) else {
                             reviewFailed = true
                             continue
                         }
@@ -186,7 +188,7 @@ extension JunkScanEngine {
                     }
                 }
                 guard recommended else { continue }
-                let reason = "Possible leftover from an uninstalled app. Review suggested by \(provider.title)"
+                let reason = "Inactive for over 180 days. No matching app or receipt detected. Review suggested by \(provider.title)"
                 candidates.append(JunkCandidate(url: child, kind: .appLeftover, reason: reason, size: 0, group: nil, modified: modified))
             }
         }

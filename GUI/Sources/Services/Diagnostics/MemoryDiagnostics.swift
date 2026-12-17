@@ -46,10 +46,12 @@ final class MemoryDiagnostics {
         let timer = Timer(timeInterval: 60, target: self, selector: #selector(periodicCheckpoint), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical], queue: .main)
         source.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
-                self?.trimCaches(checkpoint: "pressure.trimmed")
+                guard let events = self?.memoryPressureSource?.data else { return }
+                AIWorkload.pressure = !events.intersection([.warning, .critical]).isEmpty
+                if AIWorkload.pressure { self?.trimCaches(checkpoint: "pressure.trimmed") }
             }
         }
         memoryPressureSource = source

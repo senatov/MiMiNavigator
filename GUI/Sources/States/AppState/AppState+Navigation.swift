@@ -16,6 +16,8 @@ extension AppState {
     /// Navigate into a directory with retry logic and spinner for slow volumes (USB, NAS).
     /// Shows cached content instantly if available, then refreshes in background.
     func navigateToDirectory(_ newPath: String, on panel: FavPanelSide, displayPath: String? = nil) async {
+        let finishMeasurement = AIWorkload.begin("Navigation")
+        defer { finishMeasurement() }
         let navigationID = UUID()
         directoryNavigationIDs[panel] = navigationID
         let previousPath = path(for: panel)

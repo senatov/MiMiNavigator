@@ -4,18 +4,26 @@ The staged program covers the entire application. Keep each change small enough 
 
 ## Local AI workstream
 
-Stages 1–3 are implemented in the source tree. See [AI-assisted cleanup](AI_Cleanup.md) for provider selection, privacy limits and testing.
+Stages 1–7 are implemented in the source tree. See [AI-assisted cleanup](AI_Cleanup.md) for provider selection, privacy limits and testing.
 
 1. Shared provider interface for constrained classification and the Apple Foundation Models adapter.
 2. Discovery of installed Qwen helpers and compatible loopback model servers, with a synthetic connection test.
 3. Junk Finder integration with per-model verdict caching and manual review.
 
-### Planned stages
+### Cleanup diagnostics and resource management
 
-4. Expand leftover detection. Correlate launch items, missing executables, package receipts, installed apps and active processes. Show evidence and shared ownership risks. Revalidate before any user-approved move to Trash.
-5. Diagnose memory retention. Compare aggregate memory and cache counters before and after panel changes, closed tabs and searches. Verify suspected leaks with profiling. Avoid inference under memory pressure.
-6. Diagnose database growth. Track table sizes, stale rows, query timings and WAL growth. Use bounded, tested maintenance routines with recovery checks. Never execute generated SQL.
-7. Coordinate workloads. Schedule inference around foreground activity, power, temperature and memory pressure. Measure latency, memory cost and cancellation. Unload only resources owned by the app.
+4. Read-only service evidence for missing launch targets, application matches, package receipts and active paths. Cleanup protects launch directories and rechecks stale application candidates before Trash.
+5. Before and after measurements for panel navigation, tab closure and local search. Memory and row counts are indicators for profiling.
+6. Cleanup.sqlite statistics, bounded hash expiry, rollback on failure and a passive WAL checkpoint. Only fixed routines modify the cache.
+7. One inference at a time. Apply foreground, power, temperature and pressure checks, monitor elapsed time and process memory, and stop owned inference when conditions change.
+
+Optional onboarding offers an existing provider before a managed Qwen3 installation on eligible new profiles. [Setup and verification](AI_Cleanup.md#optional-setup-and-runtime-ownership) describe the prerequisites.
+
+### Follow-up verification
+
+- Profile large directories and the 128 MiB database threshold with Instruments on several Macs.
+- Exercise first-run setup on a clean Mac with and without Homebrew. Evaluate a separately signed runtime for Macs without Homebrew.
+- Test power transitions on a MacBook and service ownership heuristics with more third-party installers.
 
 ### Additional ideas for evaluation
 

@@ -24,19 +24,25 @@ struct LocalAIControls: View {
                 result = ""
             }
             HStack {
+                Button("Setup") { LocalAISetup.shared.present(providers) }
                 Button("Discover") { discover() }
                 Button("Test Connection") { test() }
                     .disabled(selection == LocalAIService.disabled)
-                if operation != nil { ProgressView().controlSize(.small) }
             }
-            Text(result.isEmpty ? hint : result)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if operation != nil { ProgressView().controlSize(.small) }
+                Text(result.isEmpty ? hint : result)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(width: 290)
         .disabled(operation != nil)
         .onAppear { discover() }
+        .onChange(of: LocalAISetup.shared.busy) { _, busy in
+            if !busy { selection = LocalAIService.selection; discover() }
+        }
         .onDisappear {
             operation?.cancel()
             operation = nil
@@ -47,7 +53,7 @@ struct LocalAIControls: View {
         switch selection {
         case "apple": JunkAIReviewer.statusText
         case LocalAIService.disabled: "New AI reviews are disabled."
-        case LocalAIService.automatic: "Use Apple Intelligence when ready, then the installed local-qwen helper."
+        case LocalAIService.automatic: "Use Apple Intelligence when ready, then managed Qwen or the local-qwen helper."
         default: "Use only trusted local models. A local server can forward requests. Changes apply on the next scan."
         }
     }
