@@ -56,6 +56,24 @@ struct TabBarView: View {
                 )
             }
             ShelfTab(panel: panelSide)
+            if let active = tabs.first(where: { $0.id == activeID }) {
+                Menu {
+                    TabContextMenu(
+                        tab: active, isOnlyTab: isOnlyTab, tabCount: tabs.count,
+                        onClose: { handleTabClose(active) },
+                        onCloseOthers: { handleCloseOthers(keeping: active) },
+                        onCloseToRight: { handleCloseToRight(of: active) },
+                        onDuplicate: { handleDuplicate(active) }
+                    )
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(width: 28, height: 22)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Tab actions for \(active.displayName)")
+                .help("Active Tab Actions")
+            }
             addTabButton
         }
     }
@@ -66,7 +84,7 @@ struct TabBarView: View {
         Button(action: handleAddTab) {
             Image(systemName: "plus")
                 .font(.system(size: 10, weight: .bold))
-                .frame(width: 20, height: 18)
+                .frame(width: 26, height: 22)
         }
         .buttonStyle(TabStripControlButtonStyle(isEmphasized: true))
         .disabled(!tabManager.canAddTab)
@@ -80,7 +98,7 @@ struct TabBarView: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 9, weight: .bold))
-                .frame(width: 18, height: 18)
+                .frame(width: 26, height: 22)
         }
         .buttonStyle(TabStripControlButtonStyle(isEmphasized: false))
         .accessibilityLabel(Text(title))

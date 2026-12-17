@@ -63,6 +63,7 @@ struct SettingsWindowView: View {
         }
         .onChange(of: coordinator.pendingSection) { _, newValue in
             if let section = newValue {
+                searchText = ""
                 selectedSection = section
                 coordinator.pendingSection = nil
             }
@@ -142,19 +143,6 @@ struct SettingsWindowView: View {
             }
 
             Spacer(minLength: 0)
-
-            HStack {
-                Button {
-                    // reserved: import/export/reset settings
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundStyle(SettingsVisualStyle.secondaryText)
-                }
-                .buttonStyle(.plain)
-                .padding(10)
-                Spacer()
-            }
-            .overlay(alignment: .top) { Divider() }
         }
         .background {
             if materials.effectiveStyle == .defaults { Rectangle().fill(.regularMaterial) }
@@ -228,6 +216,7 @@ struct SettingsWindowView: View {
                         Divider().padding(.horizontal, 24).padding(.bottom, 16)
                         Group {
                             switch selectedSection {
+                            case .toolbar:            SettingsToolbarPane()
                             case .general:            SettingsGeneralPane()
                             case .colorsPanels:       SettingsColorsPanelsPane()
                             case .colorsChrome:       SettingsColorsChromePane()

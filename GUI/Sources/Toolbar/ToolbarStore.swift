@@ -64,7 +64,7 @@ final class ToolbarStore {
         orderedIDs.filter { $0 != .buildInfo && visibleIDs.contains($0) }
     }
 
-    /// Ordered items that can be customized in the dialog.
+    /// Ordered items that can be customized in Settings.
     var customizableItems: [ToolbarItemID] {
         orderedIDs.filter { !$0.isFixed && !$0.isStatusBadge }
     }
@@ -72,11 +72,6 @@ final class ToolbarStore {
     /// Visible customizable items shown in the current toolbar strip.
     var customizableVisibleItems: [ToolbarItemID] {
         customizableItems.filter { visibleIDs.contains($0) }
-    }
-
-    /// Ordered items that are currently hidden (shown as disabled in palette).
-    var hiddenItems: [ToolbarItemID] {
-        orderedIDs.filter { !visibleIDs.contains($0) }
     }
 
     /// Minimum number of buttons that must remain visible at all times.
@@ -99,25 +94,6 @@ final class ToolbarStore {
         log.debug("[Toolbar] toggled \(id.rawValue) → visible=\(visibleIDs.contains(id))")
     }
 
-    /// Hides a visible customizable item without using toggle semantics.
-    func hideItem(_ id: ToolbarItemID) {
-        guard !id.isFixed, visibleIDs.contains(id) else { return }
-        guard customizableVisibleItems.count > ToolbarStore.minVisibleCount else {
-            log.warning("[Toolbar] cannot hide \(id.rawValue) — minimum 1 visible")
-            return
-        }
-        visibleIDs.remove(id)
-        save()
-        log.debug("[Toolbar] hid \(id.rawValue)")
-    }
-
-    /// Move item at source index to destination index (drag reorder within palette).
-    func move(fromOffsets: IndexSet, toOffset: Int) {
-        orderedIDs.move(fromOffsets: fromOffsets, toOffset: toOffset)
-        save()
-        log.debug("[Toolbar] reordered — new order: \(orderedIDs.map(\.rawValue))")
-    }
-
     /// Reposition a visible item inside the current toolbar strip.
     func moveVisibleItem(_ id: ToolbarItemID, toVisibleIndex targetVisibleIndex: Int) {
         guard visibleIDs.contains(id), let fromOrderedIndex = orderedIDs.firstIndex(of: id) else { return }
@@ -128,26 +104,6 @@ final class ToolbarStore {
         orderedIDs.move(fromOffsets: IndexSet(integer: fromOrderedIndex), toOffset: destination)
         save()
         log.debug("[Toolbar] moved visible item \(id.rawValue) to visibleIndex=\(insertionIndex)")
-    }
-
-    /// Makes a hidden item visible and inserts it at the requested toolbar position.
-    func showItem(_ id: ToolbarItemID, atVisibleIndex targetVisibleIndex: Int) {
-        guard !id.isFixed else { return }
-        guard !visibleIDs.contains(id) else {
-            moveVisibleItem(id, toVisibleIndex: targetVisibleIndex)
-            return
-        }
-        visibleIDs.insert(id)
-        guard let fromOrderedIndex = orderedIDs.firstIndex(of: id) else {
-            save()
-            return
-        }
-        let currentVisibleItems = visibleItems.filter { $0 != id }
-        let insertionIndex = max(0, min(targetVisibleIndex, currentVisibleItems.count))
-        let destination = orderedDestination(for: insertionIndex, visibleSequence: currentVisibleItems, moving: id)
-        orderedIDs.move(fromOffsets: IndexSet(integer: fromOrderedIndex), toOffset: destination)
-        save()
-        log.debug("[Toolbar] showed item \(id.rawValue) at visibleIndex=\(insertionIndex)")
     }
 
     /// Reset order and visibility to factory defaults.
@@ -169,6 +125,17 @@ final class ToolbarStore {
 
     // MARK: - Persistence
 
+    // MARK: - Only commands absent from the saved order are new
+    static func restoredVisibility(order: [String]?, visible: [String]) -> Set<ToolbarItemID> {
+        var result = Set(visible.compactMap(ToolbarItemID.init(rawValue:)).filter { !$0.isFixed })
+        if let order {
+            result.formUnion(ToolbarItemID.defaultVisible.filter { !order.contains($0.rawValue) })
+        }
+        if !result.contains(where: { !$0.isStatusBadge }) { result.insert(.refresh) }
+        return result
+    }
+
+    // MARK: - Load preferences
     private func load() {
         let ud = MiMiDefaults.shared
         iconColorHex = ud.object(forKey: iconColorsKey) as? [String: String] ?? [:]
@@ -182,18 +149,9 @@ final class ToolbarStore {
             orderedIDs = restored.filter { !$0.isStatusBadge } + restored.filter(\.isStatusBadge)
         }
 
-        // Load visibility — new IDs not in saved set are added as visible by default
         if let rawVisible = ud.array(forKey: visibilityKey) as? [String] {
-            let saved = Set(rawVisible.compactMap { ToolbarItemID(rawValue: $0) }.filter { !$0.isFixed })
-            let knownSaved = Set(rawVisible)  // raw strings that were in MiMiDefaults
-            let brandNew = ToolbarItemID.allCases.filter {
-                !$0.isFixed && !knownSaved.contains($0.rawValue)
-            }
-            visibleIDs = saved.union(Set(brandNew))
-        } else {
-            visibleIDs = Set(ToolbarItemID.defaultVisible)
+            visibleIDs = Self.restoredVisibility(order: ud.array(forKey: orderKey) as? [String], visible: rawVisible)
         }
-
         // Load menu bar visibility (default = true)
         if ud.object(forKey: menuBarKey) != nil {
             menuBarVisible = ud.bool(forKey: menuBarKey)

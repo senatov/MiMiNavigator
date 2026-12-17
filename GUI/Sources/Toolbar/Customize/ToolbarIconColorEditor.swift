@@ -15,21 +15,23 @@ struct ToolbarIconColorEditor: View {
 
     // MARK: - Body
     var body: some View {
-        HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Toggle("Icon Colors", isOn: $showsColors)
                 .toggleStyle(.button)
-            if showsColors {
-                Picker("Toolbar button", selection: $selectedID) {
-                    ForEach(targets) { target in
-                        Label(target.title, systemImage: target.icon).tag(target.id)
+            if showsColors, let target = targets.first(where: { $0.id == selectedID }) {
+                HStack {
+                    Picker("Toolbar button", selection: $selectedID) {
+                        ForEach(targets) { option in
+                            Label(option.title, systemImage: option.icon).tag(option.id)
+                        }
                     }
-                }
-                .labelsHidden()
-                .frame(width: 150)
-                if let target = targets.first(where: { $0.id == selectedID }) {
+                    .labelsHidden()
+                    .frame(maxWidth: 200)
                     ColorPicker("Icon color", selection: color(for: target), supportsOpacity: false)
                         .labelsHidden()
                         .accessibilityLabel("\(target.title) icon color")
+                }
+                HStack {
                     TextField("Hex color", text: $hexDraft, prompt: Text("#RRGGBB"))
                         .accessibilityLabel("Hex color")
                         .frame(width: 84)

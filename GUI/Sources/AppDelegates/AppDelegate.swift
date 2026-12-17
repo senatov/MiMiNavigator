@@ -72,10 +72,6 @@ import LogKit
         scheduleBookmarkRestore()
         logStartupStep("bookmark restore scheduled")
 
-        log.debug("starting toolbar right-click monitor")
-        ToolbarRightClickMonitor.shared.start()
-        logStartupStep("toolbar right-click monitor started")
-
         ContextMenuOptionCoordinator.shared.start()
         logStartupStep("context menu Option monitor started")
 

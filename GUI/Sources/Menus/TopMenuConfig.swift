@@ -23,9 +23,9 @@ import Foundation
                 hotKey: .openSettings
             ),
             MenuItem(
-                title: "Customize Toolbar…",
+                title: "Toolbar Settings…",
                 icon: "wrench.and.screwdriver",
-                action: { ToolbarCustomizeCoordinator.shared.show() },
+                action: { SettingsCoordinator.shared.openOnSection(.toolbar) },
                 shortcut: nil
             ),
         ])

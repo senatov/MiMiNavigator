@@ -5,7 +5,7 @@
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Enumeration of all customisable toolbar buttons.
 //   Provides metadata (label, SF symbol, help text) used by both
-//   the live toolbar and the Customize Toolbar dialog.
+//   the live toolbar and Settings → Toolbar.
 
 import Foundation
 

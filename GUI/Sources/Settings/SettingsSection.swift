@@ -12,6 +12,7 @@ import Foundation
 // MARK: - SettingsSection
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case general        = "General"
+    case toolbar        = "Toolbar"
     // Colors group
     case colorsPanels   = "Panels & Files"
     case colorsChrome   = "Chrome & Borders"
@@ -57,6 +58,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
 
     var icon: String {
         switch self {
+        case .toolbar: return "menubar.rectangle"
         case .general:           return "gear"
         case .colorsPanels:      return "rectangle.split.2x1.fill"
         case .colorsChrome:      return "slider.horizontal.3"
@@ -80,6 +82,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
 
     var summary: String {
         switch self {
+        case .toolbar: return "Button order, visibility, labels and icon colors"
         case .general: return "Appearance, language, file display and startup behavior"
         case .colorsPanels: return "File panels, rows, metadata and selection colors"
         case .colorsChrome: return "Window chrome, separators and structural surfaces"
@@ -108,8 +111,9 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
 
     private var searchTerms: String {
         switch self {
+        case .toolbar: return "customize toolbar menu bar show hide rearrange move icons text reset " + ToolbarItemID.defaultOrder.map(\.label).joined(separator: " ")
         case .general:
-            return "appearance window materials defaults liquid glass translucent solid surface wash transparency light dark language toolbar graphs memory threads intervals interface scale font hidden files extensions auto-fit columns startup home last visited desktop downloads"
+            return "appearance window materials defaults liquid glass translucent solid surface wash transparency light dark language graphs memory threads intervals interface scale font hidden files extensions auto-fit columns startup home last visited desktop downloads"
         case .colorsPanels:
             return "theme preset dark variant background file name directory symlink accent dialog selection active inactive border hidden marked parent archive path count column name size kind date permissions owner group divider line width"
         case .colorsChrome:

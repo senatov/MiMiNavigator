@@ -89,10 +89,6 @@ struct SettingsGeneralPane: View {
                         .fixedSize()
                     }
                     Divider()
-                    SettingsRow(label: "Toolbar items:", help: "Choose and arrange toolbar buttons") {
-                        Button("Customize Toolbar…") { ToolbarCustomizeCoordinator.shared.show() }
-                    }
-                    Divider()
                     SettingsRow(label: "Diagnostics:", help: "Configure the graphs in the bottom bar") {
                         ResourceGraphSettings()
                     }

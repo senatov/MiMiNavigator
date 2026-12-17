@@ -3,6 +3,7 @@
 
 import FileModelKit
 import Foundation
+import SwiftUI
 import XCTest
 
 @testable import MiMiNavigator
@@ -163,5 +164,24 @@ final class AttributeTargetTests: XCTestCase {
         try FileManager.default.removeItem(at: urls[0])
         try FileManager.default.createSymbolicLink(at: urls[0], withDestinationURL: urls[1])
         XCTAssertThrowsError(try AttributeTarget.load(urls))
+    }
+}
+
+// MARK: - Toolbar settings
+@MainActor
+final class ToolbarSettingsTests: XCTestCase {
+    func testHiddenCommandsStayHiddenAcrossLaunches() {
+        let order = ToolbarItemID.defaultOrder.map(\.rawValue)
+        XCTAssertEqual(ToolbarStore.restoredVisibility(order: order, visible: ["refresh"]), [.refresh])
+        XCTAssertEqual(ToolbarStore.restoredVisibility(order: order, visible: ["memory"]), [.refresh, .memory])
+        XCTAssertTrue(ToolbarStore.restoredVisibility(order: ["refresh"], visible: ["refresh"]).contains(.settings))
+        XCTAssertFalse(ToolbarStore.restoredVisibility(order: ["refresh"], visible: ["refresh"]).contains(.multiRename))
+    }
+
+    func testToolbarIsSearchableByCommandAndFitsNarrowSettings() {
+        XCTAssertTrue(SettingsSection.toolbar.searchableText.localizedCaseInsensitiveContains("Hidden Files"))
+        let pane = SettingsToolbarPane().groupBoxStyle(SettingsFluentGroupBoxStyle())
+        let host = NSHostingController(rootView: pane)
+        XCTAssertLessThanOrEqual(host.sizeThatFits(in: CGSize(width: 352, height: 1400)).width, 352)
     }
 }
