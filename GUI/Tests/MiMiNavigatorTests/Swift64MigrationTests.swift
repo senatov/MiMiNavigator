@@ -355,3 +355,43 @@ private actor ResultCollector {
     var results: [FindFilesResult] = []
     func append(_ result: FindFilesResult) { results.append(result) }
 }
+
+// MARK: - Local Model Updates
+struct LocalModelUpdateTests {
+    @Test func verifiesExactManifestEntry() throws {
+        let target = try #require(LocalModelUpdate(ManagedQwen()))
+        let sha = String(repeating: "a", count: 40)
+        let json = #"{"sha":"\#(sha)","siblings":[{"rfilename":"\#(target.filename)","lfs":{"sha256":"\#(ManagedQwen.digest)","size":1107409472}}]}"#
+        #expect(try target.revision(Data(json.utf8), installedHash: ManagedQwen.digest).current)
+        #expect(try !target.revision(Data(json.utf8), installedHash: "old").current)
+        let invalid = json.replacingOccurrences(of: target.filename, with: "another.gguf")
+        #expect(throws: URLError.self) { try target.revision(Data(invalid.utf8), installedHash: "old") }
+    }
+
+    @Test func rejectsChangedWeightsAndKeepsPreviousVersion() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = ManagedQwen(modelURL: folder.appendingPathComponent("test.gguf"))
+        let target = try #require(LocalModelUpdate(model))
+        let staged = folder.appendingPathComponent("download")
+        try Data("old".utf8).write(to: target.path)
+        try Data("new".utf8).write(to: staged)
+        let oldKey = model.reviewCacheID
+        #expect(throws: CocoaError.self) { try target.publish(staged, expected: "changed") }
+        try target.publish(staged, expected: ManagedQwen.checksum(target.path))
+        #expect(try Data(contentsOf: target.path) == Data("new".utf8))
+        #expect(try Data(contentsOf: target.path.appendingPathExtension("previous")) == Data("old".utf8))
+        #expect(oldKey != model.reviewCacheID)
+    }
+
+    @Test func checksInstalledHelperModelsWhenRequested() async throws {
+        guard ProcessInfo.processInfo.environment["MIMI_CHECK_QWEN_UPDATES"] == "1" else { return }
+        for helper in QwenHelper.installed {
+            let target = try #require(LocalModelUpdate(helper))
+            let result = try await target.check()
+            print(helper.title, result.summary)
+            #expect(result.installedHash.count == 64)
+        }
+    }
+}

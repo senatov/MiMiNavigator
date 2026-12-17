@@ -35,7 +35,7 @@ struct ManagedQwen: LocalAIProvider {
         }
         try Task.checkCancellation()
         guard files.isExecutableFile(atPath: executable.path),
-              let url = URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/" + fileName)
+              let url = URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/" + fileName)
         else { throw CocoaError(.fileNoSuchFile) }
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }

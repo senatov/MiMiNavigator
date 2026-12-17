@@ -17,9 +17,19 @@ It checks again every five seconds while waiting. A completed automatic pass is 
 The absence of ~/.mimi/defaults.json at preference initialization identifies a new profile. Four seconds after launch, eligible profiles check Apple Intelligence with a synthetic request. A successful reply suppresses setup. No third-party model receives a prompt until the user chooses it. **Skip Setup** keeps the existing preference. Open **Find Files → Cleanup → Setup** later to retry.
 
 - Eligibility policy requires Apple silicon, 8 GiB physical memory, 3 GB free on the Application Support volume, nominal temperature, no memory pressure and Low Power Mode off.
-- Prefer **Test and Use** with a trusted installed provider. If it fails or the user reports that no detected model is suitable, offer **Install and Test Qwen3**. The button authorizes Homebrew installation of llama.cpp and dependencies if needed, then a 1.11 GB download of [Unsloth Qwen3 1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF). Homebrew or llama-completion must already exist under /opt/homebrew.
-- ManagedQwen streams SHA-256 verification against the pinned digest before moving the model into ~/Library/Application Support/MiMiNavigator/Models. Existing weights are never overwritten. A changed upstream digest requires review. A cancelled setup can leave installed packages or verified weights in place. Test before updating the preference.
+- Prefer **Test and Use** with an installed provider. If it fails or the user reports that no detected model is suitable, offer **Install and Test Qwen3**. The button authorizes Homebrew installation of llama.cpp and dependencies if needed, then a 1.11 GB download of [Unsloth Qwen3 1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF). Homebrew or llama-completion must already exist under /opt/homebrew.
+- ManagedQwen streams SHA-256 verification against the pinned digest before moving the model into ~/Library/Application Support/MiMiNavigator/Models. First installation uses a pinned revision and never overwrites existing weights. The update flow below handles replacements. A cancelled setup can leave installed packages or verified weights in place. Test before updating the preference.
 - The managed provider launches llama-completion offline per request with constrained output. The process exits after use. No shared server is stopped. For removal, switch providers before removing the managed GGUF. Other apps may use the Homebrew runtime.
+
+## Connection and update policy
+
+All installed models are trusted for both MiMiNavigator AI functions. There is no trust prompt or separate capability grant. The chosen provider receives the same restricted input and verdict schema as every other provider. This setting grants no OS permissions. All file operations and database decisions remain under application control.
+
+- **Setup → Test and Use** changes the preference on success. **Test Connection** tests the current setting. Choosing a pinned model in Cleanup is also supported. The shared helper handles the key for ports 18081 and 18082. The managed model is an offline process without a server.
+- **Check for Updates** reads Unsloth metadata over HTTPS and computes the local SHA-256 without uploading the file. Only matching Qwen3 1.7B or 8B Q4_K_M weights are eligible. A different checksum indicates different content, not necessarily a newer generation. No unattended model download runs at launch.
+- **Download and Update** uses the immutable commit from the manifest, verifies file size and SHA-256, runs an offline llama-completion test, then checks that the original file has not changed. Same-directory rename publishes the replacement. One previous version remains beside the model with the .previous suffix. To revert, stop any consumer and restore that copy to the original path. The file identity and modification time separate cached classifications across replacements.
+- Shared local-qwen servers may retain old weights in memory. Restart them when idle. MiMiNavigator never stops other clients. Manage Apple models through macOS and external servers through their own tools. Switching families, quantizations or sizes requires a separate installation.
+- To test actual metadata lookup without replacing weights, run LocalModelUpdateTests with TEST_RUNNER_MIMI_CHECK_QWEN_UPDATES=1 on a Mac with the local-qwen helper.
 
 ## Diagnostics and maintenance
 
@@ -44,9 +54,9 @@ Run LocalAIProviderTests and JunkScanSafetyTests. To exercise real inference, se
 ### Provider discovery and trust
 
 - The Apple adapter uses Foundation Models. Check Apple Intelligence & Siri in System Settings if it is unavailable.
-- The Qwen adapter recognizes the executable at `~/.local/bin/local-qwen` alongside the corresponding Qwen3 1.7B or 8B Q4_K_M weights in `~/.local/share/local-qwen/models`. It passes metadata through standard input. The helper manages llama.cpp startup, credentials and idle unloading. Only enable this option or Automatic if you trust that executable.
-- Discovery also queries the OpenAI-compatible `/v1/models` route at 127.0.0.1 on ports 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). These labels identify conventional ports. Select a trusted offline model explicitly before inference. A local listener can forward data elsewhere. Redirects are blocked. Only servers without required API credentials are supported by this adapter. Chat requests use `/v1/chat/completions`.
-- Discovery never installs software. Only the explicit Setup installation action downloads model weights. Configure external servers to avoid cloud forwarding or automatic downloads. The built-in detection does not search arbitrary folders or launch arbitrary GGUF files.
+- The Qwen adapter recognizes the executable at `~/.local/bin/local-qwen` alongside the corresponding Qwen3 1.7B or 8B Q4_K_M weights in `~/.local/share/local-qwen/models`. It passes metadata through standard input. The helper manages llama.cpp startup, credentials and idle unloading. The helper handles local authentication.
+- Discovery also queries the OpenAI-compatible `/v1/models` route at 127.0.0.1 on ports 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). These labels identify conventional ports. Select the server model explicitly for inference. A local listener can forward data elsewhere. Redirects are blocked. Only servers without required API credentials are supported by this adapter. Chat requests use `/v1/chat/completions`.
+- Discovery never installs software. Only explicit installation or update actions download model weights. Configure external servers to avoid cloud forwarding or automatic downloads. The built-in detection does not search arbitrary folders or launch arbitrary GGUF files.
 
 ## What the scan can identify
 

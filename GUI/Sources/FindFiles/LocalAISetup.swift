@@ -7,6 +7,8 @@ final class LocalAISetup {
     var status = ""
     var busy = false
     var offerInstall = false
+    var revision: LocalModelUpdate.Revision?
+    var checkedID: String?
     private var installation: Task<Void, Never>?
     private var window: NSWindow?
 
@@ -42,6 +44,8 @@ final class LocalAISetup {
         if let window, window.isVisible { window.makeKeyAndOrderFront(nil); return }
         if !busy {
             status = ""
+            revision = nil
+            checkedID = nil
             offerInstall = !providers.contains { $0.id != "apple" }
         }
         let controller = NSHostingController(rootView: LocalAISetupView(providers: providers))
@@ -79,6 +83,37 @@ final class LocalAISetup {
         }
     }
 
+    // MARK: - Check or Apply a Specific Weight Revision
+    func update(_ provider: any LocalAIProvider, install: Bool) {
+        guard !busy, let target = LocalModelUpdate(provider) else { return }
+        let pending = checkedID == provider.id ? revision : nil
+        guard !install || pending?.current == false else { return }
+        busy = true
+        status = install ? "Downloading, verifying and testing \(provider.title)…" : "Comparing local weights with \(target.repository) on Hugging Face…"
+        revision = nil
+        checkedID = nil
+        installation = Task {
+            defer { busy = false; installation = nil }
+            do {
+                if install, let pending {
+                    try await target.apply(pending)
+                    status = "Updated \(provider.title). Previous weights saved as \(target.filename).previous."
+                    if provider is QwenHelper { status += " Restart the shared helper when idle to load the new weights." }
+                } else {
+                    let result = try await target.check()
+                    try Task.checkCancellation()
+                    revision = result
+                    checkedID = provider.id
+                    status = result.summary
+                }
+            } catch {
+                if Task.isCancelled { status = "Update cancelled." }
+                else if (error as? CocoaError)?.code == .fileWriteOutOfSpace { status = "Free space for the new weights plus 1 GB, then check again." }
+                else { status = "Could not \(install ? "update" : "check") \(provider.title). \(error.localizedDescription) The installed model is unchanged." }
+            }
+        }
+    }
+
     func cancel() { installation?.cancel() }
     func close() { window?.close() }
 }
@@ -89,22 +124,43 @@ struct LocalAISetupView: View {
     @State private var selected = ""
     private let setup = LocalAISetup.shared
 
+    private var provider: (any LocalAIProvider)? { providers.first { $0.id == selected } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Optional local AI for Cleanup").font(.title2.bold())
             Text("Review possible leftovers from uninstalled apps using entry names and categories. You can also ask for a second opinion on memory and database statistics. AI never deletes files or runs SQL.")
-            Text("All standard checks work without AI. You can set this up later in Find Files → Cleanup.")
+            Text("All installed models can use both AI features. Choose one for new requests. Standard checks work without AI.")
+            Text("Automatic tries Apple first, then managed Qwen, then the shared helper. Off stops new AI reviews. Set either option in Cleanup → Local AI.").font(.callout)
             if !providers.isEmpty {
                 Picker("Existing model", selection: $selected) {
-                    Text("Choose a trusted model").tag("")
+                    Text("Choose a model").tag("")
                     ForEach(providers, id: \.id) { Text($0.title).tag($0.id) }
                 }
-                Text("A local server may forward requests. Only use providers you trust.").font(.caption)
-                Button("Test and Use") { setup.start(providers.first { $0.id == selected }) }
-                    .disabled(selected.isEmpty || setup.busy)
+                .disabled(setup.busy)
+                if let provider {
+                    Text(provider.connectionDetails).font(.callout).textSelection(.enabled)
+                    Text("Test and Use sends a sample without filenames. A successful reply selects this model.").font(.caption)
+                    HStack {
+                        Button("Test and Use") { setup.start(provider) }
+                        if let target = LocalModelUpdate(provider) {
+                            Button("Check for Updates") { setup.update(provider, install: false) }
+                                .help("Compare the installed file with the same model on Hugging Face. No weights are downloaded.")
+                            if setup.checkedID == selected, setup.revision?.current == false {
+                                Button("Download and Update") { setup.update(provider, install: true) }
+                                    .help("Replace only " + target.filename + " after verification and a local test.")
+                            }
+                        }
+                    }
+                    .disabled(setup.busy)
+                    if let target = LocalModelUpdate(provider) {
+                        Text(target.path.path).font(.caption).textSelection(.enabled)
+                        Text("Updates keep the same model size and save one previous copy. Shared weights also change for other apps.").font(.caption)
+                    }
+                }
             }
             if ManagedQwen.installed {
-                Text("The managed Qwen3 model is installed. Select it above to test it.")
+                Text("MiMiNavigator’s own Qwen3 is installed. Select it above to check for updates.").font(.caption)
             } else if !setup.offerInstall {
                 Button("No usable model? Show installation options") { setup.offerInstall = true }
                     .disabled(setup.busy)
@@ -120,14 +176,21 @@ struct LocalAISetupView: View {
             HStack {
                 if setup.busy {
                     ProgressView().controlSize(.small)
-                    Button("Cancel Setup") { setup.cancel() }
+                    Button("Cancel") { setup.cancel() }
                 }
                 Spacer()
                 Button(setup.busy ? "Hide" : setup.status.isEmpty ? "Skip Setup" : "Close") { setup.close() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(22)
-        .frame(width: 490)
+        .frame(width: 550)
+        .onAppear {
+            let current = LocalAIService.selection
+            selected = providers.first { $0.id == current }?.id ?? providers.first?.id ?? ""
+        }
+        .onChange(of: selected) { old, _ in
+            if !old.isEmpty && !setup.busy { setup.status = "" }
+        }
         .fixedSize(horizontal: false, vertical: true)
     }
 }

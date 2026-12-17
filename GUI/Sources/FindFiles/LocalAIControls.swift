@@ -54,7 +54,7 @@ struct LocalAIControls: View {
         case "apple": JunkAIReviewer.statusText
         case LocalAIService.disabled: "New AI reviews are disabled."
         case LocalAIService.automatic: "Use Apple Intelligence when ready, then managed Qwen or the local-qwen helper."
-        default: "Use only trusted local models. A local server can forward requests. Changes apply on the next scan."
+        default: "All AI features enabled. Open Setup for connection details and model updates."
         }
     }
 

@@ -72,6 +72,7 @@ struct QwenHelper: LocalAIProvider {
     var id: String { "local-qwen:Qwen3-\(size)B-Q4_K_M" }
     var title: String { "Qwen3 \(size)B · llama.cpp" }
     private static let home = FileManager.default.homeDirectoryForCurrentUser
+    var weights: URL { Self.home.appendingPathComponent(".local/share/local-qwen/models/Qwen3-\(size)B-Q4_K_M.gguf") }
     private static let executable = home.appendingPathComponent(".local/bin/local-qwen")
 
     // MARK: - Detect Helper Without Starting Inference
@@ -79,7 +80,7 @@ struct QwenHelper: LocalAIProvider {
         let files = FileManager.default
         guard files.isExecutableFile(atPath: executable.path) else { return [] }
         return [Self(mode: "fast", size: "1.7"), Self(mode: "deep", size: "8")].filter {
-            files.isReadableFile(atPath: home.appendingPathComponent(".local/share/local-qwen/models/Qwen3-\($0.size)B-Q4_K_M.gguf").path)
+            files.isReadableFile(atPath: $0.weights.path)
         }
     }
 

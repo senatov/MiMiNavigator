@@ -143,6 +143,7 @@ extension JunkScanEngine {
         let running = await MainActor.run {
             Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier).map { $0.lowercased() })
         }
+        let cacheID = provider.reviewCacheID
         let receipts = ServiceAudit.receiptIDs()
         var reviewAttempts = 0
         var reviewFailed = false
@@ -164,7 +165,7 @@ extension JunkScanEngine {
                       Date().timeIntervalSince(modified) > 180 * 86400 else { continue }
                 let recommended: Bool
                 guard await LocalAIService.selection == selection else { return }
-                if let cached = await JunkScanDatabase.shared.aiReview(for: child, modified: modified, provider: provider.id) {
+                if let cached = await JunkScanDatabase.shared.aiReview(for: child, modified: modified, provider: cacheID) {
                     recommended = cached
                 } else {
                     guard reviewAttempts < 40, !reviewFailed else { continue }
@@ -179,7 +180,7 @@ extension JunkScanEngine {
                         }
                         try Task.checkCancellation()
                         recommended = review
-                        await JunkScanDatabase.shared.saveAIReview(review, for: child, modified: modified, provider: provider.id)
+                        await JunkScanDatabase.shared.saveAIReview(review, for: child, modified: modified, provider: cacheID)
                     } catch {
                         try Task.checkCancellation()
                         reviewFailed = true
