@@ -40,7 +40,7 @@ actor JunkScanDatabase {
         BEGIN IMMEDIATE;
         CREATE TABLE IF NOT EXISTS hashes (path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL, digest TEXT NOT NULL, seen REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS snapshots (root TEXT PRIMARY KEY, payload BLOB NOT NULL, saved REAL NOT NULL);
-        CREATE TABLE IF NOT EXISTS ai_reviews (path TEXT PRIMARY KEY, modified REAL NOT NULL, recommend INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS local_ai_reviews (path TEXT NOT NULL, provider TEXT NOT NULL, modified REAL NOT NULL, recommend INTEGER NOT NULL, PRIMARY KEY(path, provider));
         CREATE TABLE IF NOT EXISTS scan_state (root TEXT PRIMARY KEY, active INTEGER NOT NULL, visited INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS scan_queue (root TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(root, path));
         CREATE TABLE IF NOT EXISTS scan_files (root TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL, PRIMARY KEY(root, path));
@@ -80,24 +80,26 @@ actor JunkScanDatabase {
     }
 
     // MARK: - Cached AI Review
-    func aiReview(for url: URL, modified: Date) -> Bool? {
+    func aiReview(for url: URL, modified: Date, provider: String) -> Bool? {
         guard let database else { return nil }
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, "SELECT recommend FROM ai_reviews WHERE path = ? AND modified = ?", -1, &statement, nil) == SQLITE_OK else { return nil }
+        guard sqlite3_prepare_v2(database, "SELECT recommend FROM local_ai_reviews WHERE path = ? AND modified = ? AND provider = ?", -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }
         bind(url.path, to: statement, at: 1)
         sqlite3_bind_double(statement, 2, modified.timeIntervalSince1970)
+        bind(provider, to: statement, at: 3)
         guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
         return sqlite3_column_int(statement, 0) == 1
     }
 
     // MARK: - Save AI Review
-    func saveAIReview(_ recommend: Bool, for url: URL, modified: Date) {
+    func saveAIReview(_ recommend: Bool, for url: URL, modified: Date, provider: String) {
         writeCache("save AI review") {
-            try withStatement("INSERT OR REPLACE INTO ai_reviews (path, modified, recommend) VALUES (?, ?, ?)", operation: "save AI review") { statement in
+            try withStatement("INSERT OR REPLACE INTO local_ai_reviews (path, modified, recommend, provider) VALUES (?, ?, ?, ?)", operation: "save AI review") { statement in
                 try check(bind(url.path, to: statement, at: 1), operation: "bind review path")
                 try check(sqlite3_bind_double(statement, 2, modified.timeIntervalSince1970), operation: "bind review modification time")
                 try check(sqlite3_bind_int(statement, 3, recommend ? 1 : 0), operation: "bind recommendation")
+                try check(bind(provider, to: statement, at: 4), operation: "bind review provider")
                 try check(sqlite3_step(statement), expected: SQLITE_DONE, operation: "save AI review")
             }
         }

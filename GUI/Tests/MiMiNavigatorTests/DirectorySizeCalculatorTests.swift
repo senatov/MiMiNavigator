@@ -1,6 +1,8 @@
 // DirectorySizeCalculatorTests.swift
 // MiMiNavigatorTests
 
+import AppKit
+import SwiftUI
 import Foundation
 import FileModelKit
 import Testing
@@ -267,5 +269,56 @@ struct ScannerPublicationPreparationTests {
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: false)
         return root
+    }
+}
+
+// MARK: - Local AI Provider Tests
+struct LocalAIProviderTests {
+    @Test func acceptsOnlyWholeVerdicts() {
+        #expect(LocalAIService.verdict(" review\n") == true)
+        #expect(LocalAIService.verdict("KEEP") == false)
+        for text in ["", "DELETE", "REVIEW.", "KEEP\nREVIEW", "<think>KEEP</think>REVIEW"] {
+            #expect(LocalAIService.verdict(text) == nil)
+        }
+    }
+
+    @Test func ignoresDuplicateAndIneligibleModels() throws {
+        let listing = #"{"data":[{"id":"a"},{"id":"a"},{"id":"x:cloud"},{"id":"embed-large"},{"id":"x\ny"},{"id":""}]}"#
+        #expect(try LoopbackAI.models(in: Data(listing.utf8)) == ["a"])
+    }
+
+    @Test func missingSelectionDoesNotFallBack() async throws {
+        for selection in ["disabled", "missing", "https://example.org"] {
+            let provider = try await LocalAIService.resolve(selection)
+            #expect(provider == nil)
+        }
+    }
+
+    @Test func isolatesCachedDecisions() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = JunkScanDatabase(databaseURL: folder.appendingPathComponent("test.sqlite"))
+        let item = folder.appendingPathComponent("org.example.cache")
+        let time = Date(timeIntervalSince1970: 12345)
+        await db.saveAIReview(true, for: item, modified: time, provider: "apple")
+        await db.saveAIReview(false, for: item, modified: time, provider: "llama.cpp:a")
+        #expect(await db.aiReview(for: item, modified: time, provider: "apple") == true)
+        #expect(await db.aiReview(for: item, modified: time, provider: "llama.cpp:a") == false)
+        #expect(await db.aiReview(for: item, modified: time, provider: "llama.cpp:b") == nil)
+        #expect(await db.aiReview(for: item, modified: time.addingTimeInterval(1), provider: "apple") == nil)
+    }
+
+    // MARK: - Exercise the Debug App's Hosted SwiftUI Controls
+    @Test @MainActor func cleanupControlsFitHeader() {
+        let host = NSHostingView(rootView: LocalAIControls())
+        let window = NSWindow(contentViewController: NSViewController())
+        window.contentView = host
+        window.setContentSize(NSSize(width: 340, height: 200))
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width == 290)
+        #expect(host.fittingSize.height > 44)
+        #expect(host.fittingSize.height <= 200)
     }
 }

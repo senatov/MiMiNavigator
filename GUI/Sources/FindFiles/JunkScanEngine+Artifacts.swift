@@ -137,14 +137,14 @@ extension JunkScanEngine {
 
     // MARK: - Possible Application Leftovers
     static func inspectApplicationLeftovers(excludedPaths: [String], into candidates: inout [JunkCandidate]) async throws {
+        let selection = await LocalAIService.selection
+        guard let provider = try await LocalAIService.resolve(selection) else { return }
         let installed = FindFilesLeftoverSafety.installedApplicationIdentities()
         let running = await MainActor.run {
             Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier).map { $0.lowercased() })
         }
         var reviewAttempts = 0
-        // Resolved lazily on the first cache miss: cached verdicts do not need the model,
-        // and a model that is still downloading gets a short grace period instead of an instant skip
-        var modelReady: Bool?
+        var reviewFailed = false
         for directory in FindFilesLeftoverSafety.searchDirectories {
             if JunkScanScope.isUserExcluded(directory.path, excludedPaths: excludedPaths) { continue }
             guard let children = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isSymbolicLinkKey, .contentModificationDateKey]) else { continue }
@@ -161,27 +161,32 @@ extension JunkScanEngine {
                       let modified = values.contentModificationDate,
                       Date().timeIntervalSince(modified) > 180 * 86400 else { continue }
                 let recommended: Bool
-                if let cached = await JunkScanDatabase.shared.aiReview(for: child, modified: modified) {
+                guard await LocalAIService.selection == selection else { return }
+                if let cached = await JunkScanDatabase.shared.aiReview(for: child, modified: modified, provider: provider.id) {
                     recommended = cached
                 } else {
-                    guard reviewAttempts < 40 else { continue }
-                    if modelReady == nil {
-                        modelReady = try await JunkAIReviewer.prepare()
-                    }
-                    guard modelReady == true else { continue }
+                    guard reviewAttempts < 40, !reviewFailed else { continue }
                     try await waitForIdle()
-                    guard JunkAIReviewer.isAvailable else {
-                        log.warning("[Cleanup] AI review stopped: \(JunkAIReviewer.statusText)")
-                        modelReady = false
+                    guard await LocalAIService.selection == selection else { return }
+                    reviewAttempts += 1
+                    let input = "Category: \(String(reflecting: directory.lastPathComponent))\nEntry name: \(String(reflecting: child.lastPathComponent))"
+                    do {
+                        guard let review = try await provider.classify(instructions: JunkAIReviewer.instructions, input: input) else {
+                            reviewFailed = true
+                            continue
+                        }
+                        try Task.checkCancellation()
+                        recommended = review
+                        await JunkScanDatabase.shared.saveAIReview(review, for: child, modified: modified, provider: provider.id)
+                    } catch {
+                        try Task.checkCancellation()
+                        reviewFailed = true
+                        log.warning("[Cleanup] Local AI review unavailable for this pass")
                         continue
                     }
-                    reviewAttempts += 1
-                    guard let review = try await JunkAIReviewer.review(child, category: directory.lastPathComponent) else { continue }
-                    recommended = review
-                    await JunkScanDatabase.shared.saveAIReview(review, for: child, modified: modified)
                 }
                 guard recommended else { continue }
-                let reason = "Possible leftover from an uninstalled app; on-device AI recommends review"
+                let reason = "Possible leftover from an uninstalled app. Review suggested by \(provider.title)"
                 candidates.append(JunkCandidate(url: child, kind: .appLeftover, reason: reason, size: 0, group: nil, modified: modified))
             }
         }

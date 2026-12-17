@@ -2,6 +2,29 @@
 
 The staged program covers the entire application. Keep each change small enough to build, inspect, and commit independently. Current development targets macOS 27; v0.9.1.2 is the final macOS 26-compatible release. Check new SwiftUI APIs against the macOS 27 deployment target before adopting them.
 
+## Local AI workstream
+
+Stages 1–3 are implemented in the source tree. See [AI-assisted cleanup](AI_Cleanup.md) for provider selection, privacy limits and testing.
+
+1. Shared provider interface for constrained classification and the Apple Foundation Models adapter.
+2. Discovery of installed Qwen helpers and compatible loopback model servers, with a synthetic connection test.
+3. Junk Finder integration with per-model verdict caching and manual review.
+
+### Planned stages
+
+4. Expand leftover detection. Correlate launch items, missing executables, package receipts, installed apps and active processes. Show evidence and shared ownership risks. Revalidate before any user-approved move to Trash.
+5. Diagnose memory retention. Compare aggregate memory and cache counters before and after panel changes, closed tabs and searches. Verify suspected leaks with profiling. Avoid inference under memory pressure.
+6. Diagnose database growth. Track table sizes, stale rows, query timings and WAL growth. Use bounded, tested maintenance routines with recovery checks. Never execute generated SQL.
+7. Coordinate workloads. Schedule inference around foreground activity, power, temperature and memory pressure. Measure latency, memory cost and cancellation. Unload only resources owned by the app.
+
+### Additional ideas for evaluation
+
+- Translate natural-language searches into editable Find Files filters. Preview the scope and exclusions before running a search.
+- Explain failed transfers from redacted error codes and operation context. Offer existing retry or permission actions after confirmation.
+- Suggest batch rename patterns from selected filenames. Preview conflicts, extensions and undo steps before applying changes.
+- Compare user-selected document versions using explicit content access. Show differences alongside source passages. Keep exact duplicate detection hash-based.
+- Summarize synchronization conflicts using timestamps, sizes and checksums. Let the user decide which version to keep.
+
 ## Completed in v0.9.1.2
 
 1. Archive reliability: TAR extraction errors, safe repacking, and recovery of edited contents after a failed repack.

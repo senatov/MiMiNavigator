@@ -12,13 +12,18 @@ The scanner proceeds only when all of these conditions are true:
 
 It checks again every five seconds while waiting. A completed automatic pass is followed by an approximately three-hour delay before the next pass. The scanner uses a background task priority, so it yields to foreground work. The UI reports that it pauses while MiMiNavigator is active or the system is busy.
 
-## Apple Intelligence requirements and observed setup
+## Local AI in Find Files → Cleanup
 
-AI review applies only to possible leftovers from uninstalled applications. It uses Apple's on-device Foundation Model and can return only **keep** or **review**. It receives the candidate path and category, not the file contents or the user's intent. A **review** result means the item may be worth checking; it is not a claim that deletion is safe. Results are cached against the file's modification date.
+1. Open **Cleanup** on a local volume. **Discover** refreshes the provider list without loading model weights. Apple Intelligence remains the default. Choose **Automatic** to prefer a ready Apple model, then the installed local-qwen helper (1.7B before 8B). If neither helper exists, the Apple adapter retains its short preparation wait. Select a specific model to pin it. **Off** disables new reviews. Changes apply to the next review pass. Saved candidates may remain visible until the next completed scan.
+2. **Test Connection** sends a synthetic KEEP request without any filename. A model listing alone cannot confirm inference. Testing can start a model. A failed or unavailable pinned provider never redirects work to another model.
+3. Review the suggestions. Only potential app leftovers older than 180 days in the user Library qualify, with full scan access. The model sees only the entry name and category. It never receives full paths, file contents or browser records. KEEP suppresses a suggestion. REVIEW only invites manual inspection. A malformed response or inference failure stops new requests for this pass. The cache distinguishes provider, model ID, path and modification time.
 
-In the Cleanup window, AI review applies only to possible application leftovers older than 180 days in the user's Library. It does not review browser caches, cookies, history, or site storage.
+### Provider discovery and trust
 
-AI review requires Apple Intelligence to be enabled and its model to be ready on a supported Mac. If the model is downloading or preparing, the app waits briefly; if it is still unavailable, that candidate is skipped for now. In the current observed setup, Apple Intelligence became available after both the system region was changed to **United States** and the **Siri language** was changed. This is a field observation, not a permanent app requirement: availability, supported languages, and setup steps can change with macOS releases and Apple's service behavior. Check **System Settings → Apple Intelligence & Siri** and **General → Language & Region** when the model is unavailable.
+- The Apple adapter uses Foundation Models. Check Apple Intelligence & Siri in System Settings if it is unavailable.
+- The Qwen adapter recognizes the executable at `~/.local/bin/local-qwen` alongside the corresponding Qwen3 1.7B or 8B Q4_K_M weights in `~/.local/share/local-qwen/models`. It passes metadata through standard input. The helper manages llama.cpp startup, credentials and idle unloading. Only enable this option or Automatic if you trust that executable.
+- Discovery also queries the OpenAI-compatible `/v1/models` route at 127.0.0.1 on ports 8080 (llama.cpp), 11434 (Ollama) and 1234 (LM Studio). These labels identify conventional ports. Select a trusted offline model explicitly before inference. A local listener can forward data elsewhere. Redirects are blocked. Only servers without required API credentials are supported by this adapter. Chat requests use `/v1/chat/completions`.
+- MiMiNavigator does not install servers or download weights. Configure external servers to avoid cloud forwarding or automatic downloads. The built-in detection does not search arbitrary folders or launch arbitrary GGUF files.
 
 ## What the scan can identify
 
