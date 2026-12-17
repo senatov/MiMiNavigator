@@ -28,20 +28,26 @@ struct ManagedQwen: LocalAIProvider {
     // MARK: - Verify the Download Before Publishing the Model
     @concurrent static func install() async throws {
         let files = FileManager.default
-        guard !files.fileExists(atPath: weights.path) else { throw CocoaError(.fileWriteFileExists) }
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         if !files.isExecutableFile(atPath: executable.path) {
             _ = try await LocalProcess.run(brew, ["install", "llama.cpp"], "", installer: true)
         }
         try Task.checkCancellation()
-        guard files.isExecutableFile(atPath: executable.path),
-              let url = URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/" + fileName)
+        guard files.isExecutableFile(atPath: executable.path) else { throw QwenSetupError.missingRuntime }
+        if files.fileExists(atPath: weights.path) {
+            guard try checksum(weights) == digest else { throw QwenSetupError.existingModel }
+            return
+        }
+        guard let url = URL(string: "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/" + fileName)
         else { throw CocoaError(.fileNoSuchFile) }
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let (temp, response) = try await session.download(from: url)
         defer { try? files.removeItem(at: temp) }
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https",
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw QwenSetupError.download((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        guard response.url?.scheme == "https",
               try checksum(temp) == digest else { throw CocoaError(.fileReadCorruptFile) }
         try Task.checkCancellation()
         try files.moveItem(at: temp, to: weights)
@@ -62,6 +68,17 @@ struct ManagedQwen: LocalAIProvider {
 
 // MARK: - Owned Local Process
 enum LocalProcess {
+    // MARK: - Avoid pipe backpressure and keep installer output off the application log
+    private static func installerLog() throws -> FileHandle {
+        let path = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let fd = open(path.path, O_RDWR | O_CREAT | O_EXCL, 0o600)
+        guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        try FileManager.default.removeItem(at: path)
+        return handle
+    }
+
+    // MARK: - Run local tool
     @concurrent static func run(_ executable: URL, _ args: [String], _ prompt: String, installer: Bool = false) async throws -> String {
         try Task.checkCancellation()
         let process = Process()
@@ -70,7 +87,9 @@ enum LocalProcess {
         process.executableURL = executable
         process.arguments = args
         process.standardInput = source
-        process.standardError = FileHandle.nullDevice
+        let diagnostics = installer ? try installerLog() : nil
+        defer { try? diagnostics?.close() }
+        process.standardError = diagnostics ?? FileHandle.nullDevice
         if installer {
             process.standardOutput = FileHandle.nullDevice
             process.environment = ["HOME": NSHomeDirectory(), "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
@@ -89,10 +108,43 @@ enum LocalProcess {
             try await Task.sleep(for: .milliseconds(100))
         }
         try Task.checkCancellation()
-        guard process.terminationStatus == 0 else { throw URLError(.cannotConnectToHost) }
+        guard process.terminationStatus == 0 else {
+            if let diagnostics {
+                let length = try diagnostics.seekToEnd()
+                try diagnostics.seek(toOffset: length > 16384 ? length - 16384 : 0)
+                let tail = try diagnostics.read(upToCount: 16384) ?? Data()
+                throw QwenSetupError.brew(process.terminationStatus, String(decoding: tail, as: UTF8.self))
+            }
+            throw URLError(.cannotConnectToHost)
+        }
         if installer { return "" }
         let data = try output.fileHandleForReading.read(upToCount: 128) ?? Data()
         guard data.count < 128 else { throw URLError(.dataLengthExceedsMaximum) }
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+// MARK: - Safe installer diagnostics
+enum QwenSetupError: LocalizedError {
+    case brew(Int32, String)
+    case missingRuntime
+    case existingModel
+    case download(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case let .brew(code, output):
+            if output.localizedCaseInsensitiveContains("permission denied") || output.contains("not writable") {
+                let target = output.contains("/var/homebrew/locks/") ? "its lock files" : "its installation files"
+                return "Homebrew cannot write \(target). Ask the Homebrew owner to run brew install llama.cpp, then retry Setup."
+            }
+            return "Homebrew exited with code \(code). Run brew install llama.cpp in Terminal to check the error, then retry."
+        case .missingRuntime:
+            return "llama-completion is missing from /opt/homebrew/bin. Check the llama.cpp installation."
+        case .existingModel:
+            return "A different model already exists in MiMiNavigator/Models. It was not overwritten."
+        case let .download(code):
+            return "Hugging Face download failed (HTTP \(code)). Check the connection and retry."
+        }
     }
 }

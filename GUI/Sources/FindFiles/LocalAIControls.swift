@@ -24,7 +24,7 @@ struct LocalAIControls: View {
                 result = ""
             }
             HStack {
-                Button("Setup") { LocalAISetup.shared.present(providers) }
+                Button("Setup") { LocalAISetup.shared.present(providers, over: FindFilesCoordinator.shared.sheetWindow) }
                 Button("Discover") { discover() }
                 Button("Test Connection") { test() }
                     .disabled(selection == LocalAIService.disabled)

@@ -40,7 +40,7 @@ final class LocalAISetup {
     }
 
     // MARK: - Present Without Blocking Startup
-    func present(_ providers: [any LocalAIProvider]) {
+    func present(_ providers: [any LocalAIProvider], over parent: NSWindow? = nil) {
         if let window, window.isVisible { window.makeKeyAndOrderFront(nil); return }
         if !busy {
             status = ""
@@ -49,11 +49,19 @@ final class LocalAISetup {
             offerInstall = !providers.contains { $0.id != "apple" }
         }
         let controller = NSHostingController(rootView: LocalAISetupView(providers: providers))
-        let panel = NSWindow(contentViewController: controller)
+        let panel = NSPanel(contentViewController: controller)
         panel.title = "Optional Local AI"
         panel.isReleasedWhenClosed = false
         panel.styleMask = [.titled, .closable]
-        panel.center()
+        WindowPresentationPolicy.apply(.modalDecision, to: panel)
+        if let parent, parent.isVisible, let screen = parent.screen {
+            let frame = NSRect(x: parent.frame.midX - panel.frame.width / 2,
+                               y: parent.frame.midY - panel.frame.height / 2,
+                               width: panel.frame.width, height: panel.frame.height)
+            panel.setFrame(panel.constrainFrameRect(frame, to: screen), display: false)
+        } else {
+            panel.center()
+        }
         window = panel
         panel.makeKeyAndOrderFront(nil)
     }
@@ -64,11 +72,15 @@ final class LocalAISetup {
         busy = true
         status = provider == nil ? "Preparing llama.cpp and verifying the model download…" : "Testing the selected model…"
         installation = Task {
+            var stage = "Model test"
             defer { busy = false; installation = nil }
             do {
                 if provider == nil {
                     guard Self.eligible else { throw CocoaError(.fileWriteOutOfSpace) }
+                    stage = "Qwen3 installation"
                     try await ManagedQwen.install()
+                    stage = "Offline Qwen3 test"
+                    status = "Testing Qwen3 offline…"
                 }
                 let chosen = provider ?? ManagedQwen()
                 guard try await LocalAIService.test(chosen) else { throw URLError(.badServerResponse) }
@@ -78,7 +90,13 @@ final class LocalAISetup {
                 status = "Ready · \(chosen.title). New reviews will use this model."
             } catch {
                 offerInstall = true
-                status = Task.isCancelled ? "Cancelled. Completed installations remain on disk." : "Setup failed. Check the runtime, model and connection. Your AI selection is unchanged."
+                if Task.isCancelled { status = "Cancelled. Completed installations remain on disk." }
+                else {
+                    let failure = error as NSError
+                    let reason = (error as? QwenSetupError)?.errorDescription ?? failure.localizedDescription
+                    status = "\(stage) failed. \(reason) Your AI selection is unchanged."
+                    log.error("[LocalAI] \(stage) failed: \(failure.domain) \(failure.code) \((error as? QwenSetupError)?.errorDescription ?? "")")
+                }
             }
         }
     }
@@ -172,7 +190,7 @@ struct LocalAISetupView: View {
                 Text("If no existing model works, download Qwen3 1.7B from Unsloth on Hugging Face (1.11 GB). If needed, Homebrew will also install llama.cpp and its dependencies. Inference runs offline on this Mac.")
                 Button("Install and Test Qwen3") { setup.start(nil) }.disabled(setup.busy)
             }
-            if !setup.status.isEmpty { Text(setup.status).font(.callout) }
+            if !setup.status.isEmpty { Text(setup.status).font(.callout).textSelection(.enabled) }
             HStack {
                 if setup.busy {
                     ProgressView().controlSize(.small)

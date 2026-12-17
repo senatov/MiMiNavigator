@@ -185,3 +185,20 @@ final class ToolbarSettingsTests: XCTestCase {
         XCTAssertLessThanOrEqual(host.sizeThatFits(in: CGSize(width: 352, height: 1400)).width, 352)
     }
 }
+
+// MARK: - Managed Qwen installation
+final class QwenInstallationTests: XCTestCase {
+    // MARK: - The Homebrew lock failure must be actionable without exposing raw output
+    @MainActor
+    func testInstallerPermissionError() async throws {
+        let diagnostic = "Error: Permission denied @ rb_sysopen - /opt/homebrew/var/homebrew/locks/private-id.lock"
+        do {
+            _ = try await LocalProcess.run(URL(filePath: "/bin/zsh"), ["-fc", "print -u2 -- \"$1\"; exit 1", "fixture", diagnostic], "", installer: true)
+            XCTFail("Expected installer failure")
+        } catch let error as QwenSetupError {
+            XCTAssertTrue(error.localizedDescription.contains("lock files"))
+            XCTAssertTrue(error.localizedDescription.contains("brew install llama.cpp"))
+            XCTAssertFalse(error.localizedDescription.contains("private-id"))
+        }
+    }
+}

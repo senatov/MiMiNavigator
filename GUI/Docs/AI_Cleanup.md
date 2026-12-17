@@ -74,3 +74,9 @@ The scanner revalidates candidates before offering cleanup actions. Before movin
 The scan summary reports paths skipped by access or safety rules and paths whose metadata could not be read.
 
 Paths excluded from Cleanup are skipped on later scans and can be restored from the **Excluded** list in the Cleanup window.
+
+### Setup ordering and troubleshooting on shared Macs
+
+Setup uses the modal-decision panel level above Find Files while the app is active. Hide keeps the task alive. Closing without a successful synthetic test keeps the previous AI selection.
+
+When Homebrew fails, LocalProcess reads up to 16 KiB from the end of an unlinked, private stderr file. Only a predefined reason and error codes go to the app log under [LocalAI]. Do not log prompts, raw process output or redirected download URLs. For lock permission failures the Homebrew owner installs llama.cpp once. The requesting user retries Setup to verify or download their own weights. Never change shared lock permissions from the app.

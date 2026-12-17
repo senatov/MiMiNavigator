@@ -362,12 +362,13 @@ struct LocalAIProviderTests {
 
     @Test @MainActor func skippingSetupKeepsPreferences() async throws {
         let previous = LocalAIService.selection
-        LocalAISetup.shared.present([QwenHelper(mode: "fast", size: "1.7")])
-        #expect(!LocalAISetup.shared.offerInstall)
         let win = NSWindow(contentViewController: NSHostingController(rootView: CleanupDiagnosticsView(excluded: [])))
         win.title = "Diagnostics fixture"
         win.orderFront(nil)
         defer { win.orderOut(nil) }
+        LocalAISetup.shared.present([QwenHelper(mode: "fast", size: "1.7")], over: win)
+        #expect(!LocalAISetup.shared.offerInstall)
+        #expect(NSApp.windows.contains { $0.title == "Optional Local AI" && $0.isVisible && $0.level > win.level })
         if ProcessInfo.processInfo.environment["MIMI_VERIFY_UI"] == "1" {
             try await Task.sleep(for: .seconds(12))
         }
