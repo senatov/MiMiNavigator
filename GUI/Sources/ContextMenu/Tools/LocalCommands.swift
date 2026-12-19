@@ -139,10 +139,12 @@ struct QuickFileActions: View {
                 CntMenuCoord.shared.requestDelete(files: files, sourcePanel: panel, appState: state)
             }
             .help("Move to Trash (⌘⌫)")
-            Button(quick: "Get Info", systemImage: "wrench") {
-                GetInfoService.shared.showGetInfo(for: files.map(\.urlValue))
+            if files.count == 1, let file = files.first {
+                Button(quick: "Get Info", systemImage: "info.circle") {
+                    FinderIntegration.showGetInfo(for: file.urlValue)
+                }
+                .help("Get Info")
             }
-            .help("Get Info (⌘I)")
         }
         .controlGroupStyle(.palette)
     }

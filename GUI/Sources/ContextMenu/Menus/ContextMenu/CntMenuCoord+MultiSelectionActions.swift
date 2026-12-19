@@ -31,8 +31,6 @@ extension CntMenuCoord {
                 copyPathsToPasteboard(files)
             case .attributes:
                 presentAttributes(files, panel: panel, appState: appState)
-            case .getInfo:
-                GetInfoService.shared.showGetInfo(for: files.map(\.urlValue))
             case .compress:
                 presentCompressDialog(for: files, panel: panel, appState: appState)
             case .share:

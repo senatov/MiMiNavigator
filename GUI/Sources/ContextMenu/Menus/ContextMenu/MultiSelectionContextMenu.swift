@@ -40,10 +40,6 @@ struct MultiSelectionContextMenu: View {
             menuButton(.revealInFinder)
             menuButton(.console)
         }
-        if !compact {
-            Divider()
-            menuButton(.getInfo)
-        }
     }
 
     // MARK: - Menu Button Builder
@@ -69,12 +65,7 @@ struct MultiSelectionContextMenu: View {
             }
             .labelStyle(.titleAndIcon)
         }
-        .disabled(isActionDisabled(action))
     }
-
-    // MARK: - Action State
-
-    private func isActionDisabled(_: MultiSelectionAction) -> Bool { false }
 }
 
 // MARK: - Preview

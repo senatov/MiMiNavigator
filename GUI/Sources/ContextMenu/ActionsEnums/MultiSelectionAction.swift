@@ -14,7 +14,6 @@ enum MultiSelectionAction: String, CaseIterable, Identifiable {
     case copy
     case copyAsPathname
     case attributes
-    case getInfo
 
     // Operations
     case compress
@@ -36,7 +35,6 @@ enum MultiSelectionAction: String, CaseIterable, Identifiable {
         case .copy: return "Copy"
         case .copyAsPathname: return "Copy as Pathname"
         case .attributes: return "Attributes…"
-        case .getInfo: return "Get Info"
         case .compress: return "Compress"
         case .share: return "Share..."
         case .revealInFinder: return "Show in Finder"
@@ -52,7 +50,6 @@ enum MultiSelectionAction: String, CaseIterable, Identifiable {
         case .copy: return "doc.on.doc"
         case .copyAsPathname: return "link"
         case .attributes: return "slider.horizontal.3"
-        case .getInfo: return "info.circle"
         case .compress: return "archivebox"
         case .share: return "square.and.arrow.up"
         case .revealInFinder: return "folder"
@@ -67,7 +64,6 @@ enum MultiSelectionAction: String, CaseIterable, Identifiable {
         case .cut: return "⌘X"
         case .copy: return "⌘C"
         case .copyAsPathname: return "⌥⌘C"
-        case .getInfo: return "⌘I"
         case .delete: return "⌘⌫"
         default: return nil
         }

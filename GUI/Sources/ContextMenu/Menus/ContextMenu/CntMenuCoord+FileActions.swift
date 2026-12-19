@@ -48,7 +48,7 @@ extension CntMenuCoord {
             case .attributes:
                 presentAttributes([file], panel: panel, appState: appState)
             case .getInfo:
-                GetInfoService.shared.showGetInfo(for: file.urlValue)
+                FinderIntegration.showGetInfo(for: file.urlValue)
             case .cut:
                 clipboard.cut(files: batchFiles, from: panel)
             case .copy:

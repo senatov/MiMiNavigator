@@ -12,7 +12,7 @@ enum ContextMenuIcon {
         let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)
             ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)!
         let glyph = symbol.withSymbolConfiguration(.init(pointSize: quick ? 16 : 13, weight: quick ? .light : .semibold)) ?? symbol
-        let ink = quick && name == "wrench" ? NSColor.systemTeal : color(for: name)
+        let ink = quick && name == "info.circle" ? NSColor.systemTeal : color(for: name)
         // A non-template drawing keeps AppKit from replacing the palette with menu text color.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
             let drawingArea = quick ? bounds.insetBy(dx: 2, dy: 2) : bounds

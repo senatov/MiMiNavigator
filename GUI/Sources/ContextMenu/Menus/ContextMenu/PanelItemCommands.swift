@@ -40,7 +40,12 @@ struct PanelItemCommands: View {
                     MultiRenameCoordinator.shared.open(panel: panel, appState: state, selection: files)
                 }
             }
-            if files.allSatisfy({ $0.urlValue.deletingLastPathComponent().standardizedFileURL.path == source.standardizedFileURL.path }) {
+            let sourcePath = source.path
+            let normalizedSource = source.standardizedFileURL.path
+            if files.allSatisfy({ file in
+                let parent = file.urlValue.deletingLastPathComponent()
+                return parent.path == sourcePath || parent.standardizedFileURL.path == normalizedSource
+            }) {
                 Button(contextTitle: "New Folder with Selection…", systemImage: "folder.badge.plus") {
                     Task { await groupSelection(in: source) }
                 }
