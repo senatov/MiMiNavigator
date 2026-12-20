@@ -169,7 +169,7 @@ The External Tool Doctor detects supported tools and explains what is missing. S
 
 ## Install
 
-The current DMG is signed and notarized by Apple. No App Store account or subscription is required. On a fresh Mac, the first launch installs Homebrew and MiMiNavigator's command-line tools; this needs an internet connection and may require an administrator password.
+The current DMG is signed and notarized by Apple. No App Store account or subscription is required. Homebrew is optional.
 
 1. [Download the latest MiMiNavigator release](https://github.com/senatov/MiMiNavigator/releases/latest) for macOS 27 or newer. For macOS 26, use [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2).
 2. Open the DMG and drag MiMiNavigator to Applications.
@@ -177,13 +177,13 @@ The current DMG is signed and notarized by Apple. No App Store account or subscr
 
 [Browse all releases](https://github.com/senatov/MiMiNavigator/releases)
 
-## First-launch command-line setup
+## Optional command-line tools
 
-MiMiNavigator automatically installs missing command-line dependencies on first launch. It downloads the official signed [Homebrew package](https://docs.brew.sh/Installation) for Apple Silicon, checks its macOS installation signature, and installs it in Terminal. macOS may ask permission to control Terminal and request an administrator password. MiMiNavigator waits until installation finishes before continuing to its permission onboarding. If installation stops, check Terminal and use **Retry installation** in MiMiNavigator.
+Launching MiMiNavigator after installation or an update does not start Terminal or install dependencies. Browsing, ZIP and TAR work with macOS tools. Use **Settings → External Tools** to check or repair optional tools. Install [Homebrew](https://brew.sh) separately if needed.
 
-If Homebrew belongs to another account, an administrator can run the tool installation as that owner. A standard account receives instructions to ask an administrator or the Homebrew owner rather than attempting to write into their prefix. Installation transcripts are written under `/tmp`.
+On a shared Mac, ask the Homebrew owner to run `brew install sevenzip unar` from their account for additional archive formats. Then use **Check Tools** in your account. MiMiNavigator skips installation when the account cannot manage the Homebrew directories or lock files.
 
-The setup installs Git; unar and sevenzip for archives; ffmpeg (including ffprobe) and gifski for media; and sshpass for password-based SSH. WebP stickers additionally require cwebp (`brew install webp`). Telegram TGS and Lottie JSON rendering uses the bundled TelegramMessenger/rlottie helper. Already available tools are kept. The macOS built-in ZIP, TAR, search, SSH, networking, and file tools need no separate installation. Basic browsing can run without these third-party tools, and first-launch setup prepares the standard optional tools.
+Optional tools include Git, ffmpeg (including ffprobe), gifski and sshpass. WebP stickers additionally require cwebp (`brew install webp`). Telegram TGS and Lottie JSON rendering uses the bundled TelegramMessenger/rlottie helper.
 
 GUI Git clients (Fork, GitHub Desktop, Sourcetree, Tower, and Sublime Merge) and comparison apps are chosen separately in Settings; they are not installed automatically. For later tool checks or repair, use **Settings → External Tools**. Developers can refresh the recommended tool set with:
 

@@ -365,3 +365,26 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: target, encoding: .utf8), "file-output")
     }
 }
+
+// MARK: - HomebrewAccessTests
+@MainActor
+final class HomebrewAccessTests: XCTestCase {
+    // MARK: - Shared Homebrew installation
+    func testOwnerAndExistingDownloadLock() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let executable = root.appendingPathComponent("bin/brew").path
+        let locks = root.appendingPathComponent("var/homebrew/locks")
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        XCTAssertNil(HomebrewAccess.issue(for: executable))
+        try manager.createDirectory(at: locks, withIntermediateDirectories: true)
+        XCTAssertNotNil(HomebrewAccess.issue(for: executable, userID: getuid() + 1))
+        let file = locks.appendingPathComponent("packages.arm64_golden_gate.jws.json.download.lock")
+        try Data().write(to: file)
+        try manager.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
+        XCTAssertNotNil(HomebrewAccess.issue(for: executable))
+        try manager.removeItem(at: file)
+        XCTAssertNil(HomebrewAccess.issue(for: executable))
+    }
+}

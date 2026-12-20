@@ -58,7 +58,10 @@ struct ExternalToolInfoButton: View {
             Divider()
             // Brew section
             if let formula = tool.brewFormula {
-                if registry.brewAvailable {
+                if let path = ExternalToolCatalog.brew.resolvedPath {
+                    if let issue = HomebrewAccess.issue(for: path) {
+                        Text(issue).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    }
                     brewCommandRow(formula: formula)
                 } else {
                     brewNotInstalledSection(formula: formula)
@@ -118,7 +121,7 @@ struct ExternalToolInfoButton: View {
                 .foregroundStyle(Color.accentColor)
                 .help("Copy to clipboard")
             }
-            Text("Paste this command into Terminal.app and press Enter.")
+            Text("Run this command from the Homebrew owner’s account.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }

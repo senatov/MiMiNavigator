@@ -91,13 +91,6 @@ extension MiMiNavigatorApp {
             .sheet(isPresented: $showAutomationOnboarding) {
                 AutomationPermissionOnboarding(isPresented: $showAutomationOnboarding)
             }
-            .sheet(isPresented: $showToolBootstrap) {
-                InitialToolBootstrapView(bootstrap: toolBootstrap) {
-                    showToolBootstrap = false
-                    schedulePermissionOnboarding()
-                    scheduleGitHubStarPromptIfNeeded()
-                }
-            }
             .sheet(isPresented: $showGitHubStarPrompt) {
                 GitHubStarPromptView(isPresented: $showGitHubStarPrompt, store: gitHubStarStore)
             }
@@ -120,10 +113,6 @@ extension MiMiNavigatorApp {
 
     private func handleOnAppear() {
         handleMainWindowAppear()
-        if InitialToolBootstrap.needsSetup {
-            showToolBootstrap = true
-            return
-        }
         schedulePermissionOnboarding()
         scheduleGitHubStarPromptIfNeeded()
     }
@@ -170,7 +159,7 @@ extension MiMiNavigatorApp {
         guard startupAccess?.diskDenied == false, startupAccess?.foldersDenied == false, !didScheduleGitHubStarPrompt, gitHubStarStore.shouldAutoPrompt else { return }
         didScheduleGitHubStarPrompt = true
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            if showToolBootstrap || showAutomationOnboarding {
+            if showAutomationOnboarding {
                 didScheduleGitHubStarPrompt = false
                 scheduleGitHubStarPromptIfNeeded(after: 1.5)
                 return
