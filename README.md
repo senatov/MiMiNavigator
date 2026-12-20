@@ -74,9 +74,9 @@ F2 and Multi-Rename clean up proposed names before checking conflicts. For examp
 
 Rename groups of files with masks, counters, replacements, case conversion, and a live conflict preview. Archives behave like virtual folders: browse them, search them, copy files in or out, and save changes on exit for formats that support repacking.
 
-Right-click local items and choose **Create Archive**. The last confirmed format comes first, followed by the default from Settings → Archives when different. Each choice opens a dialog to review the destination, name, compression level and password where supported. Originals are kept unless you opt to remove them. Single-file streams such as Gzip appear only for one file. Use **Extract Archive** for unpacking. LZO creation requires `lzop`.
+Right-click local items and choose **Create Archive**. The last confirmed format comes first, followed by the default from Settings → Archives when different. Each choice opens a dialog to review the destination, name, compression level and password where supported. Originals are kept unless you opt to remove them. Single-file streams such as Gzip appear only for one file. Use **Extract Archive** for unpacking. Install `lzop` with `brew install lzop` for both .lzo and .tar.lzo. Check **Settings → External Tools** for the installation status of lzop, RAR and UnRAR.
 
-More than 50 formats are supported, including ZIP, CBZ, RAR, 7Z, TAR, DMG, PKG, ISO, Java/Android packages, disk images, and legacy formats. ZIP, CBZ, and the TAR family use macOS tools. Homebrew’s `unar` opens ARC and ZOO, and `sevenzip` handles many other formats. RAR creation requires [RARLAB’s `rar`](https://www.rarlab.com/download.htm).
+More than 50 formats are supported, including ZIP, CBZ, RAR, 7Z, TAR, DMG, PKG, ISO, Java/Android packages, disk images, and legacy formats. ZIP, CBZ, and the TAR family use macOS tools. Homebrew’s `unar` opens ARC and ZOO, and `sevenzip` handles many other formats. RAR creation requires [RARLAB’s `rar`](https://www.rarlab.com/download.htm). MiMiNavigator looks for independently installed `rar` and `unrar` in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Extraction can also use `unar` or 7-Zip.
 
 ### Remote, cloud, and media
 

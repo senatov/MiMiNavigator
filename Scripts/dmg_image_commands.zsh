@@ -67,3 +67,50 @@ dmg_image_remove_rw() {
         rm -f -- "${image_path}"
     fi
 }
+
+verify_dmg_volume_icon() {
+    local dmg_path="$1"
+    local attach_output
+    local device
+    local mount_point
+    local attributes
+    local verification_failed=0
+    attach_output="$(dmg_image_attach "${dmg_path}" readonly)"
+    device="$(print -r -- "${attach_output}" | awk '/\/Volumes\// {print $1; exit}')"
+    mount_point="$(print -r -- "${attach_output}" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
+    if [[ ! -f "${mount_point}/.VolumeIcon.icns" ]]; then
+        echo "❌ DMG volume icon file is missing after remount"
+        verification_failed=1
+    fi
+    attributes="$(xcrun GetFileInfo -a "${mount_point}" 2>/dev/null || true)"
+    if [[ "${attributes}" != *C* ]]; then
+        echo "❌ DMG volume custom-icon attribute is missing after remount"
+        verification_failed=1
+    fi
+    dmg_image_detach "${device}" >/dev/null
+    if [[ ${verification_failed} -ne 0 ]]; then
+        return 1
+    fi
+    echo "   ✅ DMG volume icon verified"
+}
+
+apply_dmg_volume_icon() {
+    local mount_point="$1"
+    local icon_path="$2"
+    local attributes
+    cp "${icon_path}" "${mount_point}/.VolumeIcon.icns"
+    xcrun SetFile -a V "${mount_point}/.VolumeIcon.icns"
+    xcrun SetFile -a C "${mount_point}"
+    touch "${mount_point}"
+    sync
+    if [[ ! -f "${mount_point}/.VolumeIcon.icns" ]]; then
+        echo "❌ DMG volume icon file could not be installed"
+        return 1
+    fi
+    attributes="$(xcrun GetFileInfo -a "${mount_point}" 2>/dev/null || true)"
+    if [[ "${attributes}" != *C* ]]; then
+        echo "❌ DMG volume custom-icon attribute could not be set"
+        return 1
+    fi
+    echo "   ✅ DMG volume icon applied"
+}

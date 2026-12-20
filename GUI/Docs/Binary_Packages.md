@@ -8,7 +8,7 @@ The [binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-
 includes the archives, build metadata and redistribution license. On December 16,
 2026, all eleven archives downloaded anonymously and matched the SHA-256 checksums
 in the public SwiftPM manifests. The release resolver also completed in a fresh
-checkout without the private sources. Both revision files point to the same commit.
+checkout without the private sources. Both revision files pointed to that commit in v0.9.3.3.
 
 Current builds require macOS 27 or later and Xcode 27 with Swift 6.4.
 [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2)
@@ -30,8 +30,9 @@ compiler versions is not guaranteed by the private modules' library evolution mo
 Generate that second file with the manifests and commit them together.
 
 When the pins differ, `Scripts/notarize_release.zsh` builds from verified local
-archives in an isolated release checkout. Missing or stale archives stop the
-release. Run `zsh Scripts/rebuild_private_kits.zsh` to refresh them.
+archives in an isolated release checkout. Missing or stale local artifacts
+trigger a rebuild from the pinned commit and source-free verification. A failed
+rebuild stops the release. The script leaves public download URLs unchanged.
 With a private checkout, `Scripts/build_debug.zsh` also uses the pinned archives.
 Opening the main project directly in Xcode still uses the public manifests.
 Publishing a DMG does not publish new library archives or change those manifests.
@@ -47,6 +48,22 @@ File sorting is implemented in FileModelKit. NetworkKit owns HTTP web-interface
 probing and share-enumeration result mapping. ArchiveKit owns format capability
 rules for compression level selection and password support. The application keeps
 UI presentation and interaction policies.
+
+## Release package checks
+
+Run `zsh Scripts/notarize_release.zsh --check-packages` to exercise the package
+checks without stamping a version, signing, notarizing or publishing. A normal
+release performs these checks before reserving a build number. The checks cover
+the private checkout when present, the revision pin, wrapper targets, Xcode
+package references, app product dependencies and framework links. When using
+local artifacts, the script checks their build metadata and hashes, generates
+isolated wrappers and checks the resulting release project again.
+
+A dirty private checkout or a mismatched pin stops the release with Git guidance.
+Review the changes before committing. The script never commits arbitrary work
+or pushes the private repository. A warning about remote-tracking branches
+reflects local Git data. Confirm the private revision is available to other
+maintainers before distribution. SwiftPM checks remote downloads during resolution.
 
 ## Repository checks
 

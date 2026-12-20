@@ -12,9 +12,17 @@ import ExternalToolsKit
 enum ArchiveToolInstallAlert {
 
     // MARK: - Prompt Archive Tool Install
-    static func promptInstall(useUnar: Bool = false, reason: String) {
+    static func promptInstall(fileExtension: String, reason: String) {
         Task {
-            let tool = useUnar ? ExternalToolCatalog.unar : ExternalToolCatalog.sevenZip
+            let tool: ExternalTool
+            switch fileExtension.lowercased() {
+            case "arc", "zoo": tool = ExternalToolCatalog.unar
+            case "lzo": tool = ExternalToolCatalog.lzop
+            case "lz4", "zst":
+                InAppNoticeCenter.shared.showError(title: "Archive Tool Missing", message: reason)
+                return
+            default: tool = ExternalToolCatalog.sevenZip
+            }
             let report = await ExternalToolDoctor.shared.diagnose(tool)
             _ = await ExternalToolDoctor.shared.promptRepair(
                 tool: tool,

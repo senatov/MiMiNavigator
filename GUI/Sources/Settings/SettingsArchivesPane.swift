@@ -21,6 +21,9 @@ struct SettingsArchivesPane: View {
 
     private let archiveTools: [ExternalTool] = [
         ExternalToolCatalog.sevenZip,
+        ExternalToolCatalog.rar,
+        ExternalToolCatalog.unrar,
+        ExternalToolCatalog.lzop,
         ExternalToolCatalog.unar,
         ExternalToolCatalog.zip,
         ExternalToolCatalog.unzip,
@@ -46,7 +49,19 @@ struct SettingsArchivesPane: View {
         ("tar.xz",  "TAR.XZ — xz (.tar.xz)"),
         ("tar",     "TAR — uncompressed (.tar)"),
         ("7z",      "7-Zip Archive (.7z)"),
+        ("rar",     "RAR Archive (.rar)"),
+        ("tar.lzo", "TAR.LZO (.tar.lzo)"),
     ]
+
+    // MARK: - Available archive writers
+    private func writerAvailable(_ tag: String) -> Bool {
+        switch tag {
+        case "7z": sevenZipAvailable
+        case "rar": registry.isAvailable("rar")
+        case "tar.lzo": registry.isAvailable("lzop")
+        default: true
+        }
+    }
 
     private var sevenZipAvailable: Bool {
         registry.isAvailable("7z")
@@ -83,7 +98,7 @@ struct SettingsArchivesPane: View {
                     Text("Archive Tools")
                         .font(.system(size: 13, weight: .semibold))
                         .padding(.bottom, 6)
-                    Text("Installed archivers and extractors used by MiMiNavigator. Optional tools add RAR, 7z and legacy format support.")
+                    Text("Installed archivers and extractors used by MiMiNavigator. Optional tools add RAR, LZO, 7z and legacy format support.")
                         .font(.system(size: 11))
                         .foregroundStyle(SettingsVisualStyle.secondaryText)
                         .padding(.bottom, 8)
@@ -105,13 +120,13 @@ struct SettingsArchivesPane: View {
                                 ForEach(formatOptions, id: \.tag) { opt in
                                     Text(opt.label)
                                         .tag(opt.tag)
-                                        .foregroundStyle(opt.tag == "7z" && !sevenZipAvailable ? .secondary : .primary)
+                                        .disabled(!writerAvailable(opt.tag))
                                 }
                             }
                             .labelsHidden()
                             .frame(width: 240)
                             .onChange(of: prefs.snapshot.archiveDefaultFormat) { _, newVal in
-                                if newVal == "7z" && !sevenZipAvailable {
+                                if !writerAvailable(newVal) {
                                     prefs.snapshot.archiveDefaultFormat = "zip"
                                     prefs.save()
                                 }

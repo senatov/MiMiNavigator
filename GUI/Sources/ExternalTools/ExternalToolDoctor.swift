@@ -68,7 +68,7 @@ final class ExternalToolDoctor {
         if tool.id == ExternalToolCatalog.ffprobe.id {
             return await diagnoseVersionedTool(tool: tool, path: path, arguments: ["-version"])
         }
-        if tool.id == ExternalToolCatalog.gifski.id {
+        if tool.id == ExternalToolCatalog.gifski.id || tool.id == ExternalToolCatalog.lzop.id {
             return await diagnoseVersionedTool(tool: tool, path: path, arguments: ["--version"])
         }
         if tool.id == ExternalToolCatalog.sevenZip.id {

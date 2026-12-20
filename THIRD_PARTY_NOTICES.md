@@ -46,6 +46,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | Component | Purpose | License | Source |
 |---|---|---|---|
 | 7-Zip | Extended archive formats | LGPL-2.1-or-later and BSD-3-Clause | <https://7-zip.org> |
+| lzop | LZO and TAR.LZO creation and extraction | GPL-2.0-or-later | <https://www.lzop.org/> |
+| RAR / UnRAR | Separately installed RAR writer and reader | RARLAB license terms | <https://www.rarlab.com/download.htm> |
 | unar | RAR and legacy archive extraction | LGPL-2.1-or-later | <https://theunarchiver.com/command-line> |
 | sshpass | Non-interactive SSH password authentication | GPL-2.0-only | <https://sourceforge.net/projects/sshpass/> |
 | FFmpeg and ffprobe | Media conversion and inspection | GPL/LGPL, depending on build | <https://ffmpeg.org/legal.html> |

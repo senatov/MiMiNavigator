@@ -33,6 +33,8 @@ enum AboutDependencyCatalog {
 
     static let externalTools = [
         AboutDependency(name: "7-Zip", description: "Optional extended archive support", url: "https://7-zip.org", license: "LGPL/BSD"),
+        AboutDependency(name: "lzop", description: "Optional LZO compression and extraction", url: "https://www.lzop.org/", license: "GPL-2.0+"),
+        AboutDependency(name: "RAR / UnRAR", description: "Optional RARLAB command-line tools", url: "https://www.rarlab.com/download.htm", license: "RARLAB terms"),
         AboutDependency(name: "unar", description: "Optional RAR and legacy archive extraction", url: "https://theunarchiver.com/command-line", license: "LGPL-2.1+"),
         AboutDependency(name: "sshpass", description: "Optional password authentication helper", url: "https://sourceforge.net/projects/sshpass/", license: "GPL-2.0"),
         AboutDependency(name: "FFmpeg & ffprobe", description: "Optional media conversion and inspection", url: "https://ffmpeg.org/legal.html", license: "GPL/LGPL"),

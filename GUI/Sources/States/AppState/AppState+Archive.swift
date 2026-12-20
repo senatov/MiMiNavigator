@@ -56,8 +56,7 @@ extension AppState {
                     progressPanel.finish(success: false, message: "❌ \(error.localizedDescription)")
                 }
                 if case ArchiveManagerError.toolNotFound(let message) = error {
-                    let useUnar = ["arc", "zoo"].contains(archiveURL.pathExtension.lowercased())
-                    ArchiveToolInstallAlert.promptInstall(useUnar: useUnar, reason: message)
+                    ArchiveToolInstallAlert.promptInstall(fileExtension: archiveURL.pathExtension, reason: message)
                 }
             }
             log.error("[AppState] Failed to enter archive: \(error.localizedDescription)")
