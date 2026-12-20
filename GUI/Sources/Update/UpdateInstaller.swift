@@ -58,6 +58,29 @@ enum UpdateInstaller {
         }
         let expectedVersion = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
         status("Downloading update...")
+        let stagedAppURL = try await prepare(asset: asset, expectedVersion: expectedVersion, status: status)
+        do {
+            try Task.checkCancellation()
+            let helperURL = try writeInstallerHelper()
+            try await MainActor.run {
+                try AppDelegate.updateShutdown.start {
+                    try launchInstaller(helperURL: helperURL, stagedAppURL: stagedAppURL, currentAppURL: currentAppURL)
+                    UpdateAssetIdentityStore.stageInstallation(release: release, asset: asset, appURL: stagedAppURL)
+                    NSWorkspace.shared.open(productPageURL)
+                    status("Restarting MiMiNavigator...")
+                }
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: stagedAppURL.deletingLastPathComponent())
+            throw error
+        }
+    }
+
+    // MARK: - Finish disk image work before the helper starts its exit countdown
+    private static func prepare(
+        asset: GitHubAsset, expectedVersion: String,
+        status: @escaping @Sendable (String) -> Void
+    ) async throws -> URL {
         let dmgURL = try await download(asset: asset)
         defer {
             log.info("[Update] removing temporary DMG '\(dmgURL.path)'")
@@ -80,20 +103,7 @@ enum UpdateInstaller {
         status("Verifying application signature...")
         try verifyApplication(at: sourceAppURL, expectedVersion: expectedVersion)
         status("Preparing installation...")
-        let stagedAppURL = try stageApplication(from: sourceAppURL)
-        await UpdateAssetIdentityStore.stageInstallation(release: release, asset: asset, appURL: sourceAppURL)
-        let helperURL = try writeInstallerHelper()
-        try launchInstaller(helperURL: helperURL, stagedAppURL: stagedAppURL, currentAppURL: currentAppURL)
-        NSWorkspace.shared.open(productPageURL)
-        status("Restarting MiMiNavigator...")
-        log.info("[UpdateInstaller] verified update \(expectedVersion); replacement helper launched")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            Task { @MainActor in
-                AppDelegate.prepareForUpdateReplacementTermination()
-                log.info("[Update] terminating app so helper can replace bundle")
-                NSApplication.shared.terminate(nil)
-            }
-        }
+        return try stageApplication(from: sourceAppURL)
     }
 
     // MARK: - Download
@@ -196,7 +206,12 @@ enum UpdateInstaller {
         let stagedURL = directory.appendingPathComponent("MiMiNavigator.app", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         log.info("[Update] staging app source='\(sourceURL.path)' staged='\(stagedURL.path)'")
-        _ = try run("/usr/bin/ditto", [sourceURL.path, stagedURL.path])
+        do {
+            _ = try run("/usr/bin/ditto", [sourceURL.path, stagedURL.path])
+        } catch {
+            try? FileManager.default.removeItem(at: directory)
+            throw error
+        }
         log.info("[Update] staging complete staged='\(stagedURL.path)'")
         return stagedURL
     }
@@ -216,7 +231,7 @@ enum UpdateInstaller {
         current="$1"
         staged="$2"
         pid="$3"
-        backup="${current}.update-backup"
+        backup="${current}.update-backup.${pid}.$$"
         log "started current=$current staged=$staged pid=$pid"
         wait_count=0
         while kill -0 "$pid" 2>/dev/null && [[ "$wait_count" -lt 50 ]]; do
@@ -243,8 +258,7 @@ enum UpdateInstaller {
             exit 2
         fi
         log "app exited"
-        log "removing old backup=$backup"
-        rm -rf "$backup" >> "$log_file" 2>&1
+        [[ ! -e "$backup" && ! -L "$backup" ]] || exit 3
         log "moving current app to backup"
         mv "$current" "$backup" >> "$log_file" 2>&1
         log "copying staged app into place"
@@ -279,8 +293,6 @@ enum UpdateInstaller {
         try process.run()
         log.info("[Update] helper launched pid=\(process.processIdentifier) path='\(helperURL.path)'")
     }
-
-
 }
 
 // MARK: - Update System Compatibility

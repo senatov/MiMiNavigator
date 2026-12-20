@@ -8,8 +8,7 @@
 //   Auxiliary windows follow standard macOS ordering and are raised only by explicit user actions.
 //
 // Termination strategy:
-//   applicationShouldTerminate returns .terminateLater, fires async cleanup,
-//   then calls reply(.now) — guarantees the app exits in < 1 s with no spinner.
+//   Updates complete cleanup before entering AppKit termination. Normal quits defer the reply.
 
 import AppKit
 import FileModelKit
@@ -26,10 +25,9 @@ import LogKit
     private var didLogStartupCompletion = false
     private var isTerminationCleanupRunning = false
     private var didReplyToTermination = false
-    private static var isUpdateReplacementTermination = false
+    static let updateShutdown = UpdateShutdown()
     private var isDuplicateInstance = false
     private let standardTerminationCleanupTimeout: TimeInterval = 4.0
-    private let updateTerminationCleanupTimeout: TimeInterval = 1.5
 
     private func logStartupStep(_ message: String) {
         let elapsed = CFAbsoluteTimeGetCurrent() - startupDate
@@ -293,18 +291,10 @@ import LogKit
 
     // MARK: - Termination
 
-    // MARK: - Prepare the running process for update replacement
-    static func prepareForUpdateReplacementTermination() {
-        isUpdateReplacementTermination = true
-        log.info("[Update] app delegate prepared for update replacement termination")
-    }
-
-    /// Returns .terminateLater so we can do async cleanup before exit.
-    /// All work must complete and call reply(.now) within the OS timeout (~5 s).
+    // MARK: - Normal quit and prepared replacement
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if isDuplicateInstance {
-            return .terminateNow
-        }
+        if isDuplicateInstance || Self.updateShutdown.ready { return .terminateNow }
+        if Self.updateShutdown.running { return .terminateCancel }
         if isTerminationCleanupRunning {
             log.info("[AppDelegate] applicationShouldTerminate — cleanup already running")
             return .terminateLater
@@ -313,8 +303,8 @@ import LogKit
         isTerminationCleanupRunning = true
         UpdateCoordinator.shared.stopChecks()
         appState?.beginTermination()
-        let timeout = Self.isUpdateReplacementTermination ? updateTerminationCleanupTimeout : standardTerminationCleanupTimeout
-        log.info("[AppDelegate] applicationShouldTerminate — starting async cleanup timeout=\(timeout)s update=\(Self.isUpdateReplacementTermination)")
+        let timeout = standardTerminationCleanupTimeout
+        log.info("[AppDelegate] applicationShouldTerminate — starting async cleanup timeout=\(timeout)s")
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
             Task { @MainActor [weak self] in
                 self?.replyToTerminationOnce(reason: "cleanup timeout \(timeout)s")
@@ -327,7 +317,8 @@ import LogKit
                 return
             }
 
-            await performCleanupBeforeExit()
+            self.appState?.saveBeforeExit()
+            await Self.performCleanupBeforeExit(state: self.appState)
             replyToTerminationOnce(reason: "cleanup complete")
         }
         return .terminateLater
@@ -343,21 +334,16 @@ import LogKit
         NSApplication.shared.reply(toApplicationShouldTerminate: true)
     }
 
-    /// Synchronously saves state + stops watchers, then resolves async resources.
-    /// Must finish in well under 5 s to avoid macOS force-killing the process.
-    private func performCleanupBeforeExit() async {
+    // MARK: - Release resources after saving the configuration
+    static func performCleanupBeforeExit(state: AppState?) async {
+        log.info("[Shutdown] memory checkpoint begin")
         MemoryDiagnostics.shared.checkpoint("application.termination")
         MemoryDiagnostics.shared.stop()
         async let helpers: Void = HelperProcessCleanup.stop(HelperProcessCleanup.active())
-        // 1. Save panel state and cache — synchronous, fast
-        log.info("[AppDelegate] cleanup step save state begin")
-        appState?.saveBeforeExit()
-        log.info("[AppDelegate] cleanup step save state done")
-        // 2. Stop scanner timers and FSEvents streams — synchronous actor work
         log.info("[AppDelegate] cleanup step directory size shutdown begin")
         await DirectorySizeService.shared.shutdown()
         log.info("[AppDelegate] cleanup step directory size shutdown done")
-        if let scanner = appState?.scanner {
+        if let scanner = state?.scanner {
             log.info("[AppDelegate] cleanup step scanner stop begin")
             await scanner.stopMonitoring()
             log.info("[AppDelegate] cleanup step scanner stop done")
@@ -378,7 +364,7 @@ import LogKit
         await HelperProcessCleanup.stop(HelperProcessCleanup.active())
         // 6. Flush file loggers before the process exits so /tmp mirror is complete
         log.info("[AppDelegate] cleanup step log flush begin")
-        LogKit.flush(timeoutSeconds: 2)
+        await Task.detached(priority: .utility) { LogKit.flush(timeoutSeconds: 1) }.value
         log.info("[AppDelegate] performCleanupBeforeExit complete")
     }
 
