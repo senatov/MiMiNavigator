@@ -173,7 +173,9 @@ The current DMG is signed and notarized by Apple. No App Store account or subscr
 
 1. [Download the latest MiMiNavigator release](https://github.com/senatov/MiMiNavigator/releases/latest) for macOS 27 or newer. For macOS 26, use [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2).
 2. Open the DMG and drag MiMiNavigator to Applications.
-3. Launch it from Applications.
+3. Launch it from Applications. If the shared Applications folder is read-only for your account, copy the app to `~/Applications` and launch that copy to allow in-app updates.
+
+Full Disk Access is optional. If macOS opens the Privacy & Security overview, select **Full Disk Access** yourself. On German systems, follow **Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff**. For individual folders, use **Dateien & Ordner**. You can continue without changing permissions and return via **Settings → Permissions**.
 
 [Browse all releases](https://github.com/senatov/MiMiNavigator/releases)
 

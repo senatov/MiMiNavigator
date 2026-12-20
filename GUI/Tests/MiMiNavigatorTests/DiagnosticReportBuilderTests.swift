@@ -195,6 +195,15 @@ final class WindowMaterialTests: XCTestCase {
 
 // MARK: - Startup access tests
 final class StartupAccessTests: XCTestCase {
+    // MARK: - Localized permission destinations
+    @MainActor
+    func testPrivacyPaths() {
+        XCTAssertTrue(SystemSettingsHelper.privacyPath(disk: true, languages: ["de-DE"]).hasSuffix("Festplattenvollzugriff"))
+        XCTAssertTrue(SystemSettingsHelper.privacyPath(disk: false, languages: ["de-DE"]).hasSuffix("Dateien & Ordner"))
+        for language in ["fr", "it", "es", "ru", "ja", "zh-Hans", "pt-BR", "ar"] {
+            XCTAssertFalse(SystemSettingsHelper.privacyPath(disk: true, languages: [language]).hasSuffix("Full Disk Access"), language)
+        }
+    }
     // MARK: - Permission failures and unavailable locations
     func testDeniedAndUnavailableFolders() {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

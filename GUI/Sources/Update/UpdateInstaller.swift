@@ -30,7 +30,7 @@ private enum UpdateInstallerError: LocalizedError {
             case .invalidVersion: return "The downloaded application version does not match the release."
             case .invalidMinimumSystemVersion: return "The update does not declare a valid minimum macOS version."
             case .unsupportedSystem(let required): return "This update requires macOS \(required) or newer. The installed app was not changed."
-            case .installationLocation: return "MiMiNavigator must be installed in a writable Applications folder."
+            case .installationLocation: return "Copy MiMiNavigator to the Applications folder in your home folder (~/Applications), then open that copy to update."
         }
     }
 }
@@ -40,7 +40,7 @@ enum UpdateInstaller {
     private static let expectedTeamID = "G2V9T9AD95"
     private static let expectedBundleID = "Senatov.MiMiNavigator"
     private static let productPageURL = URL(string: "https://miminavi.tech/#download")!
-    private static let helperLogURL = URL(fileURLWithPath: "/tmp/MiMiNavigatorUpdateHelper.log")
+    private static let helperLogURL = FileManager.default.temporaryDirectory.appendingPathComponent("MiMiNavigatorUpdateHelper.log")
 
     // MARK: - Install
     static func install(
@@ -208,9 +208,10 @@ enum UpdateInstaller {
         let script = """
         #!/bin/zsh
         set -eu
-        log_file="\(helperLogPath)"
+        log_file="$4"
+        ( : >> "$log_file" ) 2>/dev/null || log_file=/dev/null
         log() {
-            print -r -- "$(date '+%Y-%m-%d %H:%M:%S') [UpdateHelper] $*" >> "$log_file"
+            print -r -- "$(date '+%Y-%m-%d %H:%M:%S') [UpdateHelper] $*" >> "$log_file" || true
         }
         current="$1"
         staged="$2"
@@ -274,7 +275,7 @@ enum UpdateInstaller {
     private static func launchInstaller(helperURL: URL, stagedAppURL: URL, currentAppURL: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = [helperURL.path, currentAppURL.path, stagedAppURL.path, String(ProcessInfo.processInfo.processIdentifier)]
+        process.arguments = [helperURL.path, currentAppURL.path, stagedAppURL.path, String(ProcessInfo.processInfo.processIdentifier), helperLogURL.path]
         try process.run()
         log.info("[Update] helper launched pid=\(process.processIdentifier) path='\(helperURL.path)'")
     }

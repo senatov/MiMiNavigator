@@ -23,7 +23,6 @@ struct MiMiNavigatorApp: App {
     @State var checkingAccess = false
     @State var accessCheckDelayed = false
     @State var startupAccess: StartupAccess?
-    @State var pendingFolderCheck = false
     @State var showGitHubStarPrompt = false
     @State var isFinderSidebarVisible = false
     @State var gitHubStarStore = GitHubStarAcknowledgementStore.shared

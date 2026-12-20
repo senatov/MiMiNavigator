@@ -14,18 +14,17 @@ struct MenuBarSystemIssue: Identifiable, Hashable {
 
 // MARK: - Menu Bar Diagnostics
 enum MenuBarDiagnostics {
-    private static let logURL = URL(fileURLWithPath: "/private/tmp/MiMiNavigator.log")
     private static let maximumReadBytes: UInt64 = 256 * 1_024
 
     // MARK: - Current Log Offset
     static func currentLogOffset() -> UInt64 {
-        let values = try? logURL.resourceValues(forKeys: [.fileSizeKey])
+        let values = try? AppLogger.logFileURL?.resourceValues(forKeys: [.fileSizeKey])
         return UInt64(values?.fileSize ?? 0)
     }
 
     // MARK: - Current Session Issues
     static func issues(since initialOffset: UInt64) -> [MenuBarSystemIssue] {
-        guard let handle = try? FileHandle(forReadingFrom: logURL) else { return [] }
+        guard let logURL = AppLogger.logFileURL, let handle = try? FileHandle(forReadingFrom: logURL) else { return [] }
         defer { try? handle.close() }
         let endOffset = (try? handle.seekToEnd()) ?? 0
         guard endOffset > initialOffset else { return [] }

@@ -71,10 +71,6 @@ extension MiMiNavigatorApp {
             .onAppear { handleOnAppear() }
             .onChange(of: scenePhase) {
                 handleScenePhaseChange()
-                if scenePhase == .active, pendingFolderCheck {
-                    pendingFolderCheck = false
-                    checkStartupAccess(foldersOnly: true)
-                }
             }
 
             .onChange(of: dragDropManager.pendingOperation?.id) {
@@ -118,8 +114,8 @@ extension MiMiNavigatorApp {
     }
 
     // MARK: - Check once per process before constructing the file panels
-    private func checkStartupAccess(foldersOnly: Bool = false) {
-        guard !checkingAccess, foldersOnly || startupAccess == nil else { return }
+    private func checkStartupAccess() {
+        guard !checkingAccess, startupAccess == nil else { return }
         #if DEBUG
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             startupAccess = StartupAccess(diskDenied: false, foldersDenied: false)
@@ -135,11 +131,8 @@ extension MiMiNavigatorApp {
             checkingAccess = false
             startupAccess = result
             log.info("[StartupAccess] diskDenied=\(result.diskDenied) foldersDenied=\(result.foldersDenied)")
-            if result.diskDenied && !foldersOnly {
-                pendingFolderCheck = result.foldersDenied
-                SystemSettingsHelper.openFullDiskAccess()
-            } else if result.foldersDenied {
-                SystemSettingsHelper.openFilesAndFolders()
+            if result.diskDenied || result.foldersDenied {
+                await SystemSettingsHelper.offerStartupAccess(result)
             }
         }
     }

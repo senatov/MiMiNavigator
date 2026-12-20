@@ -53,6 +53,9 @@ struct SettingsPermissionsPane: View {
                             tint: .secondary
                         )
                     }
+                    Text(SystemSettingsHelper.privacyPath(disk: true))
+                        .font(.system(size: 12, weight: .medium))
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Allows MiMiNavigator to work with protected data across your Mac. macOS does not let apps enable this permission or reliably read its switch state.")
                         .font(.system(size: 12))
                         .foregroundStyle(SettingsVisualStyle.secondaryText)
@@ -64,10 +67,10 @@ struct SettingsPermissionsPane: View {
                         ("folder.badge.gearshape", "Protected app data")
                     ])
                     HStack(spacing: 10) {
-                        DownToolbarButtonView(title: "Open Full Disk Access Settings", systemImage: "arrow.up.forward.app", iconTint: .blue) {
+                        DownToolbarButtonView(title: "Open Privacy & Security", systemImage: "arrow.up.forward.app", iconTint: .blue) {
                             SystemSettingsHelper.openFullDiskAccess()
                         }
-                        Text("Enable MiMiNavigator, then restart the app.")
+                        Text("Add MiMiNavigator with + if needed, enable it, then restart the app.")
                             .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
                     }

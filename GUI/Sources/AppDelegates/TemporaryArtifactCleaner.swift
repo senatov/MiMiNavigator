@@ -46,7 +46,12 @@ enum TemporaryArtifactCleaner {
     // MARK: - Temporary Root
     private static func ownedTemporaryArtifacts(in rootURL: URL, fileManager: FileManager) -> [URL] {
         guard let children = try? fileManager.contentsOfDirectory(at: rootURL, includingPropertiesForKeys: nil) else { return [] }
-        return children.filter { isOwnedTemporaryArtifact($0.lastPathComponent) }
+        return children.filter { url in
+            guard isOwnedTemporaryArtifact(url.lastPathComponent),
+                  let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+                  let owner = attributes[.ownerAccountID] as? NSNumber else { return false }
+            return owner.uint32Value == getuid()
+        }
     }
 
     // MARK: - Recycle
