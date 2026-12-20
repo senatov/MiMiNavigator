@@ -174,7 +174,7 @@ struct FileTableRowsView: View {
         let isMarked = appState.isMarked(file, on: panelSide)
 
         SizeAwareRow(
-            id: file.id,
+            model: ObjectIdentifier(file),
             index: index,
             isSelected: isSelected,
             isMarked: isMarked,
@@ -209,7 +209,7 @@ struct FileTableRowsView: View {
 /// Lightweight row wrapper to avoid full list re-rendering.
 /// Uses `sizeVersion` to refresh size column updates while keeping SwiftUI diffs cheap.
 struct SizeAwareRow<Content: View>: View, Equatable {
-    let id: CustomFile.ID
+    let model: ObjectIdentifier
     let index: Int
     let isSelected: Bool
     let isMarked: Bool
@@ -222,7 +222,7 @@ struct SizeAwareRow<Content: View>: View, Equatable {
     let themeVersion: Int
     @ViewBuilder let content: () -> Content
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.id == rhs.id
+        lhs.model == rhs.model
             && lhs.index == rhs.index
             && lhs.isSelected == rhs.isSelected
             && lhs.isMarked == rhs.isMarked

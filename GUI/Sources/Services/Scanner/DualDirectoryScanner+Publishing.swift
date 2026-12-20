@@ -125,7 +125,6 @@ extension DualDirectoryScanner {
         if file.cachedShallowSize == nil { file.cachedShallowSize = old.cachedShallowSize }
         if old.sizeIsExact { file.sizeIsExact = true }
         if file.securityState == .normal { file.securityState = old.securityState }
-        if old.sizeCalculationStarted { file.sizeCalculationStarted = true }
         if file.cachedAppSize == nil { file.cachedAppSize = old.cachedAppSize }
         if old.hasGeoTag { file.hasGeoTag = true }
         file.sizeVersion = old.sizeVersion

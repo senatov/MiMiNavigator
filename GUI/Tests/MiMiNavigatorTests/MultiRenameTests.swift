@@ -274,3 +274,46 @@ extension StabilityTests {
         ColumnAutoFitMeasurer.clearCache()
     }
 }
+
+extension StabilityTests {
+    // MARK: - Metadata changes and panel isolation
+    @MainActor
+    func testDirectoryMetadataOnlyResortsAffectedColumns() {
+        let state = AppState()
+        state.sortKey = .name
+        let initial = state.leftFilesVersion
+        let metadata = state.leftPanel.metadataVersion
+        state.directoryMetadataChanged(on: .left, size: false, children: false)
+        XCTAssertEqual(state.leftPanel.metadataVersion, metadata)
+        state.directoryMetadataChanged(on: .left, size: true, children: false)
+        XCTAssertEqual(state.leftPanel.metadataVersion, metadata + 1)
+        XCTAssertEqual(state.leftFilesVersion, initial)
+        state.sortKey = .size
+        state.directoryMetadataChanged(on: .left, size: true, children: false)
+        XCTAssertEqual(state.leftFilesVersion, initial + 1)
+        state.sortKey = .childCount
+        let right = state.rightFilesVersion
+        state.directoryMetadataChanged(on: .right, size: false, children: true)
+        XCTAssertEqual(state.rightFilesVersion, right + 1)
+        XCTAssertEqual(state.leftFilesVersion, initial + 1)
+    }
+
+    // MARK: - Empty folders and symlinks with a namesake child
+    @MainActor
+    func testDirectorySizeTarget() async throws {
+        let fm = FileManager.default
+        let parent = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let target = parent.appendingPathComponent("target")
+        let alias = parent.appendingPathComponent("shortcut")
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: parent) }
+        let empty = await DirectorySizeTarget.isEmpty(target)
+        XCTAssertTrue(empty)
+        try fm.createDirectory(at: target.appendingPathComponent("shortcut"), withIntermediateDirectories: false)
+        try fm.createSymbolicLink(at: alias, withDestinationURL: target)
+        let resolved = await DirectorySizeTarget.resolve(alias, name: "shortcut")
+        XCTAssertEqual(resolved.path, target.resolvingSymlinksInPath().path)
+        let containsFolder = await DirectorySizeTarget.isEmpty(target)
+        XCTAssertFalse(containsFolder)
+    }
+}

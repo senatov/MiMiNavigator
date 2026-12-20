@@ -40,9 +40,20 @@ final class AppState {
     }
 
     /// Bump version without replacing the file array — triggers onChange observers.
-    /// Use when in-place mutations (e.g. deferred directory sizes) need to re-trigger autofit.
     func bumpFilesVersion(for panel: FavPanelSide) {
         if panel == .left { leftPanel.filesVersion &+= 1 } else { rightPanel.filesVersion &+= 1 }
+    }
+
+    // MARK: - Reorder only when a changed value participates in sorting
+    func directoryMetadataChanged(on panel: FavPanelSide, size: Bool, children: Bool) {
+        guard size || children else { return }
+        if (size && sortKey == .size) || (children && sortKey == .childCount) {
+            bumpFilesVersion(for: panel)
+        } else if panel == .left {
+            leftPanel.metadataVersion &+= 1
+        } else {
+            rightPanel.metadataVersion &+= 1
+        }
     }
 
     // MARK: - Tab Managers

@@ -76,6 +76,13 @@ extension FileTableView {
             .onChange(of: filesVersion) { _, newValue in
                 handleFilesVersionChange(newValue)
             }
+            .onChange(of: appState[panel: panelSide].metadataVersion) {
+                if isMenuTracking {
+                    deferredFilesVersion = filesVersion
+                } else {
+                    scheduleAutoFitIfNeeded()
+                }
+            }
             .onChange(of: appState[panel: panelSide].filterQuery) { _, _ in
                 recomputeSortedCache()
             }

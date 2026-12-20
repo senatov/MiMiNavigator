@@ -15,17 +15,15 @@ extension FileRow {
     func runAppManagedMountMetadataTask(for url: URL) async {
         let sizeResolved = file.cachedShallowSize != nil || file.cachedDirectorySize != nil
         if file.cachedChildCount != nil && sizeResolved {
-            file.sizeCalculationStarted = false
             return
         }
-        file.sizeCalculationStarted = true
-        let targetURL = resolvedDirectorySizeTargetURL(from: url)
+        let targetURL = await DirectorySizeTarget.resolve(url, name: file.nameStr)
         guard let metadata = await AppManagedMountMetadataProbe.partialMetadata(for: targetURL) else {
             log.debug("[FileRow] app-managed network mount metadata skipped for '\(file.nameStr)' path='\(targetURL.path)'")
             file.sizeIsExact = false
-            file.sizeCalculationStarted = false
             return
         }
+        guard !Task.isCancelled else { return }
         if let childCount = metadata.childCount {
             file.cachedChildCount = childCount
         }
@@ -34,7 +32,5 @@ extension FileRow {
             file.cachedDirectorySize = nil
         }
         file.sizeIsExact = false
-        file.sizeCalculationStarted = false
-        appState.bumpFilesVersion(for: panelSide)
     }
 }

@@ -34,27 +34,10 @@ struct FileRow: View, Equatable {
     @State private var isDropTargeted: Bool = false
     @State private var isHoveringParentRow: Bool = false
 
-    /// Shared formatter to avoid repeated ByteCountFormatter allocations during scrolling
-    private static let sizeFormatter: ByteCountFormatter = {
-        let f = ByteCountFormatter()
-        f.countStyle = .file
-        f.allowedUnits = [.useKB, .useMB, .useGB, .useTB]
-        f.includesUnit = true
-        // Avoid strings like "Zero KB" – use numeric form instead (e.g. "0 KB")
-        f.allowsNonnumericFormatting = false
-        return f
-    }()
-    /// Format size with consistent rules (avoid "0 KB")
-    static func formatSize(_ size: Int64) -> String {
-        // DirectorySizeService uses a negative sentinel for "unavailable".
-        if size < 0 { return "—" }
-        if size == 0 { return "0 B" }
-        return sizeFormatter.string(fromByteCount: size)
-    }
     // MARK: - Equatable optimization
     /// Prevent SwiftUI from re-rendering the row unless the visible state actually changed.
     nonisolated static func == (lhs: FileRow, rhs: FileRow) -> Bool {
-        lhs.file.id == rhs.file.id && lhs.index == rhs.index
+        lhs.file === rhs.file && lhs.index == rhs.index
             && lhs.isSelected == rhs.isSelected && lhs.panelSide == rhs.panelSide
             && lhs.isMarked == rhs.isMarked
             && lhs.isActivePanel == rhs.isActivePanel
@@ -299,7 +282,7 @@ struct FileRow: View, Equatable {
                     onTargetChange: handleDropTargeting
                 )
             )
-            .task(id: file.id) {
+            .task(id: ObjectIdentifier(file), priority: .utility) {
                 guard file.isDirectory else { return }
                 await runDirectorySizeTask()
             }

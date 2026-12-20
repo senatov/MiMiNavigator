@@ -13,11 +13,10 @@ extension FileRow {
 
     // MARK: - Fallback directory scan
     func fallbackDirectoryScanAsync(url: URL) async -> Int64 {
-        let target = resolvedDirectorySizeTargetURL(from: url)
         let cancellation = DirectorySizeCancellationState()
         return await withTaskCancellationHandler {
             await Task.detached(priority: .utility) {
-                DirectorySizeNativeCalculator.fallbackDirectorySize(target, cancellation: cancellation)
+                DirectorySizeNativeCalculator.fallbackDirectorySize(url, cancellation: cancellation)
             }.value
         } onCancel: {
             cancellation.cancel()
