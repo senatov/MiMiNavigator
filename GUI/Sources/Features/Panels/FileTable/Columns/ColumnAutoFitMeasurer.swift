@@ -29,14 +29,40 @@ enum ColumnAutoFitMeasurer {
         if column == .name, !nameExtraWidths.isEmpty {
             return nameContentWidth(files: files, extraWidths: nameExtraWidths)
         }
+        return measure(column, files: files).width
+    }
+
+    // MARK: - Column measurement
+    struct Measurement {
+        let width: CGFloat
+        let corrected: CGFloat
+        let needsCorrection: Bool
+    }
+
+    // MARK: - Use one set of rendered widths for fitting and clipping detection
+    static func measure(_ column: ColumnID, files: [CustomFile]) -> Measurement {
+        let start = ContinuousClock.now
+        defer {
+            let elapsed = start.duration(to: .now)
+            if elapsed >= .milliseconds(30) {
+                log.warning("[AutoFit] slow column=\(column.rawValue) files=\(files.count) elapsed=\(elapsed)")
+            }
+        }
         let (texts, font) = textSamples(column, files: files)
-        let meaningfulTexts = texts.filter(isRealContent)
-        guard !meaningfulTexts.isEmpty else { return fallbackWidth(for: column) }
-        let measuredWidths = measuredTextWidths(meaningfulTexts, font: font)
-        let fittedWidth = fittedContentWidth(for: column, measuredWidths: measuredWidths)
-        let width = clamped(width: fittedWidth, column: column, meaningfulCount: meaningfulTexts.count, totalCount: texts.count)
-        log.verbose("[AutoFit] contentWidth \(column.rawValue) \(ColumnAutoFitLayout.pt(width))")
-        return width
+        let widths = measuredTextWidths(texts.filter(isRealContent), font: font)
+        guard !widths.isEmpty else {
+            let fallback = fallbackWidth(for: column)
+            return Measurement(width: fallback, corrected: fallback, needsCorrection: false)
+        }
+        let fitted = fittedContentWidth(for: column, measuredWidths: widths)
+        let width = clamped(width: fitted, column: column, meaningfulCount: widths.count, totalCount: texts.count)
+        guard column != .name else { return Measurement(width: width, corrected: width, needsCorrection: false) }
+        let clipped = widths.count {
+            requiredContentWidth(for: column, measuredWidth: $0) > width + ColumnAutoFitMetrics.edgeAlignmentEpsilon
+        }
+        let safe = requiredContentWidth(for: column, measuredWidth: clippingSafePercentileWidth(widths))
+        let corrected = clamped(width: safe, column: column, meaningfulCount: widths.count, totalCount: texts.count)
+        return Measurement(width: width, corrected: corrected, needsCorrection: CGFloat(clipped) / CGFloat(widths.count) > correctiveClippingThreshold)
     }
 
     // MARK: - Tree Name Content Width
@@ -52,29 +78,6 @@ enum ColumnAutoFitMeasurer {
         let width = clamped(width: fittedWidth, column: .name, meaningfulCount: meaningfulSamples.count, totalCount: samples.count)
         log.verbose("[AutoFit] contentWidth tree-name \(ColumnAutoFitLayout.pt(width))")
         return width
-    }
-
-    // MARK: - Corrective Content Width
-    static func correctiveContentWidth(for column: ColumnID, files: [CustomFile]) -> CGFloat {
-        let (texts, font) = textSamples(column, files: files)
-        let meaningfulTexts = texts.filter(isRealContent)
-        guard !meaningfulTexts.isEmpty else { return fallbackWidth(for: column) }
-        let measuredWidths = measuredTextWidths(meaningfulTexts, font: font)
-        let percentileWidth = clippingSafePercentileWidth(measuredWidths)
-        let fittedWidth = requiredContentWidth(for: column, measuredWidth: percentileWidth)
-        return clamped(width: fittedWidth, column: column, meaningfulCount: meaningfulTexts.count, totalCount: texts.count)
-    }
-
-    // MARK: - Measured Clipping Ratio
-    static func measuredClippingRatio(for column: ColumnID, files: [CustomFile], fittedWidth: CGFloat) -> CGFloat {
-        let (texts, font) = textSamples(column, files: files)
-        let meaningfulTexts = texts.filter(isRealContent)
-        guard !meaningfulTexts.isEmpty else { return .zero }
-        let measuredWidths = measuredTextWidths(meaningfulTexts, font: font)
-        let clippedCount = measuredWidths.filter { measuredWidth in
-            requiredContentWidth(for: column, measuredWidth: measuredWidth) > fittedWidth + ColumnAutoFitMetrics.edgeAlignmentEpsilon
-        }.count
-        return CGFloat(clippedCount) / CGFloat(measuredWidths.count)
     }
 
     // MARK: - Fitted Content Width
@@ -207,43 +210,50 @@ enum ColumnAutoFitMeasurer {
     }
 
 
-    /// Deterministic sampling: first 200 items + every Nth for big dirs.
-    /// Guarantees O(500) max samples regardless of directory size.
-    private static func sampledFiles(_ files: [CustomFile]) -> [CustomFile] {
-        guard files.count > samplingThreshold else { return files }
-        let headCount = 200
-        let head = Array(files.prefix(headCount))
-        let remaining = files.dropFirst(headCount)
-        let stride = max(1, remaining.count / (samplingThreshold - headCount))
-        var sampled = head
-        for (idx, file) in remaining.enumerated() {
-            if idx % stride == 0 {
-                sampled.append(file)
-            }
-        }
-        return sampled
+    // MARK: - Keep the first 200 rows and spread the rest through the final entry
+    static func sampleIndices(count: Int) -> [Int] {
+        guard count > samplingThreshold else { return Array(0..<count) }
+        let head = 200
+        let tail = samplingThreshold - head
+        return Array(0..<head) + (0..<tail).map { head + $0 * (count - head - 1) / (tail - 1) }
     }
 
+    // MARK: - Flat list samples
+    private static func sampledFiles(_ files: [CustomFile]) -> [CustomFile] {
+        guard files.count > samplingThreshold else { return files }
+        return sampleIndices(count: files.count).map { files[$0] }
+    }
+
+    // MARK: - Tree samples preserve the indent of each selected row
     private static func sampledNameSamples(files: [CustomFile], extraWidths: [CGFloat]) -> [(file: CustomFile, extraWidth: CGFloat)] {
-        let pairs = zip(files, extraWidths).map { (file: $0.0, extraWidth: $0.1) }
-        guard pairs.count > samplingThreshold else { return pairs }
-        let headCount = 200
-        let head = Array(pairs.prefix(headCount))
-        let remaining = pairs.dropFirst(headCount)
-        let stride = max(1, remaining.count / (samplingThreshold - headCount))
-        var sampled = head
-        for (idx, pair) in remaining.enumerated() {
-            if idx % stride == 0 {
-                sampled.append(pair)
-            }
-        }
-        return sampled
+        sampleIndices(count: min(files.count, extraWidths.count)).map { (files[$0], extraWidths[$0]) }
+    }
+
+    // MARK: - Text width cache
+    private struct TextKey: Hashable {
+        let font: NSFont
+        let text: String
+    }
+    private static var widthCache: [TextKey: CGFloat] = [:]
+
+    // MARK: - Release cached labels on memory pressure or idle trim
+    static func clearCache() {
+        widthCache.removeAll()
     }
 
     // MARK: - Text Widths
-    private static func measuredTextWidths(_ texts: [String], font: NSFont) -> [CGFloat] {
+    static func measuredTextWidths(_ texts: [String], font: NSFont) -> [CGFloat] {
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        return texts.map { ($0 as NSString).size(withAttributes: attributes).width }
+        return texts.map { text in
+            let key = TextKey(font: font, text: text)
+            if let cached = widthCache[key] { return cached }
+            let width = (text as NSString).size(withAttributes: attributes).width
+            if text.utf8.count <= 256 {
+                if widthCache.count >= 2048 { clearCache() }
+                widthCache[key] = width
+            }
+            return width
+        }
     }
 
     // MARK: - Real Content

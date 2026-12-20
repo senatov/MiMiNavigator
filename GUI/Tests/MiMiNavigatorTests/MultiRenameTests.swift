@@ -248,3 +248,29 @@ extension StabilityTests {
         XCTAssertEqual(Set(remaining), Set(([other] + reports.suffix(3)).map(\.lastPathComponent)))
     }
 }
+
+extension StabilityTests {
+    // MARK: - Bound sampling on both sides of the old stride boundary
+    @MainActor
+    func testAutoFitSampleIndices() {
+        for count in [0, 1, 200, 500, 501, 799, 800, 2000, 50000, 1000000] {
+            let indices = ColumnAutoFitMeasurer.sampleIndices(count: count)
+            XCTAssertEqual(indices.count, min(500, count))
+            XCTAssertEqual(indices, Set(indices).sorted())
+            XCTAssertEqual(Array(indices.prefix(200)), Array(0..<min(200, count)))
+            XCTAssertEqual(indices.last, count > 0 ? count - 1 : nil)
+        }
+    }
+
+    // MARK: - Keep measurements separate across fonts and cache trims
+    @MainActor
+    func testAutoFitWidthCache() {
+        let texts = ["2026", "2026", "📂", "漢字", "Jahr", String(repeating: "W", count: 300)]
+        for size in [12.0, 24.0, 12.0] {
+            let font = NSFont.systemFont(ofSize: size)
+            let expected = texts.map { ($0 as NSString).size(withAttributes: [.font: font]).width }
+            XCTAssertEqual(ColumnAutoFitMeasurer.measuredTextWidths(texts, font: font), expected)
+        }
+        ColumnAutoFitMeasurer.clearCache()
+    }
+}

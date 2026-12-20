@@ -70,10 +70,16 @@ final class AutoFitScheduler {
         }
         let isNavigationFit = pendingNavigationFitPaths[panel] == path
         let isPresentationFit = pendingPresentationFitPaths[panel] == path
+        let contentOnly = !isNavigationFit && !isPresentationFit
+        if contentOnly && appState.displayedFiles(for: panel).count > maximumAutomaticContentFitCount {
+            navigationFitTasks[panel]?.cancel()
+            navigationFitTasks[panel] = nil
+            scheduledFit[panel] = nil
+            return
+        }
         let identity = fitIdentity(panel: panel, appState: appState)
-        if !isNavigationFit && !isPresentationFit {
+        if contentOnly {
             if scheduledFit[panel] == identity || completedFit[panel] == identity {
-                log.debug("[AutoFit] unchanged content skipped panel=\(panel)")
                 return
             }
         }
@@ -117,6 +123,7 @@ final class AutoFitScheduler {
         lastVisibleChange[panel] = nil
         navigationFitTasks[panel]?.cancel()
         backgroundFitTasks[panel]?.cancel()
+        backgroundFitTasks[panel] = nil
         navigationFitTasks[panel] = nil
         scheduledFit[panel] = nil
         pendingNavigationFitPaths[panel] = nil
@@ -281,7 +288,8 @@ final class AutoFitScheduler {
                 try? await Task.sleep(for: .milliseconds(500))
                 if Task.isCancelled { return }
             }
-            guard UserPreferences.shared.snapshot.autoFitColumnsOnNavigate,
+            guard !Task.isCancelled, appState.path(for: panel) == path,
+                UserPreferences.shared.snapshot.autoFitColumnsOnNavigate,
                 !layout.isColumnReorderActive, layout.fixedColumns.map(\.id) == columns,
                 !loadingPanels.contains(panel), !appState.isLoading(panel),
                 (panel == .left ? appState.leftFilesVersion : appState.rightFilesVersion) == version

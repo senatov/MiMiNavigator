@@ -112,6 +112,7 @@ final class MemoryDiagnostics {
     func trimCaches(checkpoint name: String) {
         guard !isTrimmingCaches else { return }
         isTrimmingCaches = true
+        ColumnAutoFitMeasurer.clearCache()
         SmartIconService.clearMemoryCache()
         EncryptedArchiveCheck.clearMemoryCache()
         Task {

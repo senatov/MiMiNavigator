@@ -10,7 +10,6 @@ import Foundation
 @MainActor
 enum ColumnAutoFitter {
     private static let widthStabilityEpsilon: CGFloat = 1
-    private static let correctiveClippingThreshold: CGFloat = 0.15
 
     // MARK: - Auto Fit All
     static func autoFitAll(layout: ColumnLayoutModel, files: [CustomFile], nameExtraWidths: [CGFloat] = []) {
@@ -43,51 +42,18 @@ enum ColumnAutoFitter {
     // MARK: - Result
     private static func makeAutoFitResult(layout: ColumnLayoutModel, files: [CustomFile], nameExtraWidths: [CGFloat]) -> ColumnAutoFitResult? {
         guard layout.containerWidth > 0, !files.isEmpty else { return nil }
-        let fixedSpecs = layout.fixedColumns
-        var fixedColumns = measuredFixedColumns(from: fixedSpecs, files: files)
-        let nameWidth = ColumnAutoFitMeasurer.contentWidth(for: .name, files: files, nameExtraWidths: nameExtraWidths)
-        for _ in 0..<2 {
-            guard needsCorrectivePass(columns: fixedSpecs, fittedColumns: fixedColumns, files: files) else { break }
-            applyCorrectivePass(columns: fixedSpecs, fittedColumns: &fixedColumns, files: files)
+        let measurements = layout.fixedColumns.map { ($0.id, ColumnAutoFitMeasurer.measure($0.id, files: files)) }
+        let correct = measurements.contains { $0.1.needsCorrection }
+        let fixedColumns = measurements.map { id, measurement in
+            FittedColumn(id: id, width: correct ? measurement.corrected : measurement.width)
         }
+        let nameWidth = ColumnAutoFitMeasurer.contentWidth(for: .name, files: files, nameExtraWidths: nameExtraWidths)
         let finalNameWidth = ColumnAutoFitLayout.nameWidth(
             calculatedNameWidth: nameWidth,
             containerWidth: layout.containerWidth,
             fixedColumns: fixedColumns
         )
         return ColumnAutoFitResult(fixedColumns: fixedColumns, nameWidth: finalNameWidth)
-    }
-
-    // MARK: - Fixed Columns
-    private static func measuredFixedColumns(from columns: [ColumnSpec], files: [CustomFile]) -> [FittedColumn] {
-        columns.map { spec in
-            FittedColumn(id: spec.id, width: ColumnAutoFitMeasurer.contentWidth(for: spec.id, files: files))
-        }
-    }
-
-    // MARK: - Corrective Pass
-    private static func needsCorrectivePass(columns: [ColumnSpec], fittedColumns: [FittedColumn], files: [CustomFile]) -> Bool {
-        for column in columns {
-            guard let fittedColumn = fittedColumns.first(where: { $0.id == column.id }) else { continue }
-            let clippingRatio = ColumnAutoFitMeasurer.measuredClippingRatio(
-                for: column.id,
-                files: files,
-                fittedWidth: fittedColumn.width
-            )
-            if clippingRatio > correctiveClippingThreshold {
-                return true
-            }
-        }
-        return false
-    }
-
-    // MARK: - Apply Corrective Pass
-    private static func applyCorrectivePass(columns: [ColumnSpec], fittedColumns: inout [FittedColumn], files: [CustomFile]) {
-        for index in fittedColumns.indices {
-            let columnID = fittedColumns[index].id
-            guard columns.contains(where: { $0.id == columnID }) else { continue }
-            fittedColumns[index].width = ColumnAutoFitMeasurer.correctiveContentWidth(for: columnID, files: files)
-        }
     }
 
     // MARK: - Needs Update
