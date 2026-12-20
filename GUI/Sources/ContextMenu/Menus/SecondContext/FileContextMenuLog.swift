@@ -10,15 +10,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum FileContextMenuLog {
-    static func logCacheInvalidation(_ ext: String) {
-        log.debug("[FileContextMenu] apps cache cleared")
-        log.debug("[FileContextMenu] cache ext='\(ext)'")
-    }
-
-    static func logCacheObserverMissingExtension() {
-        log.warning("[FileContextMenu] cache invalidation without ext")
-    }
-
     static func logFavoriteRemoved(path: String) {
         log.info("[Favorites] directory removed via context menu")
         log.info("[Favorites] path='\(path)'")
@@ -54,13 +45,5 @@ enum FileContextMenuLog {
     static func logMediaInfo(fileName: String, path: String) {
         log.debug("[FileContextMenu] media info file='\(fileName)'")
         log.debug("[FileContextMenu] media info path='\(path)'")
-    }
-
-    static func logOpenWithCacheHit(_ ext: String) {
-        log.debug("[FileContextMenu] open-with cache hit ext='\(ext)'")
-    }
-
-    static func logOpenWithCacheMiss(_ ext: String) {
-        log.debug("[FileContextMenu] open-with cache miss ext='\(ext)'")
     }
 }

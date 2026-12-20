@@ -32,7 +32,8 @@ extension OpenWithService {
                 logDebug("makeAppInfo failed path='\(normalizedURL.path)'")
                 return nil
             }
-            let name = fileManager.displayName(atPath: normalizedURL.path)
+            let display = fileManager.displayName(atPath: normalizedURL.path)
+            let name = display.hasSuffix(".app") ? String(display.dropLast(4)) : display
             let icon = workspace.icon(forFile: normalizedURL.path)
             icon.size = Constants.appIconSize
             descriptor = CachedAppDescriptor(bundleIdentifier: bundleIdentifier, name: name, icon: icon, url: normalizedURL)

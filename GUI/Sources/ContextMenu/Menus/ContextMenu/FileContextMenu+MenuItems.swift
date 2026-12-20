@@ -13,35 +13,26 @@ extension FileContextMenu {
     // MARK: - File Operations Menu
     @ViewBuilder
     var moreFileOperationsMenu: some View {
-        Menu {
-            operationButtons(separated: true)
-        } label: {
-            ContextMenuLabel("File Operations", systemImage: "square.stack")
-        }
-        .modifierKeyAlternate(.option) {
-            operationButtons(separated: false)
-        }
-    }
-
-    // MARK: - Shared submenu and inline commands
-    @ViewBuilder
-    private func operationButtons(separated: Bool) -> some View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
         }
         menuButton(.duplicate)
-        if separated { Divider() }
+        Menu(contextTitle: "More Actions", systemImage: "ellipsis.circle") {
+            additionalActions
+        }
+        .modifierKeyAlternate(.option) { additionalActions }
+        if !compact { menuButton(.delete) }
+    }
+
+    // MARK: - Additional Actions
+    @ViewBuilder
+    private var additionalActions: some View {
         menuButton(.createLink)
         menuButton(.compress)
         menuButton(.attributes)
-        if !compact {
-            if separated { Divider() }
-            menuButton(.delete)
-        }
     }
 
-    // MARK: - Archive Source
     @ViewBuilder
     var archiveSourceIndicator: some View {
         if file.isFromArchiveSearch, let archivePath = file.archiveSourcePath {

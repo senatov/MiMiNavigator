@@ -16,30 +16,13 @@ struct MultiSelectionContextMenu: View {
     var compact = false
     let onAction: (MultiSelectionAction) -> Void
 
-    @ViewBuilder
-    private var moreSelectionOperationsMenu: some View {
-        Menu {
-            operationButtons(separated: true)
-        } label: {
-            ContextMenuLabel("File Operations", systemImage: "square.stack")
-        }
-        .modifierKeyAlternate(.option) {
-            operationButtons(separated: false)
-        }
-    }
-
-    // MARK: - Shared submenu and inline commands
-    @ViewBuilder
-    private func operationButtons(separated: Bool) -> some View {
-        menuButton(.cut)
-        menuButton(.copy)
-        menuButton(.attributes)
-        if separated { Divider() }
-        menuButton(.delete)
-    }
-
     var body: some View {
-        if compact { menuButton(.attributes) } else { moreSelectionOperationsMenu }
+        if !compact {
+            menuButton(.cut)
+            menuButton(.copy)
+        }
+        menuButton(.attributes)
+        if !compact { menuButton(.delete) }
         Divider()
         menuButton(.compress)
         if !compact { menuButton(.share) }

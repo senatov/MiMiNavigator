@@ -126,14 +126,7 @@ struct OpenWithSubmenu: View {
 
     @ViewBuilder
     private func rowTitle(for app: AppInfo) -> some View {
-        HStack {
-            Text(app.name)
-
-            if app.isDefault {
-                Text(defaultSuffix)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        Text(app.isDefault ? "\(app.name) \(defaultSuffix)" : app.name)
     }
 
     // MARK: - Actions

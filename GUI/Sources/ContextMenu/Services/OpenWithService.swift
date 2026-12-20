@@ -17,7 +17,6 @@ final class OpenWithService {
     static let shared = OpenWithService()
     let workspace = NSWorkspace.shared
     let fileManager = FileManager.default
-    private let notificationCenter = NotificationCenter.default
     let remoteConnectionManager = RemoteConnectionManager.shared
 
     enum Constants {
@@ -211,8 +210,6 @@ final class OpenWithService {
 
     // MARK: - Cache Invalidation
     /// Notification posted when Open With LRU order changes; userInfo["ext"] contains the extension
-    static let cacheInvalidatedNotification = Notification.Name("OpenWithService.cacheInvalidated")
-    /// Removes cached app list for the given extension so it is rebuilt with fresh LRU order
     func invalidateCache(for ext: String) {
         let normalizedExt = normalizedExtensionKey(for: ext)
         let prefix = cachePrefix(for: normalizedExt)
@@ -221,12 +218,6 @@ final class OpenWithService {
         for key in keysToRemove {
             Self.menuCache.removeValue(forKey: key)
         }
-
-        notificationCenter.post(
-            name: Self.cacheInvalidatedNotification,
-            object: nil,
-            userInfo: ["ext": normalizedExt]
-        )
 
         logDebug("invalidateCache ext='\(normalizedExt)' removed=\(keysToRemove.count)")
     }
@@ -258,7 +249,7 @@ final class OpenWithService {
 
         logDebug("LS apps count=\(launchServiceAppURLs.count)")
 
-        for appURL in launchServiceAppURLs {
+        for appURL in [defaultApp].compactMap({ $0 }) + launchServiceAppURLs {
             appendAppIfNeeded(
                 from: appURL,
                 defaultApp: defaultApp,
@@ -325,39 +316,29 @@ final class OpenWithService {
         }
     }
 
+    // MARK: - Rank Handlers
     private func sortApplications(_ apps: inout [AppInfo], recentBundles: [String], preferredBundle: String?) {
+        let recent = recentBundles.first { id in apps.contains { $0.bundleIdentifier == id } }
+        // MARK: - Handler Priority
+        func rank(_ app: AppInfo) -> Int {
+            if app.bundleIdentifier == recent { return 0 }
+            if app.isDefault { return 1 }
+            if app.bundleIdentifier == preferredBundle { return 2 }
+            return 3 + (recentBundles.firstIndex(of: app.bundleIdentifier) ?? recentBundles.count)
+        }
         apps.sort { lhs, rhs in
-            if lhs.bundleIdentifier == preferredBundle && rhs.bundleIdentifier != preferredBundle {
-                return true
-            }
-            if rhs.bundleIdentifier == preferredBundle && lhs.bundleIdentifier != preferredBundle {
-                return false
-            }
-            let lhsLRU = recentBundles.firstIndex(of: lhs.bundleIdentifier) ?? Int.max
-            let rhsLRU = recentBundles.firstIndex(of: rhs.bundleIdentifier) ?? Int.max
-
-            if lhsLRU != rhsLRU {
-                return lhsLRU < rhsLRU
-            }
-
-            if lhs.isDefault != rhs.isDefault {
-                return lhs.isDefault
-            }
-
-            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            let left = rank(lhs)
+            let right = rank(rhs)
+            return left == right ? lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending : left < right
         }
     }
 
+    // MARK: - Application Candidates
     private func applicationURLs(for fileURL: URL) -> [URL] {
-        guard let appURLs = LSCopyApplicationURLsForURL(fileURL as CFURL, .all)?.takeRetainedValue() as? [URL] else {
-            logDebug("applicationURLs returned nil for '\(fileURL.lastPathComponent)'")
-            return []
-        }
-
-        logDebug("applicationURLs file='\(fileURL.lastPathComponent)' count=\(appURLs.count)")
-        return appURLs
+        workspace.urlsForApplications(toOpen: fileURL)
     }
 
+    // MARK: - Append Application
     private func appendAppIfNeeded(
         from appURL: URL,
         defaultApp: URL?,

@@ -56,19 +56,11 @@ extension FileContextMenu {
 
     @MainActor
     static func loadOpenWithApps(for file: CustomFile) -> [AppInfo] {
-        let cacheKey = cacheKey(for: file)
-        if let cachedApps = OpenWithCache.cachedApps(for: file) {
-            FileContextMenuLog.logOpenWithCacheHit(cacheKey)
-            return cachedApps
-        }
-        FileContextMenuLog.logOpenWithCacheMiss(cacheKey)
-        let loadedApps = OpenWithService.shared.getApplications(for: file.urlValue)
-        OpenWithCache.store(loadedApps, for: file)
-        return loadedApps
+        OpenWithService.shared.getApplications(for: file.urlValue)
     }
 
     static func makeOpenWithMenuID(for file: CustomFile, apps: [AppInfo]) -> String {
-        let submenuSignature = apps.map(\.bundleIdentifier).sorted().joined(separator: ",")
+        let submenuSignature = apps.map(\.bundleIdentifier).joined(separator: ",")
         return "openwith|\(file.urlValue.path)|\(submenuSignature)"
     }
 

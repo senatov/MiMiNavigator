@@ -15,7 +15,12 @@ extension FileContextMenu {
     func menuLabel(for action: FileAction) -> some View {
         Label {
             HStack {
-                Text(action.title)
+                if action == .open, !file.isBrowsableArchive, file.urlValue.isFileURL,
+                   let handler = resolvedApps.first(where: { $0.isDefault }) {
+                    Text("Open in \(handler.name)")
+                } else {
+                    Text(action.title)
+                }
                 Spacer()
                 shortcutView(for: action)
             }

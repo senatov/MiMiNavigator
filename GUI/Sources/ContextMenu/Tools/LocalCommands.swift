@@ -48,6 +48,20 @@ struct TransferMenu: View {
     let move: Bool
     var body: some View {
         Menu(contextTitle: move ? "Move To" : "Copy To", systemImage: move ? "arrowshape.turn.up.right" : "doc.on.doc") {
+            let other: FavPanelSide = panel == .left ? .right : .left
+            if let target = state.pathURL(for: other), !state.archiveState(for: other).isInsideArchive,
+               target.standardized != directory.standardized, !move || target.scheme != "s3" {
+                let folder = target.lastPathComponent.isEmpty ? "/" : target.lastPathComponent
+                Button(contextTitle: "Other Panel \(panel == .left ? "→" : "←") \(folder)", systemImage: "rectangle.split.2x1") {
+                    guard state.url(for: panel) == directory, state.pathURL(for: other) == target else { return }
+                    if move {
+                        BatchOpsCoord.shared.initiateMove(files: files, sourcePanel: panel, appState: state)
+                    } else {
+                        BatchOpsCoord.shared.initiateCopy(files: files, sourcePanel: panel, appState: state)
+                    }
+                }
+                Divider()
+            }
             Button("Choose Folder…") {
                 if let folder = FileTools.choose(directory) { transfer(folder) }
             }

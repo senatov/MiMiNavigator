@@ -14,7 +14,7 @@ struct PanelItemCommands: View {
     var body: some View {
         let source = state.url(for: panel)
         let local = source.isFileURL && !state.isRemotePanel(panel) && !state.archiveState(for: panel).isInsideArchive
-        if let destination = state.pathURL(for: other), !state.archiveState(for: other).isInsideArchive,
+        if !local, let destination = state.pathURL(for: other), !state.archiveState(for: other).isInsideArchive,
            !state.archiveState(for: panel).isInsideArchive, source.standardized != destination.standardized {
             let direction = panel == .left ? "→" : "←"
             let folder = destination.lastPathComponent.isEmpty ? "/" : destination.lastPathComponent
@@ -54,7 +54,7 @@ struct PanelItemCommands: View {
         if local && !files.isEmpty && files.allSatisfy({ !$0.isParentEntry && $0.urlValue.isFileURL }) {
             LocalCommands(files: files, panel: panel, directory: source)
         }
-        Menu(contextTitle: "Copy As", systemImage: "doc.on.clipboard") {
+        Menu(contextTitle: "Copy Name or Path", systemImage: "doc.on.clipboard") {
             Button(contextTitle: "Name", systemImage: "textformat") { copy { $0.lastPathComponent } }
             Button(contextTitle: "Name Without Extension", systemImage: "textformat.abc") { copy { $0.deletingPathExtension().lastPathComponent } }
             Button(contextTitle: "Full Path", systemImage: "point.topleft.down.to.point.bottomright.curvepath") { copy { $0.path } }

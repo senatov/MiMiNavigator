@@ -27,7 +27,8 @@ final class ExternalApplicationLauncher {
         }
         let runningApp = workspace.runningApplications.first { $0.bundleIdentifier == bundleID }
         log.info("[ExternalOpen] request file='\(fileURL.path)' app='\(currentApplicationURL.path)' bundle='\(bundleID)' running=\(runningApp != nil)")
-        if runningApp != nil, vsCodeBundleIdentifiers.contains(bundleID), launchVSCodeCLI(fileURL: fileURL, applicationURL: currentApplicationURL, bundleID: bundleID) {
+        if (bundleID == "dev.zed.Zed-Preview" || (runningApp != nil && vsCodeBundleIdentifiers.contains(bundleID))),
+           launchEditorCLI(fileURL: fileURL, applicationURL: currentApplicationURL, bundleID: bundleID) {
             return
         }
         openWithWorkspace(fileURL: fileURL, applicationURL: currentApplicationURL, bundleID: bundleID)
@@ -43,16 +44,17 @@ final class ExternalApplicationLauncher {
         }
         return nil
     }
-    // MARK: - VS Code IPC
-    private func launchVSCodeCLI(fileURL: URL, applicationURL: URL, bundleID: String) -> Bool {
-        let launcherURL = applicationURL.appendingPathComponent("Contents/Resources/app/bin/code")
+    // MARK: - Editor CLI
+    private func launchEditorCLI(fileURL: URL, applicationURL: URL, bundleID: String) -> Bool {
+        let zed = bundleID == "dev.zed.Zed-Preview"
+        let launcherURL = applicationURL.appendingPathComponent(zed ? "Contents/MacOS/cli" : "Contents/Resources/app/bin/code")
         guard FileManager.default.isExecutableFile(atPath: launcherURL.path) else {
-            log.warning("[ExternalOpen] VS Code launcher unavailable path='\(launcherURL.path)' — using NSWorkspace")
+            log.warning("[ExternalOpen] Editor launcher unavailable path='\(launcherURL.path)' — using NSWorkspace")
             return false
         }
         let process = Process()
         process.executableURL = launcherURL
-        process.arguments = ["--reuse-window", fileURL.path]
+        process.arguments = zed ? [fileURL.path] : ["--reuse-window", fileURL.path]
         let errorPipe = Pipe()
         process.standardError = errorPipe
         process.standardOutput = FileHandle.nullDevice
@@ -61,19 +63,19 @@ final class ExternalApplicationLauncher {
             let message = String(data: errorData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             Task { @MainActor in
                 if process.terminationStatus == 0 {
-                    log.info("[ExternalOpen] VS Code IPC success bundle='\(bundleID)' file='\(fileURL.lastPathComponent)'")
+                    log.info("[ExternalOpen] Editor CLI success bundle='\(bundleID)' file='\(fileURL.lastPathComponent)'")
                 } else {
-                    log.error("[ExternalOpen] VS Code IPC failed status=\(process.terminationStatus) message='\(message)'")
+                    log.error("[ExternalOpen] Editor CLI failed status=\(process.terminationStatus) message='\(message)'")
                     self.openWithWorkspace(fileURL: fileURL, applicationURL: applicationURL, bundleID: bundleID)
                 }
             }
         }
         do {
             try process.run()
-            log.debug("[ExternalOpen] VS Code IPC started pid=\(process.processIdentifier)")
+            log.debug("[ExternalOpen] Editor CLI started pid=\(process.processIdentifier)")
             return true
         } catch {
-            log.error("[ExternalOpen] VS Code IPC launch failed: \(error.localizedDescription)")
+            log.error("[ExternalOpen] Editor CLI launch failed: \(error.localizedDescription)")
             return false
         }
     }
@@ -91,7 +93,7 @@ final class ExternalApplicationLauncher {
                 }
                 return
             }
-            log.info("[ExternalOpen] NSWorkspace success bundle='\(bundleID)' pid=\(runningApp?.processIdentifier ?? -1) terminated=\(runningApp?.isTerminated ?? true)")
+            log.info("[ExternalOpen] NSWorkspace accepted bundle='\(bundleID)' pid=\(runningApp?.processIdentifier ?? -1) terminated=\(runningApp?.isTerminated ?? true)")
         }
     }
 }

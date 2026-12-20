@@ -14,52 +14,11 @@ import UniformTypeIdentifiers
 @MainActor
 struct FileContextMenu: View {
 
-    @MainActor
-    enum OpenWithCache {
-        static func cachedApps(for file: CustomFile) -> [AppInfo]? {
-            let key = FileContextMenu.cacheKey(for: file)
-            return FileContextMenu.appsCache[key]
-        }
-
-        static func store(_ apps: [AppInfo], for file: CustomFile) {
-            let key = FileContextMenu.cacheKey(for: file)
-            FileContextMenu.appsCache[key] = apps
-        }
-
-        static func removeAll(forFileExtension ext: String) {
-            FileContextMenu.appsCache.removeValue(forKey: ext)
-        }
-    }
-
-    @MainActor
     static var nextDebugID: Int = 0
-
-    @MainActor
-    static var appsCache: [String: [AppInfo]] = [:]
 
     static func cacheKey(for file: CustomFile) -> String {
         OpenWithService.shared.normalizedCacheExtension(for: file.urlValue.pathExtension)
     }
-
-    // MARK: - Cache Observer
-
-    private static let cacheObserver: Any = {
-        NotificationCenter.default.addObserver(
-            forName: OpenWithService.cacheInvalidatedNotification,
-            object: nil,
-            queue: .main
-        ) { notification in
-            guard let ext = notification.userInfo?["ext"] as? String else {
-                FileContextMenuLog.logCacheObserverMissingExtension()
-                return
-            }
-
-            MainActor.assumeIsolated {
-                OpenWithCache.removeAll(forFileExtension: ext)
-                FileContextMenuLog.logCacheInvalidation(ext)
-            }
-        }
-    }()
 
     let instanceID: Int
     let file: CustomFile
@@ -113,7 +72,6 @@ struct FileContextMenu: View {
     }
 
     init(file: CustomFile, panelSide _: FavPanelSide, compact: Bool = false, onAction: @escaping (FileAction) -> Void) {
-        _ = Self.cacheObserver
         let instanceID = Self.makeNextDebugID()
         self.instanceID = instanceID
         self.file = file
