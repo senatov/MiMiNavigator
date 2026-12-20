@@ -15,17 +15,27 @@ actor JunkScanDatabase {
 
     // MARK: - Open Database
     init(databaseURL: URL? = nil) {
-        let directory = databaseURL?.deletingLastPathComponent() ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MiMiNavigator", isDirectory: true)
-        let url = databaseURL ?? directory.appendingPathComponent("Cleanup.sqlite")
+        let inMemory = databaseURL == nil && ProcessInfo.isNavigatorTestHost
+        let started = DispatchTime.now().uptimeNanoseconds
         var handle: OpaquePointer?
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let result = sqlite3_open(url.path, &handle)
+            let path: String
+            if inMemory {
+                path = ":memory:"
+            } else {
+                let url = try databaseURL ?? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                    .appendingPathComponent("MiMiNavigator/Cleanup.sqlite")
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                path = url.path
+            }
+            let result = sqlite3_open(path, &handle)
             try Self.check(result, database: handle, operation: "open")
+            try Self.check(sqlite3_busy_timeout(handle, 750), database: handle, operation: "set busy timeout")
             try Self.check(sqlite3_exec(handle, "PRAGMA journal_mode=WAL", nil, nil, nil), database: handle, operation: "enable WAL")
             try Self.check(sqlite3_exec(handle, Self.schema, nil, nil, nil), database: handle, operation: "initialize schema")
             database = handle
+            let elapsed = (DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+            log.info("[Cleanup] database ready storage=\(inMemory ? "memory" : "file") elapsedMs=\(elapsed) pid=\(getpid())")
         } catch {
             if let handle { sqlite3_close_v2(handle) }
             log.error("[Cleanup] SQLite cache unavailable: \(error.localizedDescription)")

@@ -20,7 +20,7 @@ final class SingleInstanceController {
     // MARK: - Acquire
     func acquire() -> Bool {
         #if DEBUG
-        if NSClassFromString("XCTestCase") != nil {
+        if ProcessInfo.isNavigatorTestHost {
             log.info("[SingleInstance] XCTest host bypasses application instance lock")
             return true
         }
@@ -62,4 +62,15 @@ final class SingleInstanceController {
         lockFileDescriptor = -1
         log.info("[SingleInstance] released")
     }
+}
+
+// MARK: - Hosted test detection
+extension ProcessInfo {
+    nonisolated static let isNavigatorTestHost: Bool = {
+        #if DEBUG
+        return NSClassFromString("XCTestCase") != nil || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #else
+        return false
+        #endif
+    }()
 }

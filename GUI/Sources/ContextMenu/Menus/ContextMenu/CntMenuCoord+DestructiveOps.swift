@@ -73,7 +73,7 @@ extension CntMenuCoord {
             let trashedURLs = try await fileOps.deleteFiles(urls)
 
             for file in files where file.isFromArchiveSearch {
-                await ArchiveManager.shared.markDirtyByTempPath(file.pathStr)
+                await ArchiveManager.shared.markDirtyByTempPath(file.pathStr, expectsSession: true)
                 log.info("\(#function) marked archive dirty after deleting: \(file.nameStr)")
             }
 
@@ -179,7 +179,7 @@ extension CntMenuCoord {
             log.info("[Rename] ✅ FileManager.moveItem done: newURL='\(newURL.path)' exists=\(exists)")
 
             if file.isFromArchiveSearch {
-                await ArchiveManager.shared.markDirtyByTempPath(file.pathStr)
+                await ArchiveManager.shared.markDirtyByTempPath(file.pathStr, expectsSession: true)
                 log.info("[Rename] marked archive dirty after renaming: \(file.nameStr)")
             }
 

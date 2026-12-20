@@ -232,10 +232,11 @@ actor ArchiveManager {
         await sessionStore.markDirty(archivePath: archivePath)
     }
 
+    // MARK: - Moves can originate outside archive sessions
     @discardableResult
-    func markDirtyByTempPath(_ tempPath: String) async -> Bool {
+    func markDirtyByTempPath(_ tempPath: String, expectsSession: Bool = false) async -> Bool {
         let marked = await sessionStore.markDirtyByTempPath(tempPath)
-        if !marked { log.warning("[ArchiveManager] markDirtyByTempPath ignored — session not found: \(tempPath)") }
+        if expectsSession && !marked { log.warning("[ArchiveManager] archive search edit has no active session") }
         return marked
     }
 

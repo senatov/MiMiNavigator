@@ -80,15 +80,17 @@ import LogKit
         installMainWindowMouseMonitor()
         logStartupStep("main window mouse monitor installed")
 
-        UpdateCoordinator.shared.startAutomaticChecks()
-        logStartupStep("automatic update checks scheduled")
-
-        LocalAISetup.shared.firstRun()
-        JunkFinderModel.shared.startAutomatic()
-        logStartupStep("automatic cleanup scan scheduled")
-
-        scheduleAutoConnectServers()
-        logStartupStep("auto-connect scheduled")
+        if ProcessInfo.isNavigatorTestHost {
+            log.info("[Startup] test host skipping automatic updates, AI setup, cleanup scans and server connections")
+        } else {
+            UpdateCoordinator.shared.startAutomaticChecks()
+            logStartupStep("automatic update checks scheduled")
+            LocalAISetup.shared.firstRun()
+            JunkFinderModel.shared.startAutomatic()
+            logStartupStep("automatic cleanup scan scheduled")
+            scheduleAutoConnectServers()
+            logStartupStep("auto-connect scheduled")
+        }
 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

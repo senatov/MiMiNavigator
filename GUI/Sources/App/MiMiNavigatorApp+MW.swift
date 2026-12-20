@@ -117,7 +117,7 @@ extension MiMiNavigatorApp {
     private func checkStartupAccess() {
         guard !checkingAccess, startupAccess == nil else { return }
         #if DEBUG
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+        if ProcessInfo.isNavigatorTestHost {
             startupAccess = StartupAccess(diskDenied: false, foldersDenied: false)
             return
         }

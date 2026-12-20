@@ -3,6 +3,7 @@
 
 import FileModelKit
 import Foundation
+import SQLite3
 import SwiftUI
 import XCTest
 
@@ -349,5 +350,29 @@ extension StabilityTests {
         XCTAssertTrue(DiagnosticActivity.shared.snapshot().components(separatedBy: " recent=")[0].contains("menu:"))
         center.post(name: NSMenu.didEndTrackingNotification, object: outer)
         XCTAssertFalse(DiagnosticActivity.shared.snapshot().components(separatedBy: " recent=")[0].contains("menu:"))
+    }
+}
+
+// MARK: - Cleanup test isolation
+extension StabilityTests {
+    // MARK: - Keep hosted tests away from the user cache
+    func testCleanupStorageIsolation() async throws {
+        XCTAssertTrue(ProcessInfo.isNavigatorTestHost)
+        let sharedPath = await JunkScanDatabase.shared.storagePath()
+        XCTAssertEqual(sharedPath, "")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("fixture.sqlite")
+        let fixture = JunkScanDatabase(databaseURL: url)
+        let path = await fixture.storagePath()
+        XCTAssertEqual(path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }, url.resolvingSymlinksInPath())
+    }
+}
+
+// MARK: - SQLite storage probe
+private extension JunkScanDatabase {
+    func storagePath() -> String? {
+        guard let database, let path = sqlite3_db_filename(database, "main") else { return nil }
+        return String(cString: path)
     }
 }

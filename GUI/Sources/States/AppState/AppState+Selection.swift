@@ -27,14 +27,21 @@ extension AppState {
         }
     }
 
-    func selectFileByURL(_ url: URL, on panel: FavPanelSide) {
+    // MARK: - Restore a file in the visible panel snapshot
+    func selectFileByURL(_ url: URL, on panel: FavPanelSide, source: StaticString = #function) {
         let normalized = url.standardizedFileURL
         let files = displayedFiles(for: panel)
         if let match = files.first(where: { $0.urlValue.standardizedFileURL == normalized }) {
             log.info("[Selection] selectFileByURL found '\(match.nameStr)' on \(panel)")
             setSelectedFile(match, for: panel)
         } else {
-            log.warning("[Selection] selectFileByURL FAILED: '\(url.path)' not found on \(panel)")
+            let state = self[panel: panel]
+            let total = panel == .left ? displayedLeftFiles.count : displayedRightFiles.count
+            let filtered = !state.filterQuery.trimmingCharacters(in: .whitespaces).isEmpty
+            log.warning(
+                "[Selection] selectFileByURL missed source=\(source) panel=\(panel) version=\(state.filesVersion) "
+                    + "loading=\(isLoading(panel)) filtered=\(filtered) visible=\(files.count) total=\(total) local=\(url.isFileURL)"
+            )
         }
     }
 

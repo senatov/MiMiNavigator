@@ -17,6 +17,12 @@ Match the same `incident` across the delay warning, the sample result and recove
 * For `menu:<id>` in the activity snapshot, find `[MenuTracking]` with the same `id`. The first add or remove notification is logged immediately. The end record summarizes notification counts. Tracking time includes time spent choosing a command. Changes alone do not prove a crash.
 * For `trim:<checkpoint>`, match `[CacheTrim]` begin and end in the same process. Only one pass runs at a time. Compare synchronous main-thread work (`syncMs`) with total time including asynchronous waits (`elapsedMs`). The signed footprint change includes concurrent activity across the process. A positive delta alone does not establish a leak.
 
+## Selection, archives and cleanup
+
+* A `[Selection] selectFileByURL missed` warning identifies the requesting function and panel snapshot. A filter may hide a target. Compare visible and total counts and check whether loading was still in progress.
+* Ordinary moves also probe archive sessions. A missing session warning is reserved for edits where an archive search result explicitly requires one.
+* Hosted Debug tests skip automatic startup services and use an in-memory default cleanup database. Tests with explicit fixture URLs still use files. Match `[Cleanup] database ready` records by process ID and storage type. SQLite waits up to 750 ms for transient locks before reporting contention where its busy handler applies.
+
 ## Directory sizes
 
 `[DirectorySizeService] fullRecursive` lines include the scan mode, path, visited entries, elapsed time, and outcome. Standard automatic scans are limited to 200,000 entries or eight seconds. A budget result is cached for the current directory context, and the row leaves size unavailable without marking the directory restricted or launching a larger fallback scan. Cache invalidation after file changes or volume mounts allows a later attempt. Unreadable and cancelled scans have separate outcomes; fallback behavior for paths that cannot be read directly remains available.
