@@ -317,3 +317,15 @@ extension StabilityTests {
         XCTAssertFalse(containsFolder)
     }
 }
+
+// MARK: - Idle cache policy
+extension StabilityTests {
+    // MARK: - All input devices count as activity
+    func testSessionIdleTimeIncludesRecentInput() throws {
+        let anyInput = try XCTUnwrap(MemoryDiagnostics.anyInputEvent)
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        XCTAssertTrue(idle.isFinite)
+        XCTAssertGreaterThanOrEqual(idle, 0)
+        XCTAssertEqual(anyInput.rawValue, UInt32.max)
+    }
+}

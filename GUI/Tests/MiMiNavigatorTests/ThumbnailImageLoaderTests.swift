@@ -177,9 +177,11 @@ final class PanelResourceLifetimeTests: XCTestCase {
     func testConversionProcessReleasesActiveTask() async throws {
         let service = MediaConversionService.shared
         let panel = ProgressPanel.shared
-        let text = try await service.runProcess(executablePath: "/bin/echo", arguments: ["ok"], panel: panel)
-        XCTAssertEqual(text, "ok\n")
-        XCTAssertNil(service.activeProcess)
+        for _ in 0..<10 {
+            let text = try await service.runProcess(executablePath: "/bin/echo", arguments: ["ok"], panel: panel)
+            XCTAssertEqual(text, "ok\n")
+            XCTAssertNil(service.activeProcess)
+        }
         do {
             _ = try await service.runProcess(executablePath: "/missing-\(UUID())", arguments: [], panel: panel)
             XCTFail("Missing executable unexpectedly launched")

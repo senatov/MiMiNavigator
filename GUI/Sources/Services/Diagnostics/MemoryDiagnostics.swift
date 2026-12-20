@@ -25,13 +25,13 @@ final class MemoryDiagnostics {
     private var isTrimmingCaches = false
     private var recentFootprints: [UInt64] = []
     private var lastSnapshot: MemorySnapshot?
-    private var lastIdleTrimAt: Date?
+    private var lastIdleTrimAt: ContinuousClock.Instant?
     private let sampleLimit = 8
     private let growthWarningBytes: UInt64 = 64 * 1_024 * 1_024
     private let spikeWarningBytes: UInt64 = 256 * 1_024 * 1_024
     private let highFootprintBytes: UInt64 = 512 * 1_024 * 1_024
     private let idleTrimDelay: TimeInterval = 60
-    private let idleTrimInterval: TimeInterval = 5 * 60
+    private let idleTrimInterval: Duration = .seconds(300)
 
     private init() {}
 
@@ -99,12 +99,18 @@ final class MemoryDiagnostics {
         trimCachesIfIdle()
     }
 
+    // CoreGraphics defines kCGAnyInputEventType as (CGEventType)(~0). Swift omits the macro.
+    nonisolated static let anyInputEvent = CGEventType(rawValue: UInt32.max)
+
     // MARK: - Idle Trimming
     private func trimCachesIfIdle() {
-        let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null)
-        guard idleSeconds >= idleTrimDelay else { return }
-        if let lastIdleTrimAt, Date().timeIntervalSince(lastIdleTrimAt) < idleTrimInterval { return }
-        lastIdleTrimAt = .now
+        guard !isTrimmingCaches else { return }
+        let now = ContinuousClock.now
+        if let lastIdleTrimAt, now - lastIdleTrimAt < idleTrimInterval { return }
+        guard let inputType = Self.anyInputEvent else { return }
+        let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: inputType)
+        guard idleSeconds.isFinite, idleSeconds >= idleTrimDelay else { return }
+        lastIdleTrimAt = now
         trimCaches(checkpoint: "idle.trimmed")
     }
 
