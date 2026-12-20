@@ -13,21 +13,29 @@ import FileModelKit
 struct MultiSelectionContextMenu: View {
     let markedCount: Int
     let panelSide: FavPanelSide
-    let isOptionHeld: Bool
     var compact = false
     let onAction: (MultiSelectionAction) -> Void
 
     @ViewBuilder
     private var moreSelectionOperationsMenu: some View {
         Menu {
-            menuButton(.cut)
-            menuButton(.copy)
-            menuButton(.attributes)
-            Divider()
-            menuButton(.delete)
+            operationButtons(separated: true)
         } label: {
             ContextMenuLabel("File Operations", systemImage: "square.stack")
         }
+        .modifierKeyAlternate(.option) {
+            operationButtons(separated: false)
+        }
+    }
+
+    // MARK: - Shared submenu and inline commands
+    @ViewBuilder
+    private func operationButtons(separated: Bool) -> some View {
+        menuButton(.cut)
+        menuButton(.copy)
+        menuButton(.attributes)
+        if separated { Divider() }
+        menuButton(.delete)
     }
 
     var body: some View {
@@ -47,7 +55,7 @@ struct MultiSelectionContextMenu: View {
     @ViewBuilder
     private func menuButton(_ action: MultiSelectionAction) -> some View {
         Button {
-            log.debug("[MultiSelectionContextMenu] tap action=\(action.rawValue) count=\(markedCount) optionHeld=\(isOptionHeld)")
+            log.debug("[MultiSelectionContextMenu] tap action=\(action.rawValue) count=\(markedCount)")
             onAction(action)
         } label: {
             Label {
@@ -78,7 +86,6 @@ struct MultiSelectionContextMenu: View {
         MultiSelectionContextMenu(
             markedCount: 5,
             panelSide: .left,
-            isOptionHeld: false,
             onAction: { action in
                 log.debug("Multi action: \(action)")
             }

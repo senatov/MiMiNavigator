@@ -14,7 +14,6 @@ import SwiftUI
 struct DirectoryContextMenu: View {
     let file: CustomFile
     let panelSide: FavPanelSide
-    let isOptionHeld: Bool
     var compact = false
     let onAction: (DirectoryAction) -> Void
     @State private var userFavorites = UserFavoritesStore.shared
@@ -57,7 +56,7 @@ struct DirectoryContextMenu: View {
     @ViewBuilder
     func menuButton(_ action: DirectoryAction) -> some View {
         Button {
-            log.debug("[DirectoryContextMenu] tap action=\(action.rawValue) dir='\(file.nameStr)' optionHeld=\(isOptionHeld)")
+            log.debug("[DirectoryContextMenu] tap action=\(action.rawValue) dir='\(file.nameStr)'")
             onAction(action)
         } label: {
             Label {
@@ -101,20 +100,29 @@ struct DirectoryContextMenu: View {
     @ViewBuilder
     private var moreFolderOperationsMenu: some View {
         Menu {
-            if !compact {
-                menuButton(.cut)
-                menuButton(.copy)
-            }
-            menuButton(.duplicate)
-            Divider()
-            menuButton(.createLink)
-            menuButton(.compress)
-            if !compact {
-                Divider()
-                menuButton(.delete)
-            }
+            operationButtons(separated: true)
         } label: {
             ContextMenuLabel("Folder Operations", systemImage: "folder.fill.badge.gearshape")
+        }
+        .modifierKeyAlternate(.option) {
+            operationButtons(separated: false)
+        }
+    }
+
+    // MARK: - Shared submenu and inline commands
+    @ViewBuilder
+    private func operationButtons(separated: Bool) -> some View {
+        if !compact {
+            menuButton(.cut)
+            menuButton(.copy)
+        }
+        menuButton(.duplicate)
+        if separated { Divider() }
+        menuButton(.createLink)
+        menuButton(.compress)
+        if !compact {
+            if separated { Divider() }
+            menuButton(.delete)
         }
     }
 }

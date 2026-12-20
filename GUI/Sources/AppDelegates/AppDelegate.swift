@@ -70,9 +70,6 @@ import LogKit
         scheduleBookmarkRestore()
         logStartupStep("bookmark restore scheduled")
 
-        ContextMenuOptionCoordinator.shared.start()
-        logStartupStep("context menu Option monitor started")
-
         log.debug("installing keyDown monitor for Tab/Backtab")
         installKeyMonitor()
         logStartupStep("key monitor installed")

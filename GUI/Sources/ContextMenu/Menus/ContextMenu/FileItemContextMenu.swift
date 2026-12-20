@@ -20,7 +20,6 @@ struct FileItemContextMenu: View {
     // MARK: - Body
     @ViewBuilder
     var body: some View {
-        let optionHeld = NSEvent.modifierFlags.contains(.option)
         let files = appState.filesForContextAction(clicked: file, on: panelSide)
         let compact = quickBar && !file.isParentEntry && !files.isEmpty && appState.url(for: panelSide).isFileURL
             && !appState.isRemotePanel(panelSide) && !appState.archiveState(for: panelSide).isInsideArchive
@@ -41,19 +40,19 @@ struct FileItemContextMenu: View {
             MultiSelectionContextMenu(
                 markedCount: files.count,
                 panelSide: panelSide,
-                isOptionHeld: optionHeld, compact: compact
+                compact: compact
             ) { action in
                 log.debug("[ContextMenu] multi action=\(action.rawValue) panel=\(panelSide)")
                 CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState, selection: files)
             }
             BatchMediaConversionMenu(files: files, appState: appState)
         } else if isDirectory {
-            DirectoryContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld, compact: compact) { action in
+            DirectoryContextMenu(file: file, panelSide: panelSide, compact: compact) { action in
                 log.debug("[ContextMenu] directory action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleDirectoryAction(action, for: file, panel: panelSide, appState: appState)
             }
         } else {
-            FileContextMenu(file: file, panelSide: panelSide, isOptionHeld: optionHeld, compact: compact) { action in
+            FileContextMenu(file: file, panelSide: panelSide, compact: compact) { action in
                 log.debug("[ContextMenu] file action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }

@@ -91,7 +91,7 @@ final class ContextMenuIconTests: XCTestCase {
         let root = Color.clear.contentShape(Rectangle()).contextMenu {
             TabContextMenu(tab: TabItem(url: URL(fileURLWithPath: "/tmp")), isOnlyTab: false, tabCount: 2,
                 onClose: {}, onCloseOthers: {}, onCloseToRight: {}, onDuplicate: { duplicated = true })
-            MultiSelectionContextMenu(markedCount: 2, panelSide: .left, isOptionHeld: false) { _ in }
+            MultiSelectionContextMenu(markedCount: 2, panelSide: .left) { _ in }
             Menu(contextTitle: "Selection", systemImage: "checklist") {
                 Button(contextTitle: "Select by Mask…", systemImage: "text.magnifyingglass") {}
             }
@@ -111,6 +111,8 @@ final class ContextMenuIconTests: XCTestCase {
         let selection = try XCTUnwrap(menu.item(withTitle: "Selection")?.submenu)
         XCTAssertEqual(selection.item(at: 0)?.image?.isTemplate, false)
         let operations = try XCTUnwrap(menu.item(withTitle: "File Operations")?.submenu)
+        let alternates = menu.items.filter { $0.isAlternate && $0.keyEquivalentModifierMask == .option }
+        XCTAssertEqual(alternates.map(\.title), operations.items.filter { !$0.isSeparatorItem }.map(\.title))
         for item in operations.items where !item.isSeparatorItem {
             XCTAssertEqual(item.image?.isTemplate, false, item.title)
         }

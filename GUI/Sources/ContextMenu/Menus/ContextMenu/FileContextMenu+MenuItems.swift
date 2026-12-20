@@ -14,21 +14,30 @@ extension FileContextMenu {
     @ViewBuilder
     var moreFileOperationsMenu: some View {
         Menu {
-            if !compact {
-                menuButton(.cut)
-                menuButton(.copy)
-            }
-            menuButton(.duplicate)
-            Divider()
-            menuButton(.createLink)
-            menuButton(.compress)
-            menuButton(.attributes)
-            if !compact {
-                Divider()
-                menuButton(.delete)
-            }
+            operationButtons(separated: true)
         } label: {
             ContextMenuLabel("File Operations", systemImage: "square.stack")
+        }
+        .modifierKeyAlternate(.option) {
+            operationButtons(separated: false)
+        }
+    }
+
+    // MARK: - Shared submenu and inline commands
+    @ViewBuilder
+    private func operationButtons(separated: Bool) -> some View {
+        if !compact {
+            menuButton(.cut)
+            menuButton(.copy)
+        }
+        menuButton(.duplicate)
+        if separated { Divider() }
+        menuButton(.createLink)
+        menuButton(.compress)
+        menuButton(.attributes)
+        if !compact {
+            if separated { Divider() }
+            menuButton(.delete)
         }
     }
 
