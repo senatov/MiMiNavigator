@@ -193,6 +193,7 @@ import LogKit
 
     // MARK: - Input Route
     private func logInputRoute(_ event: NSEvent, kind: String) {
+        DiagnosticActivity.shared.recordInput(kind)
         let target = event.window
         let key = NSApp.keyWindow
         let modal = NSApp.modalWindow

@@ -227,3 +227,24 @@ final class StabilityTests: XCTestCase {
         }
     }
 }
+
+extension StabilityTests {
+    // MARK: - Preserve unrelated files while rotating delay reports
+    func testStallSampleRetention() throws {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: folder) }
+        let other = folder.appendingPathComponent("stall-notes.txt")
+        try Data().write(to: other)
+        let reports = try (1...5).map { index in
+            let url = folder.appendingPathComponent("stall-\(UUID().uuidString).txt")
+            try Data().write(to: url)
+            try manager.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(index))], ofItemAtPath: url.path)
+            return url
+        }
+        try StallSample.prune(folder)
+        let remaining = try manager.contentsOfDirectory(atPath: folder.path)
+        XCTAssertEqual(Set(remaining), Set(([other] + reports.suffix(3)).map(\.lastPathComponent)))
+    }
+}

@@ -8,6 +8,7 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
     private let queue = DispatchQueue(label: "MiMiNavigator.Responsiveness", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var pendingSince: UInt64?
+    private var lastSample: UInt64?
     private var lastTick: UInt64 = 0
     private var warned = false
     private let delayCount = Mutex(0)
@@ -23,7 +24,7 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
             self.lastTick = 0
             self.warned = false
             let timer = DispatchSource.makeTimerSource(queue: self.queue)
-            timer.schedule(deadline: .now() + 3, repeating: 3, leeway: .milliseconds(200))
+            timer.schedule(deadline: .now() + 3, repeating: 1, leeway: .milliseconds(50))
             timer.setEventHandler { [weak monitor = self] in monitor?.tick() }
             self.timer = timer
             timer.resume()
@@ -52,12 +53,17 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
         }
         lastTick = now
         if let pendingSince {
+            guard now - pendingSince >= 3_000_000_000 else { return }
             if !warned {
                 warned = true
                 delayCount.withLock { $0 &+= 1 }
                 let memory = MemoryDiagnostics.capture()
                 let delay = String(format: "%.3f", Double(now - pendingSince) / 1e9)
-                log.warning("[Responsiveness] main-queue-delayed seconds=\(delay) pid=\(ProcessInfo.processInfo.processIdentifier) threads=\(memory.threadCount) footprintMB=\(memory.footprintBytes / 1_048_576) \(DiagnosticActivity.shared.snapshot()); capture sample while delay persists")
+                log.warning("[Responsiveness] main-queue-delayed seconds=\(delay) pid=\(ProcessInfo.processInfo.processIdentifier) threads=\(memory.threadCount) footprintMB=\(memory.footprintBytes / 1_048_576) \(DiagnosticActivity.shared.snapshot())")
+                if lastSample.map({ now - $0 >= 300_000_000_000 }) ?? true {
+                    lastSample = now
+                    StallSample.capture()
+                }
             }
             return
         }

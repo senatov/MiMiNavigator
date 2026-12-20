@@ -7,7 +7,16 @@ final class DiagnosticActivity: @unchecked Sendable {
     private let lock = NSLock()
     private var active: [UUID: (name: String, started: Date)] = [:]
     private var recent: [String] = []
-    private let recentLimit = 8
+    private var inputs: [String] = []
+    private let recentLimit = 4
+
+    // MARK: - Record interaction categories without filenames or typed text
+    func recordInput(_ kind: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        inputs.append(kind)
+        if inputs.count > recentLimit { inputs.removeFirst() }
+    }
 
     private init() {}
 
@@ -36,11 +45,12 @@ final class DiagnosticActivity: @unchecked Sendable {
         lock.lock()
         let activeCount = active.count
         let oldest = Array(active.values.sorted { $0.started < $1.started }.prefix(8))
-        let completed = Array(recent.suffix(4))
+        let completed = recent
+        let input = inputs
         lock.unlock()
         let now = Date()
         let running = oldest
             .map { "\($0.name):\(String(format: "%.1f", now.timeIntervalSince($0.started)))s" }
-        return "activeCount=\(activeCount) active=[\(running.joined(separator: ","))] recent=[\(completed.joined(separator: ","))]"
+        return "activeCount=\(activeCount) active=[\(running.joined(separator: ","))] recent=[\(completed.joined(separator: ","))] input=[\(input.joined(separator: ","))]"
     }
 }

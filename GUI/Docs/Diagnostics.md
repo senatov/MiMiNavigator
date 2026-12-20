@@ -4,9 +4,11 @@ MiMiNavigator writes the current process log to `/private/tmp/MiMiNavigator.log`
 
 ## Responsiveness
 
-`[Responsiveness] main-queue-delayed` means the background probe could not receive a main-queue reply on its next three-second tick. It records the measured delay, process ID, thread count, memory footprint, active operations, and the four most recent completed operations. `main-queue-recovered` records the total delay. `monitor-gap` means the background probe itself stopped running for more than ten seconds, as can happen when the Mac sleeps; its pending delay measurement is reset.
+`[Responsiveness] main-queue-delayed` means the background probe could not receive a main-queue reply for at least three seconds at a one-second monitoring tick. It records the measured delay, process ID, thread count, memory footprint, active operations, and the four most recent completed operations. `main-queue-recovered` records the total delay. `monitor-gap` means the background probe itself stopped running for more than ten seconds, as can happen when the Mac sleeps; its pending delay measurement is reset.
 
-The activity snapshot reports the total active count and lists at most eight oldest active and four recent completed operations. It currently tracks directory scans, recursive directory sizing, and column Autofit. Empty `active` does not prove that the app was idle: AppKit, SwiftUI, and other work are outside this tracker. To identify the blocking stack, capture a process sample while a delay is happening, for example with Activity Monitor's **Sample Process** command. Match its time and PID to the log.
+On a delay, the background monitor asks macOS `sample` for one second of stacks from MiMiNavigator only. It attempts at most one sample per five minutes and keeps the three newest successful reports under `~/Library/Application Support/MiMiNavigator/Logs/Stalls/`. The reports stay local and may contain paths. Review them before sharing. If macOS denies sampling, the app logs the failure without requesting elevated access.
+
+The log includes the last four monitored input categories (mouse button, Tab or Escape), without typed text. The activity snapshot reports the total active count and lists at most eight oldest active and four recent completed operations. It currently tracks directory scans, recursive directory sizing, and column Autofit. Empty `active` does not prove that the app was idle: AppKit, SwiftUI, and other work are outside this tracker. To identify the blocking stack, capture a process sample while a delay is happening, for example with Activity Monitor's **Sample Process** command. Match its time and PID to the log.
 
 ## Directory sizes
 
