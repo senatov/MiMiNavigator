@@ -11,6 +11,7 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
     private var lastSample: UInt64?
     private var lastTick: UInt64 = 0
     private var warned = false
+    private var incident = ""
     private let delayCount = Mutex(0)
 
     var reportedDelayCount: Int { delayCount.withLock { $0 } }
@@ -56,13 +57,16 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
             guard now - pendingSince >= 3_000_000_000 else { return }
             if !warned {
                 warned = true
+                incident = String(UUID().uuidString.prefix(8))
                 delayCount.withLock { $0 &+= 1 }
                 let memory = MemoryDiagnostics.capture()
                 let delay = String(format: "%.3f", Double(now - pendingSince) / 1e9)
-                log.warning("[Responsiveness] main-queue-delayed seconds=\(delay) pid=\(ProcessInfo.processInfo.processIdentifier) threads=\(memory.threadCount) footprintMB=\(memory.footprintBytes / 1_048_576) \(DiagnosticActivity.shared.snapshot())")
+                log.warning("[Responsiveness] main-queue-delayed incident=\(incident) seconds=\(delay) pid=\(ProcessInfo.processInfo.processIdentifier) threads=\(memory.threadCount) footprintMB=\(memory.footprintBytes / 1_048_576) \(DiagnosticActivity.shared.snapshot())")
                 if lastSample.map({ now - $0 >= 300_000_000_000 }) ?? true {
                     lastSample = now
-                    StallSample.capture()
+                    StallSample.capture(incident: incident)
+                } else {
+                    log.info("[Responsiveness] sample skipped incident=\(incident) reason=cooldown")
                 }
             }
             return
@@ -74,7 +78,7 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
                 guard self.generation == currentGeneration else { return }
                 if self.warned, let started = self.pendingSince {
                     let delay = String(format: "%.3f", Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9)
-                    log.warning("[Responsiveness] main-queue-recovered seconds=\(delay) \(DiagnosticActivity.shared.snapshot())")
+                    log.warning("[Responsiveness] main-queue-recovered incident=\(self.incident) seconds=\(delay) \(DiagnosticActivity.shared.snapshot())")
                 }
                 self.pendingSince = nil
                 self.warned = false

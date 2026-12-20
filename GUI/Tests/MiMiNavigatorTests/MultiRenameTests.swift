@@ -329,3 +329,25 @@ extension StabilityTests {
         XCTAssertEqual(anyInput.rawValue, UInt32.max)
     }
 }
+
+// MARK: - Tracking diagnostics
+extension StabilityTests {
+    // MARK: - Nested tracking with structural changes
+    @MainActor
+    func testMenuDiagnosticsCloseNestedActivities() {
+        let observer = MenuTrackingDiagnostics()
+        observer.start()
+        defer { observer.stop() }
+        let center = NotificationCenter.default
+        let outer = NSMenu()
+        let inner = NSMenu()
+        center.post(name: NSMenu.didBeginTrackingNotification, object: outer)
+        center.post(name: NSMenu.didBeginTrackingNotification, object: inner)
+        inner.addItem(withTitle: "Probe", action: nil, keyEquivalent: "")
+        inner.removeItem(at: 0)
+        center.post(name: NSMenu.didEndTrackingNotification, object: inner)
+        XCTAssertTrue(DiagnosticActivity.shared.snapshot().components(separatedBy: " recent=")[0].contains("menu:"))
+        center.post(name: NSMenu.didEndTrackingNotification, object: outer)
+        XCTAssertFalse(DiagnosticActivity.shared.snapshot().components(separatedBy: " recent=")[0].contains("menu:"))
+    }
+}

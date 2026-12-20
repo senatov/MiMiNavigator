@@ -4,7 +4,7 @@ import Foundation
 /// Only the responsiveness queue schedules samples. Never block its recovery probes.
 enum StallSample {
     // MARK: - Sample this process only
-    static func capture() {
+    static func capture(incident: String) {
         let pid = getpid()
         DispatchQueue.global(qos: .utility).async {
             do {
@@ -21,10 +21,10 @@ enum StallSample {
                 process.terminationHandler = { finished in
                     guard finished.terminationStatus == 0, FileManager.default.fileExists(atPath: target.path) else {
                         try? FileManager.default.removeItem(at: target)
-                        log.warning("[Responsiveness] sample unavailable status=\(finished.terminationStatus)")
+                        log.warning("[Responsiveness] sample unavailable incident=\(incident) status=\(finished.terminationStatus)")
                         return
                     }
-                    log.info("[Responsiveness] sample saved pid=\(pid) file=\(target.lastPathComponent)")
+                    log.info("[Responsiveness] sample saved incident=\(incident) pid=\(pid) file=\(target.lastPathComponent)")
                     do { try prune(directory) } catch { log.warning("[Responsiveness] sample rotation failed: \(error)") }
                 }
                 try process.run()
@@ -32,7 +32,7 @@ enum StallSample {
                     if process.isRunning { process.terminate() }
                 }
             } catch {
-                log.warning("[Responsiveness] sample failed: \(error)")
+                log.warning("[Responsiveness] sample failed incident=\(incident): \(error)")
             }
         }
     }

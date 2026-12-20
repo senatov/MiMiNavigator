@@ -8,7 +8,14 @@ MiMiNavigator writes the current process log to `/private/tmp/MiMiNavigator.log`
 
 On a delay, the background monitor asks macOS `sample` for one second of stacks from MiMiNavigator only. It attempts at most one sample per five minutes and keeps the three newest successful reports under `~/Library/Application Support/MiMiNavigator/Logs/Stalls/`. The reports stay local and may contain paths. Review them before sharing. If macOS denies sampling, the app logs the failure without requesting elevated access.
 
-The log includes the last four monitored input categories (mouse button, Tab or Escape), without typed text. The activity snapshot reports the total active count and lists at most eight oldest active and four recent completed operations. It currently tracks directory scans, recursive directory sizing, and column Autofit. Empty `active` does not prove that the app was idle: AppKit, SwiftUI, and other work are outside this tracker. To identify the blocking stack, capture a process sample while a delay is happening, for example with Activity Monitor's **Sample Process** command. Match its time and PID to the log.
+The log includes the last four monitored input categories (mouse button, Tab or Escape), without typed text. The activity snapshot reports the total active count and lists at most eight oldest active and four recent completed operations. It currently tracks directory scans, recursive directory sizing, column Autofit, menu tracking and cache trimming. Empty `active` does not prove that the app was idle: AppKit, SwiftUI, and other work are outside this tracker. To identify the blocking stack, capture a process sample while a delay is happening, for example with Activity Monitor's **Sample Process** command. Match its time and PID to the log.
+
+## Reading an incident
+
+Match the same `incident` across the delay warning, the sample result and recovery. A cooldown means an earlier sample attempt was less than five minutes ago. A monitor gap can reset a pending measurement before recovery.
+
+* For `menu:<id>` in the activity snapshot, find `[MenuTracking]` with the same `id`. The first add or remove notification is logged immediately. The end record summarizes notification counts. Tracking time includes time spent choosing a command. Changes alone do not prove a crash.
+* For `trim:<checkpoint>`, match `[CacheTrim]` begin and end in the same process. Only one pass runs at a time. Compare synchronous main-thread work (`syncMs`) with total time including asynchronous waits (`elapsedMs`). The signed footprint change includes concurrent activity across the process. A positive delta alone does not establish a leak.
 
 ## Directory sizes
 

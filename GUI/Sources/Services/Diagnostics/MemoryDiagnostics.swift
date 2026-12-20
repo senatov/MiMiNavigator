@@ -39,6 +39,7 @@ final class MemoryDiagnostics {
     func start() {
         guard timer == nil else { return }
         ResponsivenessDiagnostics.shared.start()
+        MenuTrackingDiagnostics.shared.start()
         #if DEBUG
         WindowLifetimeDiagnostics.shared.start()
         #endif
@@ -60,6 +61,7 @@ final class MemoryDiagnostics {
 
     func stop() {
         ResponsivenessDiagnostics.shared.stop()
+        MenuTrackingDiagnostics.shared.stop()
         #if DEBUG
         WindowLifetimeDiagnostics.shared.stop()
         #endif
@@ -111,16 +113,25 @@ final class MemoryDiagnostics {
         let idleSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: inputType)
         guard idleSeconds.isFinite, idleSeconds >= idleTrimDelay else { return }
         lastIdleTrimAt = now
-        trimCaches(checkpoint: "idle.trimmed")
+        trimCaches(checkpoint: "idle.trimmed", idleSeconds: idleSeconds)
     }
 
     // MARK: - Release Rebuildable Caches
-    func trimCaches(checkpoint name: String) {
-        guard !isTrimmingCaches else { return }
+    func trimCaches(checkpoint name: String, idleSeconds: TimeInterval? = nil) {
+        guard !isTrimmingCaches else {
+            log.info("[CacheTrim] skipped reason=busy checkpoint=\(name)")
+            return
+        }
         isTrimmingCaches = true
+        let activity = DiagnosticActivity.shared.begin("trim:\(name)")
+        let started = DispatchTime.now().uptimeNanoseconds
+        let before = Self.captureMemory().footprintBytes
+        let idle = idleSeconds.map { String(format: "%.1f", $0) } ?? "na"
+        log.info("[CacheTrim] begin checkpoint=\(name) idleSeconds=\(idle) footprintMB=\(Self.megabytes(before))")
         ColumnAutoFitMeasurer.clearCache()
         SmartIconService.clearMemoryCache()
         EncryptedArchiveCheck.clearMemoryCache()
+        let syncMs = (DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
         Task {
             defer { isTrimmingCaches = false }
             await DirectoryContentCache.shared.clearAll()
@@ -128,6 +139,10 @@ final class MemoryDiagnostics {
             await Task.detached(priority: .utility) {
                 _ = malloc_zone_pressure_relief(nil, 0)
             }.value
+            let elapsed = (DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+            let delta = Int64(Self.captureMemory().footprintBytes) - Int64(before)
+            DiagnosticActivity.shared.end(activity, outcome: "done")
+            log.info("[CacheTrim] end checkpoint=\(name) syncMs=\(syncMs) elapsedMs=\(elapsed) deltaMB=\(Self.signedMegabytes(delta))")
             checkpoint(name)
         }
     }
