@@ -23,8 +23,6 @@ struct MultiSelectionContextMenu: View {
         }
         menuButton(.attributes)
         if !compact { menuButton(.delete) }
-        Divider()
-        menuButton(.compress)
         if !compact { menuButton(.share) }
         Divider()
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {

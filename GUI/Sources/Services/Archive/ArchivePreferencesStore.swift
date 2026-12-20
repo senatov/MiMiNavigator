@@ -119,8 +119,18 @@ final class ArchivePreferencesStore: ObservableObject {
         save()
     }
 
+    // MARK: - Supported Levels
+    static func levels(for format: ArchiveFormat) -> [CompressionLevel] {
+        switch format {
+        case .zip, .cbz, .sevenZip, .rar: CompressionLevel.allCases
+        default: CompressionLevel.allCases.filter { $0 != .store }
+        }
+    }
+
+    // MARK: - Saved Level
     func compressionLevel(for format: ArchiveFormat) -> CompressionLevel {
-        prefs(for: format).compressionLevel
+        let saved = prefs(for: format).compressionLevel
+        return Self.levels(for: format).contains(saved) ? saved : .normal
     }
 
     func setCompressionLevel(_ level: CompressionLevel, for format: ArchiveFormat) {

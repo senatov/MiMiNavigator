@@ -119,7 +119,6 @@ struct DirectoryContextMenu: View {
         menuButton(.duplicate)
         if separated { Divider() }
         menuButton(.createLink)
-        menuButton(.compress)
         if !compact {
             if separated { Divider() }
             menuButton(.delete)

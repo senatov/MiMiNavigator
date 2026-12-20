@@ -27,7 +27,6 @@ struct LocalCommands: View {
             }
         }
         TagCommands(files: files, panel: panel)
-        ArchiveCommands(files: files, panel: panel, directory: directory)
         if files.count == 1 && first.isDirectory {
             Menu(contextTitle: "Tools", systemImage: "wrench.and.screwdriver") {
                 ProgramsCommand(urls: urls, title: "Programs Using This Folder…")

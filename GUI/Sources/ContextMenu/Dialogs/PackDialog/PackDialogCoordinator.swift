@@ -35,6 +35,7 @@ final class PackDialogCoordinator {
         files: [CustomFile],
         sourcePanel: FavPanelSide,
         appState: AppState,
+        initialFormat: ArchiveFormat? = nil,
         onPack: @escaping (String, ArchiveFormat, URL, Bool, CompressionLevel, String?) -> Void
     ) {
         log.debug("[PackPanel] \(#function) mode=\(mode) files=\(files.count)")
@@ -44,6 +45,7 @@ final class PackDialogCoordinator {
             mode: mode,
             files: files,
             sourcePanel: sourcePanel,
+            initialFormat: initialFormat,
             onPack: { [weak self] name, fmt, dest, del, level, pwd in
                 onPack(name, fmt, dest, del, level, pwd)
                 self?.close()

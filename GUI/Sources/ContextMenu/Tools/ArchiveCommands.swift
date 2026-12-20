@@ -14,10 +14,9 @@ struct ArchiveCommands: View {
     let panel: FavPanelSide
     let directory: URL
     var body: some View {
-        let format = ArchiveFormat(rawValue: UserPreferences.shared.snapshot.archiveDefaultFormat) ?? .zip
-        let archives = files.allSatisfy { !$0.isDirectory && ArchiveFormatDetector.detect(url: $0.urlValue) != nil }
-        Menu(contextTitle: archives ? "Extract & Compress" : "Quick Compress", systemImage: "archivebox") {
-            if archives {
+        ArchiveCreationMenu(files: files, panel: panel)
+        if files.allSatisfy({ !$0.isDirectory && ArchiveFormatDetector.detect(url: $0.urlValue) != nil }) {
+            Menu(contextTitle: "Extract Archive", systemImage: "archivebox") {
                 Button("Extract Smartly") { extract(.smart, directory) }
                 Button("Extract Here") { extract(.here, directory) }
                 Button(files.count == 1 ? "Extract to “\(Self.stem(files[0].urlValue))/”" : "Extract Each to Its Own Folder") { extract(.separate, directory) }
@@ -28,16 +27,6 @@ struct ArchiveCommands: View {
                 Button("Extract to…") {
                     if let target = FileTools.choose(directory) { extract(.smart, target) }
                 }
-                Divider()
-            }
-            Button("Compress to \(format.fileExtension.uppercased())") {
-                let name = files.count == 1 ? files[0].urlValue.deletingPathExtension().lastPathComponent : "Archive"
-                let target = directory.appendingPathComponent(name + "." + format.fileExtension)
-                guard !FileManager.default.fileExists(atPath: target.path) else {
-                    ErrorAlertService.show(title: "Archive Already Exists", message: target.path)
-                    return
-                }
-                Task { await CntMenuCoord.shared.performPack(files: files, archiveName: name, format: format, destination: directory, appState: state) }
             }
         }
     }

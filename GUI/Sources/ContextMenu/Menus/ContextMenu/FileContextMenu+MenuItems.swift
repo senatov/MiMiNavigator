@@ -29,7 +29,6 @@ extension FileContextMenu {
     @ViewBuilder
     private var additionalActions: some View {
         menuButton(.createLink)
-        menuButton(.compress)
         menuButton(.attributes)
     }
 

@@ -22,6 +22,7 @@ struct PackDialog: View {
     @Environment(AppState.self) var appState
 
     let mode: PackDialogMode
+    private let selectableFormats: [ArchiveFormat]
     let files: [CustomFile]
     let sourcePanel: FavPanelSide
     /// Callback: (archiveName, format, destination, deleteSourceFiles, compressionLevel, password)
@@ -48,6 +49,7 @@ struct PackDialog: View {
         mode: PackDialogMode = .pack,
         files: [CustomFile],
         sourcePanel: FavPanelSide,
+        initialFormat: ArchiveFormat? = nil,
         onPack: @escaping (String, ArchiveFormat, URL, Bool, CompressionLevel, String?) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -57,10 +59,14 @@ struct PackDialog: View {
         self.onPack = onPack
         self.onCancel = onCancel
 
+        let formats = ArchiveCreationChoices(files: files).formats
+        selectableFormats = formats
+        let savedFormat = initialFormat.flatMap { formats.contains($0) ? $0 : nil } ?? formats.first ?? .zip
         // Default archive name: single file → filename, multiple → archive_DDmmYYYY_HH_MM_SS
         let defaultName: String
         if files.count == 1 {
-            defaultName = files[0].urlValue.deletingPathExtension().lastPathComponent
+            let url = files[0].urlValue
+            defaultName = savedFormat.isSingleCompressedFile || files[0].isDirectory ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent
         } else {
             let df = DateFormatter()
             df.dateFormat = "ddMMyyyy_HH_mm_ss"
@@ -68,11 +74,10 @@ struct PackDialog: View {
         }
 
         // Load saved preferences
-        let savedFormat = ArchivePreferencesStore.shared.lastFormat
         let savedMode = ArchivePreferencesStore.shared.destinationMode
         let savedCustom = ArchivePreferencesStore.shared.customDestination
         let savedLevel = ArchivePreferencesStore.shared.compressionLevel(for: savedFormat)
-        let savedDeleteSource = ArchivePreferencesStore.shared.deleteSourceFiles
+        let savedDeleteSource = initialFormat == nil && ArchivePreferencesStore.shared.deleteSourceFiles
         let savedUsePassword = ArchivePreferencesStore.shared.usePassword
 
         if mode == .compress {
@@ -91,7 +96,7 @@ struct PackDialog: View {
     // MARK: - Computed Properties
 
     private var isValidName: Bool {
-        !archiveName.isEmpty && !archiveName.contains("/") && !archiveName.contains(":")
+        !baseArchiveName(from: archiveName).isEmpty && !archiveName.contains("/") && !archiveName.contains(":")
     }
 
     private var sourcePath: String {
@@ -139,16 +144,7 @@ struct PackDialog: View {
     }
 
     private var dialogTitle: String {
-        switch mode {
-            case .pack:
-                return L10n.Dialog.Pack.title(itemsDescription)
-            case .compress:
-                return files.count == 1 ? "Compress \(itemsDescription)" : "Compress \(files.count) Items"
-        }
-    }
-
-    private var confirmTitle: String {
-        mode == .pack ? L10n.Button.create : "Compress"
+        L10n.Dialog.Pack.title(itemsDescription)
     }
 
     private var supportsCompression: Bool {
@@ -157,20 +153,6 @@ struct PackDialog: View {
 
     private var supportsPassword: Bool {
         prefs.supportsPassword(selectedFormat)
-    }
-
-    private var containsDirectoryInput: Bool {
-        files.contains { $0.urlValue.hasDirectoryPath }
-    }
-
-    private var allowsSingleCompressedFormats: Bool {
-        files.count == 1 && !containsDirectoryInput
-    }
-
-    private var selectableFormats: [ArchiveFormat] {
-        let formats = ArchiveFormat.availableFormats
-        guard !allowsSingleCompressedFormats else { return formats }
-        return formats.filter { !$0.isSingleCompressedFile }
     }
 
     private static let knownArchiveExtensions: [String] = ArchiveFormat.allCases
@@ -215,7 +197,6 @@ struct PackDialog: View {
                 selectedFormat: $selectedFormat,
                 selectableFormats: selectableFormats,
                 onFormatChange: { newFormat in
-                    prefs.updateLastFormat(newFormat)
                     compressionLevel = prefs.compressionLevel(for: newFormat)
                     if mode == .compress {
                         syncArchiveNameWithSelectedFormat()
@@ -225,6 +206,7 @@ struct PackDialog: View {
 
             if supportsCompression {
                 PackCompressionPicker(
+                    format: selectedFormat,
                     compressionLevel: $compressionLevel,
                     onCompressionChange: { newLevel in
                         prefs.setCompressionLevel(newLevel, for: selectedFormat)
@@ -257,8 +239,8 @@ struct PackDialog: View {
             )
 
             HIGDialogButtons(
-                confirmTitle: confirmTitle,
-                isConfirmDisabled: !isValidName || !isValidDestination || resultAlreadyExists,
+                confirmTitle: L10n.Button.create,
+                isConfirmDisabled: !isValidName || !isValidDestination || resultAlreadyExists || (supportsPassword && usePassword && password.isEmpty),
                 onCancel: onCancel,
                 onConfirm: performPack
             )
@@ -271,11 +253,6 @@ struct PackDialog: View {
         .clipShape(RoundedRectangle(cornerRadius: PackDialogStyle.outerCornerRadius, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: PackDialogStyle.outerCornerRadius, style: .continuous))
         .onAppear {
-            if !selectableFormats.contains(selectedFormat),
-               let fallback = selectableFormats.first {
-                selectedFormat = fallback
-                compressionLevel = prefs.compressionLevel(for: fallback)
-            }
             isNameFieldFocused = true
             if mode == .compress {
                 syncArchiveNameWithSelectedFormat()
@@ -331,11 +308,11 @@ struct PackDialog: View {
         }
 
         // Save password to Keychain if option enabled
-        if usePassword && prefs.useKeychainPasswords && !password.isEmpty {
+        if supportsPassword && usePassword && prefs.useKeychainPasswords && !password.isEmpty {
             ArchivePasswordStore.shared.savePassword(password)
         }
 
-        let pwd: String? = usePassword && !password.isEmpty ? password : nil
+        let pwd: String? = supportsPassword && usePassword && !password.isEmpty ? password : nil
         onPack(normalizedName, selectedFormat, dest, deleteSourceFiles, compressionLevel, pwd)
     }
 

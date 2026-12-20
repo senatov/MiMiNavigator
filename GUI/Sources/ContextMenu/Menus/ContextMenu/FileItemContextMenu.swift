@@ -21,9 +21,10 @@ struct FileItemContextMenu: View {
     @ViewBuilder
     var body: some View {
         let files = appState.filesForContextAction(clicked: file, on: panelSide)
-        let compact = quickBar && !file.isParentEntry && !files.isEmpty && appState.url(for: panelSide).isFileURL
+        let localSelection = !file.isParentEntry && !files.isEmpty && appState.url(for: panelSide).isFileURL
             && !appState.isRemotePanel(panelSide) && !appState.archiveState(for: panelSide).isInsideArchive
             && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
+        let compact = quickBar && localSelection
         if compact {
             QuickFileActions(files: files, panel: panelSide)
             Divider()
@@ -60,6 +61,13 @@ struct FileItemContextMenu: View {
         if compact {
             Divider()
             PanelItemCommands(files: files, clicked: file, panel: panelSide, compact: true)
+        }
+        if localSelection {
+            ArchiveCommands(files: files, panel: panelSide, directory: appState.url(for: panelSide))
+        } else if !file.isParentEntry && !files.isEmpty {
+            Button(contextTitle: "Create Archive…", systemImage: "archivebox") {
+                CntMenuCoord.shared.presentCompressDialog(for: files, panel: panelSide, appState: appState)
+            }
         }
         if showsPhotoMetadataAction && !appState.archiveState(for: panelSide).isInsideArchive && files.contains(where: PhotoMetadataUpdate.supports) {
             Button(contextTitle: "Apply Photo Metadata", systemImage: "calendar.badge.clock") {

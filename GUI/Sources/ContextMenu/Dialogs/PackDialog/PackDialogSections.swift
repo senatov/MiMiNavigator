@@ -143,6 +143,7 @@ struct PackFormatPicker: View {
 }
 
 struct PackCompressionPicker: View {
+    let format: ArchiveFormat
     @Binding var compressionLevel: CompressionLevel
     let onCompressionChange: (CompressionLevel) -> Void
 
@@ -152,7 +153,8 @@ struct PackCompressionPicker: View {
                 .dialogFieldLabelStyle(size: 13)
 
             Picker("", selection: $compressionLevel) {
-                ForEach(CompressionLevel.allCases) { level in
+                let levels = ArchivePreferencesStore.levels(for: format)
+                ForEach(levels) { level in
                     Text(level.displayName).tag(level)
                 }
             }
