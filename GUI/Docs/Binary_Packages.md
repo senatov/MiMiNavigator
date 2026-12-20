@@ -2,7 +2,7 @@
 
 ## Status
 
-MiMiNavigator [v0.9.3.0](https://github.com/senatov/MiMiNavigator/tree/v0.9.3.0) uses eleven static Apple silicon XCFrameworks built with
+MiMiNavigator [v0.9.3.3](https://github.com/senatov/MiMiNavigator/tree/v0.9.3.3) uses eleven static Apple silicon XCFrameworks built with
 Swift 6.4.4 from MiMiKits revision `24ceab17f9521dde19c188530bf797ef3d380f63`.
 The [binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-2b95bcf6e1432039)
 includes the archives, build metadata and redistribution license. On December 16,

@@ -45,6 +45,8 @@
 | `.arc` | ARC archive | `unar` | — | — |
 | `.zoo` | ZOO archive | `unar` | — | — |
 
+ZIP and TAR work without Homebrew. For additional formats, open **Settings → External Tools**. On a shared Mac, the Homebrew owner can run `brew install sevenzip unar` from their account. Choose **Check Tools** in your account afterward. MiMiNavigator does not request the owner's password.
+
 ### Other Formats (via 7z — `brew install sevenzip`)
 | Extension | Description | Extract | Repack |
 |-----------|-------------|---------|--------|

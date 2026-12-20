@@ -7,6 +7,20 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.3.3] - 2026-12-20
+
+### Changed
+
+- Launch MiMiNavigator without installing Homebrew or opening Terminal. ZIP and TAR work with macOS tools. Install optional archivers and media tools only when needed.
+- Continue without Full Disk Access, or open Settings to review permissions. If macOS stops at the privacy overview, follow the path shown in your system language.
+
+### Fixed
+
+- On shared Macs, tool installation checks Homebrew ownership and lock permissions before starting. If another account manages Homebrew, its owner can run `brew install sevenzip unar`. Then choose Settings → External Tools → Check Tools.
+- Returning to MiMiNavigator no longer switches System Settings to a different privacy pane.
+- The updater and menu diagnostics use account-specific logs. Temporary cleanup skips files owned by other users. If you cannot update a shared copy, install the app in your own `~/Applications` folder.
+- Tool checks now read output while commands run, preventing stalls on large responses.
+
 ## [0.9.3.0] - 2026-12-16
 
 ### Added
@@ -1415,6 +1429,20 @@ The December 10 rebuild of v0.9.2.6 already included these changes.
 
 ## [Unreleased]
 
+## [0.9.3.3] - 2026-12-20
+
+### Changed
+
+- Launch MiMiNavigator without installing Homebrew or opening Terminal. ZIP and TAR work with macOS tools. Install optional archivers and media tools only when needed.
+- Continue without Full Disk Access, or open Settings to review permissions. If macOS stops at the privacy overview, follow the path shown in your system language.
+
+### Fixed
+
+- On shared Macs, tool installation checks Homebrew ownership and lock permissions before starting. If another account manages Homebrew, its owner can run `brew install sevenzip unar`. Then choose Settings → External Tools → Check Tools.
+- Returning to MiMiNavigator no longer switches System Settings to a different privacy pane.
+- The updater and menu diagnostics use account-specific logs. Temporary cleanup skips files owned by other users. If you cannot update a shared copy, install the app in your own `~/Applications` folder.
+- Tool checks now read output while commands run, preventing stalls on large responses.
+
 ## [0.9.2.5] - 2026-12-05
 
 ### Added
@@ -1656,7 +1684,8 @@ Each release should include:
 
 ---
 
-[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.0...HEAD
+[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.3...HEAD
+[0.9.3.3]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.0...v0.9.3.3
 [0.9.3.0]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.9...v0.9.3.0
 [0.9.2.9]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.8...v0.9.2.9
 [0.9.2.8]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.7...v0.9.2.8

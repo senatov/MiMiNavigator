@@ -249,6 +249,11 @@ else
         exit 1
     fi
     EXPECTED_VERSION="$(zsh "${PROJECT_DIR}/Scripts/next_release_version.zsh" "${PREVIOUS_TAG}")"
+    # Preserve historical tags from earlier numbering schemes.
+    while [[ "${EXPECTED_VERSION}" != "${VERSION}" ]] && git show-ref --verify --quiet "refs/tags/v${EXPECTED_VERSION}"; do
+        echo "   Skipping existing tag v${EXPECTED_VERSION}"
+        EXPECTED_VERSION="$(zsh "${PROJECT_DIR}/Scripts/next_release_version.zsh" "${EXPECTED_VERSION}")"
+    done
     if [[ "${VERSION}" != "${EXPECTED_VERSION}" ]]; then
         echo "❌ ${TAG} does not follow ${PREVIOUS_TAG}; expected v${EXPECTED_VERSION}."
         exit 1

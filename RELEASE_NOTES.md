@@ -1,3 +1,19 @@
+# MiMiNavigator v0.9.3.3
+
+Start browsing immediately, even on a shared Mac without administrator rights. Requires macOS 27 or later on Apple silicon.
+
+## Changed
+
+- Launch MiMiNavigator without installing Homebrew or opening Terminal. ZIP and TAR work with macOS tools. Install optional archivers and media tools only when needed.
+- Continue without Full Disk Access, or open Settings to review permissions. If macOS stops at the privacy overview, follow the path shown in your system language.
+
+## Fixed
+
+- On shared Macs, tool installation checks Homebrew ownership and lock permissions before starting. If another account manages Homebrew, its owner can run `brew install sevenzip unar`. Then choose Settings → External Tools → Check Tools.
+- Returning to MiMiNavigator no longer switches System Settings to a different privacy pane.
+- The updater and menu diagnostics use account-specific logs. Temporary cleanup skips files owned by other users. If you cannot update a shared copy, install the app in your own `~/Applications` folder.
+- Tool checks now read output while commands run, preventing stalls on large responses.
+
 # MiMiNavigator v0.9.3.0
 
 Right-click a file to collect it on the Shelf, edit its attributes or see which programs have it open.

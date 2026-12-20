@@ -218,7 +218,7 @@ Right-click a local file to use the quick action row. Choose **Add to Shelf** in
 
 ## Build from source
 
-For [v0.9.3.0](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.3.0), check out the matching tag before opening Xcode. The eleven public binary packages use MiMiKits revision `24ceab1`.
+For [v0.9.3.3](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.3.3), check out the matching tag before opening Xcode. The eleven public binary packages use MiMiKits revision `24ceab1`.
 
 MiMiNavigator downloads the compiled MiMiKits libraries through Swift Package
 Manager. Contributors do not need access to their private implementation sources.
