@@ -43,7 +43,7 @@ enum UpdateInstaller {
     private static let helperLogURL = FileManager.default.temporaryDirectory.appendingPathComponent("MiMiNavigatorUpdateHelper.log")
 
     // MARK: - Install
-    static func install(
+    @concurrent static func install(
         release: GitHubRelease,
         asset: GitHubAsset,
         status: @escaping @Sendable (String) -> Void
@@ -280,24 +280,7 @@ enum UpdateInstaller {
         log.info("[Update] helper launched pid=\(process.processIdentifier) path='\(helperURL.path)'")
     }
 
-    // MARK: - Process
-    private static func run(_ executable: String, _ arguments: [String], includeErrorOutput: Bool = false) throws -> Data {
-        let process = Process()
-        let output = Pipe()
-        let errors = Pipe()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
-        process.waitUntilExit()
-        let standardOutput = output.fileHandleForReading.readDataToEndOfFile()
-        let errorOutput = errors.fileHandleForReading.readDataToEndOfFile()
-        guard process.terminationStatus == 0 else {
-            throw NSError(domain: "UpdateInstaller", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: String(decoding: errorOutput, as: UTF8.self)])
-        }
-        return includeErrorOutput ? standardOutput + errorOutput : standardOutput
-    }
+
 }
 
 // MARK: - Update System Compatibility

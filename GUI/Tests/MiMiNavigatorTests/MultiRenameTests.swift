@@ -202,3 +202,28 @@ final class QwenInstallationTests: XCTestCase {
         }
     }
 }
+
+// MARK: - StabilityTests
+final class StabilityTests: XCTestCase {
+    // MARK: - Preserve plist output and codesign diagnostics
+    func testInstallerDrainsBothStreams() throws {
+        let args = ["-c", "printf '%1048576s' x >&2; printf '%1048576s' y"]
+        let output = try UpdateInstaller.run("/bin/zsh", args, timeout: 5)
+        XCTAssertEqual(output.count, 1048576)
+        XCTAssertEqual(output.last, 121)
+        let both = try UpdateInstaller.run("/bin/zsh", args, includeErrorOutput: true, timeout: 5)
+        XCTAssertEqual(both.count, 2097152)
+        XCTAssertEqual(both.last, 120)
+    }
+
+    // MARK: - Nonzero exit and bounded wait
+    func testInstallerFailureAndTimeout() {
+        XCTAssertThrowsError(try UpdateInstaller.run("/bin/zsh", ["-c", "printf failure >&2; exit 7"])) {
+            XCTAssertEqual(($0 as NSError).code, 7)
+            XCTAssertEqual($0.localizedDescription, "failure")
+        }
+        XCTAssertThrowsError(try UpdateInstaller.run("/bin/sleep", ["10"], timeout: 0.1)) {
+            XCTAssertEqual(($0 as? POSIXError)?.code, .ETIMEDOUT)
+        }
+    }
+}
