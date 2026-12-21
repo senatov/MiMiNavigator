@@ -384,3 +384,17 @@ final class ThumbnailGridMetricsTests: XCTestCase {
         XCTAssertEqual([narrow.columnCount, medium.columnCount, wide.columnCount], [1, 2, 3])
     }
 }
+
+// MARK: - File Content Pages
+final class FileContentPageTests: XCTestCase {
+    // MARK: - Byte Display and UTF-8 Boundary
+    func testContentPages() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let text = String(repeating: "a", count: FileContentPage.pageSize - 1) + "📁Hello"
+        try Data(text.utf8).write(to: url)
+        let first = try FileContentPage(url: url, offset: 0, format: .text)
+        XCTAssertEqual(first.content + (try FileContentPage(url: url, offset: UInt64(FileContentPage.pageSize), format: .text)).content, text)
+        XCTAssertTrue(try FileContentPage(url: url, offset: 0, format: .hex).content.hasPrefix("000000000000  61 61"))
+    }
+}

@@ -5,6 +5,7 @@
 // Copyright © 2025-2026 Senatov. All rights reserved.
 // Description: Context menu for directories - Finder-style layout
 
+import AppKit
 import FavoritesKit
 import FileModelKit
 import SwiftUI
@@ -20,6 +21,19 @@ struct DirectoryContextMenu: View {
 
     var body: some View {
         menuButton(.open)
+        if file.urlValue.isFileURL && file.urlValue.pathExtension.lowercased() == "app" {
+            Menu(contextTitle: "Open With", systemImage: "arrow.up.right.square") {
+                Button(contextTitle: "Show Package Contents in Finder", systemImage: "shippingbox") {
+                    let url = file.urlValue.resolvingSymlinksInPath()
+                    let contents = url.appendingPathComponent("Contents", isDirectory: true)
+                    if FileManager.default.fileExists(atPath: contents.path) {
+                        NSWorkspace.shared.activateFileViewerSelecting([contents])
+                    } else if !NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path) {
+                        InAppNoticeCenter.shared.showError(title: "Cannot Show Package Contents", message: url.path)
+                    }
+                }
+            }
+        }
         menuButton(.openInNewTab)
         menuButton(.openOnOtherPanel)
         menuButton(.viewLister)

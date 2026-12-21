@@ -42,6 +42,13 @@ struct OpenWithSubmenu: View {
     // MARK: - Menu Content
     @ViewBuilder
     private var menuContent: some View {
+        Button(contextTitle: "View as Text", systemImage: "doc.plaintext") {
+            OpenWithService.shared.inspectContents(snapshot.fileURL, as: .text)
+        }
+        Button(contextTitle: "View as Hex", systemImage: "number.square") {
+            OpenWithService.shared.inspectContents(snapshot.fileURL, as: .hex)
+        }
+        Divider()
         if snapshot.apps.isEmpty {
             emptyStateView
         } else {
