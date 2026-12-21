@@ -90,7 +90,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .colorsButtons: return "Toolbar and command button appearance"
         case .colorsInputFields: return "Dialog placeholders and field-label appearance"
         case .panels: return "Panel layout, columns and file presentation"
-        case .preview: return "Embedded preview modes and remembered file-type rules"
+        case .preview: return "Open With editors, preview modes and file-type rules"
         case .tabs: return "Tab behavior, typography, colors and separators"
         case .archives: return "Archive formats, extraction and compression"
         case .network: return "Network discovery and remote connection behavior"
@@ -127,7 +127,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .panels:
             return "row height icon size list tree compact normal relaxed spacious hidden files extensions icons show file folder calculate sizes active highlight sorting ascending descending folders first date format short medium relative iso size display kilobytes open single double click"
         case .preview:
-            return "automatic known text image pdf media document archive executable unknown extension file type quick look binary remembered rules"
+            return "open with editors hex automatic known text image pdf media document archive executable unknown extension file type quick look binary remembered rules"
         case .tabs:
             return "new tab folder home current view list tree thumbnails restore tabs launch close button maximum max open tabs font size text background color active inactive panel dim opacity corner radius preview"
         case .archives:

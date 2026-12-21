@@ -14,6 +14,7 @@ struct SettingsPreviewPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
+            ContentEditorSettings()
             SettingsGroupBox {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Automatic preview", systemImage: "wand.and.stars")
