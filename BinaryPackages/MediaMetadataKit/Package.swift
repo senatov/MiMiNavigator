@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "MediaMetadataKit", targets: ["MediaMetadataKitDependencies"])],
     dependencies: [.package(path: "../LogKit")],
     targets: [
-        .binaryTarget(name: "MediaMetadataKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-2b95bcf6e1432039/MediaMetadataKit.xcframework.zip", checksum: "b5f35592c1a3af1515e2f2dcf63b1b5e9acd7030cd8acfe34494e7838f675c27"),
+        .binaryTarget(name: "MediaMetadataKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-4566c7b2ed5580d7/MediaMetadataKit.xcframework.zip", checksum: "6d327b63fafe78d1aa64a9ae2372e5319beb14b5b8d026f2e0d9bbcfd44481fd"),
         .target(name: "MediaMetadataKitDependencies", dependencies: ["MediaMetadataKit", .product(name: "LogKit", package: "LogKit")])
     ]
 )

@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "NetworkKit", targets: ["NetworkKitDependencies"])],
     dependencies: [.package(path: "../LogKit")],
     targets: [
-        .binaryTarget(name: "NetworkKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-2b95bcf6e1432039/NetworkKit.xcframework.zip", checksum: "922d45b05c3a1ed07b9e84d38b2ed4df7000c415500f267846763854ff183752"),
+        .binaryTarget(name: "NetworkKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-4566c7b2ed5580d7/NetworkKit.xcframework.zip", checksum: "bee6d40cf11e39ce2d6aeaa1e155e1ccb4c87b2252af6e51af9f48a4c95bed63"),
         .target(name: "NetworkKitDependencies", dependencies: ["NetworkKit", .product(name: "LogKit", package: "LogKit")])
     ]
 )
