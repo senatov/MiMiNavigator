@@ -7,7 +7,7 @@ struct ContentEditorMenu: View {
 
     // MARK: - Body
     var body: some View {
-        let editors = ContentEditors.shared.lists[format.rawValue] ?? []
+        let editors = ContentEditors.shared.favorites.compactMap { $0.entry(for: format) }
         let title = "View as " + format.rawValue
         let symbol = format == .hex ? "number.square" : "doc.plaintext"
         if editors.isEmpty {
@@ -21,7 +21,7 @@ struct ContentEditorMenu: View {
                 }
                 Divider()
                 ForEach(editors) { editor in
-                    Button(editor.name + (editor.useCopy ? " — Temporary Copy" : url.isFileURL ? " — Original" : " — Downloaded Copy")) {
+                    Button(editor.name + (editor.useCopy ? " — Temporary Copy" : url.isFileURL ? "" : " — Downloaded Copy")) {
                         OpenWithService.shared.openContent(url, format: format, editor: editor)
                     }
                 }
