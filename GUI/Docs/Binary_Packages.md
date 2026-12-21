@@ -29,13 +29,15 @@ compiler versions is not guaranteed by the private modules' library evolution mo
 `BinaryPackages/MiMiKits.revision` records the commit behind the public manifests.
 Generate that second file with the manifests and commit them together.
 
-When the pins differ, `Scripts/notarize_release.zsh` builds from verified local
-archives in an isolated release checkout. Missing or stale local artifacts
-trigger a rebuild from the pinned commit and source-free verification. A failed
-rebuild stops the release. The script leaves public download URLs unchanged.
-With a private checkout, `Scripts/build_debug.zsh` also uses the pinned archives.
-Opening the main project directly in Xcode still uses the public manifests.
-Publishing a DMG does not publish new library archives or change those manifests.
+Public releases require the private checkout and matching private HEAD, private
+origin/master, source pin, public pin and published build metadata. The release
+script synchronizes those inputs before stamping the app. It verifies the
+published set again immediately before uploading the notarized DMG.
+
+Only `MIMI_RELEASE_LOCAL_ONLY=1` permits isolated local archives for notarization.
+That mode skips publication and leaves both repositories and public assets alone.
+With a private checkout, `Scripts/build_debug.zsh` can still use the pinned local
+archives. Opening the main project directly in Xcode uses the public manifests.
 
 During package resolution the release script sets `core.fsmonitor=false` for
 its Git subprocesses. A detached monitor can keep SwiftPM output pipes open
@@ -51,19 +53,38 @@ UI presentation and interaction policies.
 
 ## Release package checks
 
-Run `zsh Scripts/notarize_release.zsh --check-packages` to exercise the package
-checks without stamping a version, signing, notarizing or publishing. A normal
-release performs these checks before reserving a build number. The checks cover
-the private checkout when present, the revision pin, wrapper targets, Xcode
-package references, app product dependencies and framework links. When using
-local artifacts, the script checks their build metadata and hashes, generates
-isolated wrappers and checks the resulting release project again.
+Run `zsh Scripts/notarize_release.zsh --check-packages` for a read-only public
+check. It queries the private remote, validates Xcode references and framework
+links, downloads the public metadata, license and ZIPs anonymously, and compares
+the revision, module list, SHA-256 checksums and archive set ID. A mismatch or
+an unavailable download stops the check. It never signs, commits or publishes.
 
-A dirty private checkout or a mismatched pin stops the release with Git guidance.
-Review the changes before committing. The script never commits arbitrary work
-or pushes the private repository. A warning about remote-tracking branches
-reflects local Git data. Confirm the private revision is available to other
-maintainers before distribution. SwiftPM checks remote downloads during resolution.
+For a public release, prepare the app notes, clean app commit and local version
+tag as usual. On MiMiKits master, commit changes or stage only reviewed files.
+Unstaged and untracked private changes stop synchronization. Then run
+`zsh Scripts/notarize_release.zsh <version>` with the four-part version.
+
+1. The script commits staged private files, pushes MiMiKits by fast-forward and
+   verifies origin/master. It refuses to roll the source pin back.
+2. When revisions differ, it builds missing or stale kits and verifies the app
+   without private sources. It uploads only the expected ZIPs, build metadata
+   and license to a separate kits release, keeping the latest app release intact.
+3. It verifies public downloads before committing both pins and generated SwiftPM
+   manifests. A new local app tag follows that commit. The app branch is pushed
+   before notarization. A failed notarization can therefore leave a published
+   library set and synchronized branch, but no new DMG.
+4. After notarization it checks the packages again. The remote version tag must
+   resolve to the verified app commit before DMG upload. For an existing release,
+   the tag update uses a lease to detect concurrent changes.
+
+Retry with the same command after a transient failure. Existing kit releases are
+verified and reused. Incomplete drafts and altered assets require inspection.
+Public distribution refuses `MIMI_RELEASE_LOCAL_KITS=1`. For an unpublished
+build use `MIMI_RELEASE_LOCAL_ONLY=1` with the private source revision pinned.
+
+The legacy `release.zsh` ZIP uploader performs the same public checks before
+building and uploading. It requires an existing matching app tag. Use
+`Scripts/notarize_release.zsh` to synchronize packages.
 
 ## Repository checks
 
@@ -126,7 +147,7 @@ including ScannerKit and FileModelKit, download checksum-pinned archives.
 Use the URL and checksum in each manifest to verify the exact artifact for
 that checkout. The private source repository is only needed to rebuild the kits.
 
-To publish a replacement artifact set:
+For manual recovery only, the equivalent publication steps are listed below.
 
 1. Commit the MiMiKits source changes and complete the source-free local
    verification build.

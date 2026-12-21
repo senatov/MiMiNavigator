@@ -47,6 +47,7 @@ def check_wrappers(root, expected, local):
     folder = root / 'BinaryPackages'
     require(modules(folder) == expected, f'Wrapper mismatch: {sorted(modules(folder) ^ expected)}')
     tags = set()
+    checksums = {}
     for kit in sorted(expected):
         package = folder / kit
         manifest = (package / 'Package.swift').read_text()
@@ -61,10 +62,12 @@ def check_wrappers(root, expected, local):
         else:
             match = re.search(rf'\.binaryTarget\(name: "{kit}", url: "https://github.com/senatov/'
                               rf'MiMiNavigator/releases/download/(kits-[0-9a-f]{{16}})/{kit}\.xcframework.zip", '
-                              r'checksum: "[0-9a-f]{64}"\)', manifest)
+                              r'checksum: "([0-9a-f]{64})"\)', manifest)
             require(match, f'Invalid public target or checksum for {kit}')
             tags.add(match[1])
+            checksums[kit + ".xcframework.zip"] = match[2]
     require(len(tags) <= 1, 'Public wrappers reference different artifact sets.')
+    return next(iter(tags), None), checksums
 
 
 def main():

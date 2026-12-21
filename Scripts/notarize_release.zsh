@@ -7,7 +7,7 @@
 # Usage:  zsh Scripts/notarize_release.zsh <version>
 # Example: zsh Scripts/notarize_release.zsh 0.9.1.2
 # Set MIMI_RELEASE_LOCAL_ONLY=1 to stop after notarization without pushing refs.
-# Use verified local archives whenever public wrappers lag the source pin.
+# Public releases synchronize and verify both repositories and all public assets.
 #
 # Prerequisites:
 #   brew install gh && gh auth login
@@ -30,7 +30,12 @@ fi
 
 if [[ "$1" == "--check-packages" ]]; then
     cd "${0:A:h:h}"
-    zsh Scripts/check_release_packages.zsh --prepare
+    if [[ "${MIMI_RELEASE_LOCAL_ONLY:-0}" == 1 ]]; then
+        zsh Scripts/check_release_packages.zsh --prepare
+    else
+        zsh Scripts/check_repositories.zsh
+        python3 Scripts/BinaryPackages/public_release.py verify "$(git rev-parse HEAD)" "$(git branch --show-current)"
+    fi
     exit 0
 fi
 VERSION="$1"
@@ -73,9 +78,10 @@ echo "════════════════════════�
 echo "  MiMiNavigator Notarized Release ${TAG}"
 echo "═══════════════════════════════════════════"
 cd "${PROJECT_DIR}"
-zsh Scripts/check_release_packages.zsh
-
+export GH_REPO=senatov/MiMiNavigator
 source "${PROJECT_DIR}/Scripts/release_preflight.zsh"
+source "${PROJECT_DIR}/Scripts/release_kits.zsh"
+prepare_release_kits
 
 # ── Step 1: Version stamp ─────────────────────────────────────────────────────
 echo "[1/10] Updating version stamp..."
@@ -91,7 +97,7 @@ if ! grep -Fq "MARKETING_VERSION = ${VERSION};" "${PROJECT_FILE}/project.pbxproj
     exit 1
 fi
 echo "   MiMiKits revision $(<Scripts/BinaryPackages/MiMiKits.revision)"
-if [[ "${MIMI_RELEASE_LOCAL_KITS:-0}" == "1" ]] || ! cmp -s Scripts/BinaryPackages/MiMiKits.revision BinaryPackages/MiMiKits.revision; then
+if [[ "${MIMI_RELEASE_LOCAL_ONLY:-0}" == 1 ]] && { [[ "${MIMI_RELEASE_LOCAL_KITS:-0}" == 1 ]] || ! cmp -s Scripts/BinaryPackages/MiMiKits.revision BinaryPackages/MiMiKits.revision; }; then
     echo "   Configuring isolated release with verified local MiMiKits archives..."
     zsh Scripts/check_release_packages.zsh --prepare
     PROJECT_FILE="${PROJECT_DIR}/build/binary-packages/release/MiMiNavigator.xcodeproj"
@@ -330,6 +336,7 @@ if [[ "${MIMI_RELEASE_LOCAL_ONLY:-0}" == "1" ]]; then
     RELEASE_SUCCEEDED=true
     exit 0
 fi
+verify_public_kits
 echo "[10/10] Uploading to GitHub release ${TAG}..."
 PUBLISHED_NOTES_FILE="${BUILD_DIR}/release-notes.md"
 print -r -- "${RELEASE_NOTES}" > "${PUBLISHED_NOTES_FILE}"
@@ -337,14 +344,15 @@ print -r -- "${RELEASE_NOTES}" > "${PUBLISHED_NOTES_FILE}"
 if gh release view "${TAG}" &>/dev/null; then
     if [[ "${REPUBLISH_EXISTING_RELEASE_REFS}" == "true" ]]; then
         echo "   Publishing ${CURRENT_BRANCH} before moving the release tag..."
-        git push origin "${CURRENT_BRANCH}"
+        git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
         if [[ "$(git rev-list -n 1 "${TAG}")" != "${HEAD_SHA}" ]]; then
             echo "   Moving local ${TAG} to the notarized rebuild commit..."
             git tag -fa "${TAG}" -m "release ${VERSION}"
         fi
         echo "   Publishing ${TAG} for the notarized rebuild commit..."
-        git push origin "refs/tags/${TAG}" --force
+        git push origin "refs/tags/${TAG}" "--force-with-lease=refs/tags/${TAG}:${ORIGINAL_REMOTE_TAG}"
     fi
+    verify_published_source
     echo "   Release ${TAG} exists, attempting upload..."
     if ! gh release upload "${TAG}" "${DMG}" --clobber; then
         echo "   ❌ Upload failed after notarization. Inspect the existing release before retrying."
@@ -357,12 +365,9 @@ if gh release view "${TAG}" &>/dev/null; then
         --notes-file "${PUBLISHED_NOTES_FILE}"
 else
     echo "   Publishing ${CURRENT_BRANCH} and ${TAG} after successful notarization..."
-    git push origin "${CURRENT_BRANCH}"
+    git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
     git push origin "refs/tags/${TAG}"
-    if ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" &>/dev/null; then
-        echo "   ❌ Remote tag ${TAG} is missing after push."
-        exit 1
-    fi
+    verify_published_source
     echo "   Creating release ${TAG} for existing remote tag..."
     gh release create "${TAG}" "${DMG}" \
         --target "${CURRENT_BRANCH}" \

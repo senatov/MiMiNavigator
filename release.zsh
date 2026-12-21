@@ -29,6 +29,15 @@ VERSION=$(grep 'MARKETING_VERSION' "$PROJECT_DIR/MiMiNavigator.xcodeproj/project
 echo "▶ Version: $VERSION"
 TAG="v$VERSION"
 
+cd "$PROJECT_DIR"
+source Scripts/release_kits.zsh
+HEAD_SHA=$(git rev-parse HEAD)
+CURRENT_BRANCH=$(git branch --show-current)
+if [[ "${MIMI_RELEASE_LOCAL_ONLY:-0}" != 1 ]]; then
+  verify_public_kits
+  verify_published_source
+fi
+
 # ── Clean previous build ──────────────────────────────────────────────────────
 rm -rf "$PROJECT_DIR/build/export" "$ARCHIVE_PATH"
 echo "▶ Cleaned build dir"
@@ -101,8 +110,14 @@ ditto -c -k --keepParent "$APP_PATH" "$ARTIFACT"
 echo "▶ Size: $(du -sh "$ARTIFACT" | cut -f1)"
 
 # ── Upload to GitHub release ──────────────────────────────────────────────────
+if [[ "${MIMI_RELEASE_LOCAL_ONLY:-0}" == 1 ]]; then
+  echo "Local ZIP ready: $ARTIFACT"
+  exit 0
+fi
+verify_public_kits
+verify_published_source
 echo "▶ Uploading to GitHub release $TAG…"
-gh release upload "$TAG" "$ARTIFACT" --clobber
+gh release upload "$TAG" "$ARTIFACT" --repo senatov/MiMiNavigator --clobber
 
 echo ""
 echo "✅ Done! https://github.com/senatov/MiMiNavigator/releases/tag/$TAG"

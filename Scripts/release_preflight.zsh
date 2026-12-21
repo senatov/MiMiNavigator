@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Sourced by notarize_release.zsh after package validation.
+# Sourced by notarize_release.zsh before package synchronization.
 # ── Pre-flight checks ────────────────────────────────────────────────────────
 if ! command -v gh &>/dev/null; then
     echo "❌ gh not found. Install: brew install gh && gh auth login"
@@ -90,8 +90,10 @@ if ! git rev-parse -q --verify "refs/tags/${TAG}" &>/dev/null; then
 fi
 TAG_TARGET="$(git rev-list -n 1 "${TAG}")"
 HEAD_SHA="$(git rev-parse HEAD)"
+EXISTING_APP_RELEASE=false
 REPUBLISH_EXISTING_RELEASE_REFS=false
 if gh release view "${TAG}" &>/dev/null; then
+    EXISTING_APP_RELEASE=true
     echo "   Existing GitHub release ${TAG} found."
     RELEASE_IMMUTABLE="$(gh release view "${TAG}" --json isImmutable --jq '.isImmutable')"
     if [[ "${RELEASE_IMMUTABLE}" == "true" ]]; then
