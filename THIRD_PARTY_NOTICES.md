@@ -46,6 +46,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | Component | Purpose | License | Source |
 |---|---|---|---|
 | 7-Zip | Extended archive formats | LGPL-2.1-or-later and BSD-3-Clause | <https://7-zip.org> |
+| Git | Repository status | GPL-2.0-only | <https://git-scm.com> |
+| LZ4 CLI | LZ4 archive filter | GPL-2.0-or-later | <https://lz4.org> |
+| Zstandard | Zstandard archive filter | BSD-3-Clause or GPL-2.0 | <https://facebook.github.io/zstd/> |
 | lzop | LZO and TAR.LZO creation and extraction | GPL-2.0-or-later | <https://www.lzop.org/> |
 | RAR / UnRAR | Separately installed RAR writer and reader | RARLAB license terms | <https://www.rarlab.com/download.htm> |
 | unar | RAR and legacy archive extraction | LGPL-2.1-or-later | <https://theunarchiver.com/command-line> |

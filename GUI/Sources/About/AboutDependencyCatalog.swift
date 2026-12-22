@@ -33,6 +33,9 @@ enum AboutDependencyCatalog {
 
     static let externalTools = [
         AboutDependency(name: "7-Zip", description: "Optional extended archive support", url: "https://7-zip.org", license: "LGPL/BSD"),
+        AboutDependency(name: "LZ4", description: "Optional LZ4 archive filter", url: "https://lz4.org", license: "GPL-2.0+"),
+        AboutDependency(name: "Zstandard", description: "Optional Zstandard archive filter", url: "https://facebook.github.io/zstd/", license: "BSD-3-Clause or GPL-2.0"),
+        AboutDependency(name: "Git", description: "Optional repository status", url: "https://git-scm.com", license: "GPL-2.0"),
         AboutDependency(name: "lzop", description: "Optional LZO compression and extraction", url: "https://www.lzop.org/", license: "GPL-2.0+"),
         AboutDependency(name: "RAR / UnRAR", description: "Optional RARLAB command-line tools", url: "https://www.rarlab.com/download.htm", license: "RARLAB terms"),
         AboutDependency(name: "unar", description: "Optional RAR and legacy archive extraction", url: "https://theunarchiver.com/command-line", license: "LGPL-2.1+"),

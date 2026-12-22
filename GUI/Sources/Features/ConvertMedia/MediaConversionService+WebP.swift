@@ -2,14 +2,14 @@
 // MiMiNavigator
 // Copyright © 2026 Senatov. All rights reserved.
 
+import ExternalToolsKit
 import Foundation
 import ImageIO
 
 // MARK: - WebP Encoder
 enum WebPEncoder {
     static var path: String? {
-        ["/opt/homebrew/bin/cwebp", "/usr/local/bin/cwebp"]
-            .first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+        ExternalToolCatalog.cwebp.resolvedPath
     }
 }
 
@@ -18,6 +18,9 @@ enum WebPEncoder {
 extension MediaConversionService {
     // MARK: - Encode a still image as WebP
     func runWebPConvert(source: URL, target: URL, options: MediaConversionOptions, panel: ProgressPanel) async throws {
+        guard await ExternalToolDoctor.shared.ensureReady(toolID: ExternalToolCatalog.cwebp.id, context: "WebP conversion needs cwebp.") else {
+            throw CancellationError()
+        }
         guard let encoder = WebPEncoder.path else { throw ConversionError.webpEncoderMissing }
         guard let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(imageSource, 0, nil) else {

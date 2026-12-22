@@ -18,9 +18,8 @@ enum ArchiveToolInstallAlert {
             switch fileExtension.lowercased() {
             case "arc", "zoo": tool = ExternalToolCatalog.unar
             case "lzo": tool = ExternalToolCatalog.lzop
-            case "lz4", "zst":
-                InAppNoticeCenter.shared.showError(title: "Archive Tool Missing", message: reason)
-                return
+            case "lz4": tool = ExternalToolCatalog.lz4
+            case "zst", "zstd": tool = ExternalToolCatalog.zstd
             default: tool = ExternalToolCatalog.sevenZip
             }
             let report = await ExternalToolDoctor.shared.diagnose(tool)

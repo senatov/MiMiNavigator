@@ -68,7 +68,7 @@ extension MiMiNavigatorApp {
             .contextMenuDialogs(coordinator: cntMenuCoord, appState: appState)
 
             // MARK: - Lifecycle
-            .onAppear { handleOnAppear() }
+            .onAppear { handleMainWindowAppear() }
             .onChange(of: scenePhase) {
                 handleScenePhaseChange()
             }
@@ -84,8 +84,12 @@ extension MiMiNavigatorApp {
                     transferConfirmationDialog(for: operation)
                 }
             }
-            .sheet(isPresented: $showAutomationOnboarding) {
+            .sheet(isPresented: $showAutomationOnboarding, onDismiss: offerToolSetup) {
                 AutomationPermissionOnboarding(isPresented: $showAutomationOnboarding)
+            }
+            .sheet(isPresented: $showToolSetup, onDismiss: { scheduleGitHubStarPromptIfNeeded() }) {
+                ExternalToolSetup()
+                    .onAppear { UserDefaults.standard.set(true, forKey: ExternalToolSetup.shownKey) }
             }
             .sheet(isPresented: $showGitHubStarPrompt) {
                 GitHubStarPromptView(isPresented: $showGitHubStarPrompt, store: gitHubStarStore)
@@ -103,14 +107,6 @@ extension MiMiNavigatorApp {
                 }
             }
         )
-    }
-
-    // MARK: - Lifecycle Helpers
-
-    private func handleOnAppear() {
-        handleMainWindowAppear()
-        schedulePermissionOnboarding()
-        scheduleGitHubStarPromptIfNeeded()
     }
 
     // MARK: - Check once per process before constructing the file panels
@@ -134,16 +130,31 @@ extension MiMiNavigatorApp {
             if result.diskDenied || result.foldersDenied {
                 await SystemSettingsHelper.offerStartupAccess(result)
             }
+            schedulePermissionOnboarding()
         }
     }
 
     // MARK: - Permission Onboarding
     private func schedulePermissionOnboarding() {
         guard startupAccess?.diskDenied == false, startupAccess?.foldersDenied == false,
-              AutomationPermissionOnboarding.needsOnboarding else { return }
+              AutomationPermissionOnboarding.needsOnboarding else {
+            offerToolSetup()
+            return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             showAutomationOnboarding = true
         }
+    }
+
+    // MARK: - Offer optional tools after the previous startup dialog has closed
+    private func offerToolSetup() {
+        guard !ProcessInfo.isNavigatorTestHost else { return }
+        guard !UserDefaults.standard.bool(forKey: ExternalToolSetup.shownKey),
+              !ToolSetupItem.missing().isEmpty else {
+            scheduleGitHubStarPromptIfNeeded()
+            return
+        }
+        showToolSetup = true
     }
 
     // MARK: - GitHub Star Prompt

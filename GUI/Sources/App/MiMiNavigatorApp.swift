@@ -19,6 +19,7 @@ struct MiMiNavigatorApp: App {
     @State var appState: AppState
     @State var dragDropManager = DragDropManager()
     @State var cntMenuCoord = CntMenuCoord.shared
+    @State var showToolSetup = false
     @State var showAutomationOnboarding = false
     @State var checkingAccess = false
     @State var accessCheckDelayed = false

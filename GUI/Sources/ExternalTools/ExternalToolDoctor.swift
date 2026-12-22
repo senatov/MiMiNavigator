@@ -55,7 +55,7 @@ final class ExternalToolDoctor {
             reports[tool.id] = await diagnose(tool)
         }
         isChecking = false
-        ExternalToolRegistry.shared.refreshAll()
+        ExternalToolRegistry.shared.refreshAll(force: true)
     }
 
     func diagnose(_ tool: ExternalTool) async -> ExternalToolHealthReport {
@@ -65,7 +65,7 @@ final class ExternalToolDoctor {
         if tool.id == ExternalToolCatalog.ffmpeg.id {
             return await diagnoseFFmpeg(tool: tool, path: path)
         }
-        if tool.id == ExternalToolCatalog.ffprobe.id {
+        if tool.id == ExternalToolCatalog.ffprobe.id || tool.id == ExternalToolCatalog.cwebp.id {
             return await diagnoseVersionedTool(tool: tool, path: path, arguments: ["-version"])
         }
         if tool.id == ExternalToolCatalog.supergif.id || tool.id == ExternalToolCatalog.gifski.id || tool.id == ExternalToolCatalog.lzop.id {
@@ -97,20 +97,29 @@ final class ExternalToolDoctor {
             return await ensureReady(toolID: ExternalToolCatalog.ffmpeg.id, context: context)
         case .gifski:
             let ffmpegReady = await ensureReady(toolID: ExternalToolCatalog.ffmpeg.id, context: context)
+            guard ffmpegReady else { return false }
             let gifskiReady = await ensureReady(toolID: ExternalToolCatalog.gifski.id, context: context)
-            return ffmpegReady && gifskiReady
+            return gifskiReady
         }
     }
 
+    // MARK: - Install or explain manual setup
     func promptRepair(tool: ExternalTool, report: ExternalToolHealthReport, context: String) async -> Bool {
+        if tool.brewFormula == nil, let website = tool.websiteURL, let url = URL(string: website) {
+            let action = await ErrorAlertService.choose(title: "Install \(tool.name)",
+                message: "\(context)\n\nDownload the macOS command-line tools and place \(tool.id) in ~/.local/bin. Then retry.",
+                buttons: ["Open Download Page", "Cancel"])
+            if action == 0 { NSWorkspace.shared.open(url) }
+            return false
+        }
         let issue = ExternalToolCatalog.brew.resolvedPath.map { HomebrewAccess.issue(for: $0) ?? "" }
             ?? "Homebrew is missing. See https://brew.sh for setup instructions before using this command."
         let canRepair = issue.isEmpty && report.canRepair
         let buttons = canRepair
             ? [report.kind == .missing ? "Install Now" : "Repair Now", "Copy Command", "Cancel"]
-            : ["Copy Command", "Cancel"]
+            : ["Copy Command", "Homebrew Instructions", "Cancel"]
         let choice = await ErrorAlertService.choose(
-            title: "\(tool.name) Needs Repair",
+            title: report.kind == .missing ? "Install \(tool.name)" : "Repair \(tool.name)",
             message: """
                 \(context)
 
@@ -126,10 +135,14 @@ final class ExternalToolDoctor {
             copyCommand(repairCommand(for: tool, report: report))
             return false
         }
+        if !canRepair, choice == 1, let url = URL(string: "https://brew.sh/") {
+            NSWorkspace.shared.open(url)
+        }
         guard canRepair, choice == 0 else { return false }
         return await repair(tool, reinstall: report.kind != .missing)
     }
 
+    // MARK: - Repair each Homebrew formula once
     func repairMissingAndBrokenTools() async {
         guard let path = ExternalToolCatalog.brew.resolvedPath else { return }
         if let issue = HomebrewAccess.issue(for: path) {
@@ -138,20 +151,16 @@ final class ExternalToolDoctor {
         }
         isRepairing = true
         defer { isRepairing = false }
+        var attempted = Set<String>()
         for tool in ExternalToolCatalog.optionalTools {
-            let current: ExternalToolHealthReport
-            if let cached = reports[tool.id] {
-                current = cached
-            } else {
-                current = await diagnose(tool)
-            }
+            let current = await diagnose(tool)
             reports[tool.id] = current
-            if current.canRepair && !current.kind.isUsable {
+            if let formula = tool.brewFormula, !current.kind.isUsable, attempted.insert(formula).inserted {
                 _ = await repair(tool, reinstall: current.kind != .missing)
                 reports[tool.id] = await diagnose(tool)
             }
         }
-        ExternalToolRegistry.shared.refreshAll()
+        ExternalToolRegistry.shared.refreshAll(force: true)
     }
 
     // MARK: - Diagnostics
@@ -195,38 +204,50 @@ final class ExternalToolDoctor {
 
     // MARK: - Repair
 
+    // MARK: - Install a missing item from the setup sheet
+    func installMissing(_ tool: ExternalTool) async -> String? {
+        guard !isRepairing, !isChecking else { return "Another tool operation is running." }
+        return await performInstallation(tool, reinstall: false)
+    }
+
+    // MARK: - Offer actionable instructions in the window that requested repair
     private func repair(_ tool: ExternalTool, reinstall: Bool) async -> Bool {
+        if let failure = await performInstallation(tool, reinstall: reinstall) {
+            let verb = reinstall ? "reinstall" : "install"
+            let command = tool.brewFormula.map { "brew \(verb) \($0)" } ?? tool.installHint
+            let action = await ErrorAlertService.choose(title: "\(tool.name) installation failed",
+                message: "\(failure)\n\nRun this command in Terminal and retry:\n\(command)",
+                buttons: ["Copy Command", "Close"], style: .warning)
+            if action == 0 { copyCommand(command) }
+            return false
+        }
+        InAppNoticeCenter.shared.showToast("\(tool.name) is ready", scope: .settings, systemImage: "checkmark.circle.fill", tint: .green)
+        return true
+    }
+
+    // MARK: - Verify the actual executable after Homebrew exits
+    private func performInstallation(_ tool: ExternalTool, reinstall: Bool) async -> String? {
         guard let brewPath = ExternalToolCatalog.brew.resolvedPath, let formula = tool.brewFormula else {
-            copyCommand(tool.installHint)
-            return false
+            return "Install Homebrew from https://brew.sh first."
         }
-        if let issue = HomebrewAccess.issue(for: brewPath) {
-            showRepairResult(tool: tool, success: false, output: issue)
-            return false
-        }
+        if let issue = HomebrewAccess.issue(for: brewPath) { return issue }
         let wasRepairing = isRepairing
         isRepairing = true
         defer { isRepairing = wasRepairing }
         let verb = reinstall ? "reinstall" : "install"
         log.info("[ExternalTools] \(verb) \(formula)")
         let result = await run(brewPath, arguments: [verb, formula], installing: true)
-        ExternalToolRegistry.shared.refreshSingle(tool.id)
-        showRepairResult(tool: tool, success: result.exitCode == 0, output: result.combinedOutput)
-        return result.exitCode == 0
-    }
-
-    private func showRepairResult(tool: ExternalTool, success: Bool, output: String) {
-        if success {
-            InAppNoticeCenter.shared.showToast("\(tool.name) is ready", scope: .settings, systemImage: "checkmark.circle.fill", tint: .green)
-        } else {
-            InAppNoticeCenter.shared.showBanner(
-                title: "\(tool.name) Repair Failed",
-                message: String(output.prefix(1200)),
-                scope: .settings,
-                systemImage: "xmark.octagon.fill",
-                tint: .red
-            )
+        ExternalToolRegistry.shared.refreshAll(force: true)
+        for component in ExternalToolCatalog.optionalTools where component.brewFormula == formula {
+            reports[component.id] = await diagnose(component)
         }
+        guard result.exitCode == 0 else {
+            return "Homebrew exit \(result.exitCode)\n" + String(result.combinedOutput.suffix(500))
+        }
+        if let issue = reports.values.first(where: { $0.tool.brewFormula == formula && !$0.kind.isUsable }) {
+            return "\(issue.tool.name): \(issue.summary)"
+        }
+        return nil
     }
 
     private func repairCommand(for tool: ExternalTool, report: ExternalToolHealthReport) -> String {

@@ -18,6 +18,7 @@ struct SettingsExternalToolsPane: View {
 
     @State private var registry = ExternalToolRegistry.shared
     @State private var doctor = ExternalToolDoctor.shared
+    @State private var showToolSetup = false
     @State private var showSystemTools = false
 
 
@@ -29,7 +30,8 @@ struct SettingsExternalToolsPane: View {
             systemToolsSection
             Spacer(minLength: 0)
         }
-        .onAppear { registry.refreshAll() }
+        .onAppear { registry.refreshAll(force: true) }
+        .sheet(isPresented: $showToolSetup) { ExternalToolSetup() }
     }
 
 
@@ -39,7 +41,7 @@ struct SettingsExternalToolsPane: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("External Tools")
                 .font(.system(size: 15, weight: .semibold))
-            Text("MiMiNavigator uses these CLI tools for archives, network, search and diff. Missing tools disable related features — click ⓘ for install instructions.")
+            Text("Set up optional tools for archives, media, Git and networking. Check Tools also tests installed programs.")
                 .font(.system(size: 12))
                 .foregroundStyle(SettingsVisualStyle.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -50,6 +52,8 @@ struct SettingsExternalToolsPane: View {
 
     private var actionSection: some View {
         HStack(spacing: 8) {
+            Button("Set Up Tools…") { showToolSetup = true }
+                .disabled(doctor.isChecking || doctor.isRepairing)
             Button {
                 Task { await doctor.diagnoseAll() }
             } label: {
@@ -176,9 +180,17 @@ struct SettingsExternalToolsPane: View {
             }
             // (i) button for missing tools
             if !status.isAvailable {
+                if !status.tool.isSystemTool {
+                    Button(status.tool.brewFormula == nil ? "Download…" : "Install…") {
+                        Task { _ = await doctor.ensureReady(toolID: status.id, context: status.tool.purpose) }
+                    }
+                    .controlSize(.small)
+                    .disabled(doctor.isChecking || doctor.isRepairing)
+                    .accessibilityLabel("Install \(status.tool.name)")
+                }
                 ExternalToolInfoButton(tool: status.tool)
             }
-            if let report = doctor.reports[status.id], !report.kind.isUsable, report.canRepair {
+            if status.isAvailable, let report = doctor.reports[status.id], !report.kind.isUsable, report.canRepair {
                 Button {
                     Task {
                         _ = await doctor.promptRepair(

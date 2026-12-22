@@ -185,7 +185,9 @@ Full Disk Access is optional. If macOS opens the Privacy & Security overview, se
 
 ## Optional command-line tools
 
-Launching MiMiNavigator after installation or an update does not start Terminal or install dependencies. Browsing, ZIP and TAR work with macOS tools. Use **Settings → External Tools** to check or repair optional tools. Install [Homebrew](https://brew.sh) separately if needed.
+On first launch, **Set Up External Tools** lists missing optional programs after the access prompts. Choose **Install** for one feature or **Install All via Homebrew** for the listed formulas. **Continue** skips setup. No install starts without a click. Browsing, ZIP and TAR work with macOS tools. Reopen the list in **Settings → External Tools → Set Up Tools**.
+
+If Homebrew is missing, open the [official installation instructions](https://brew.sh) from setup, finish installation and click **Re-check**. If an install fails, copy the displayed command into Terminal and re-check afterwards. FFmpeg includes ffprobe. RAR and UnRAR have separate download links and require manual installation.
 
 On a shared Mac, ask the Homebrew owner to run `brew install sevenzip unar` from their account for additional archive formats. Then use **Check Tools** in your account. MiMiNavigator skips installation when the account cannot manage the Homebrew directories or lock files.
 

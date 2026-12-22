@@ -24,6 +24,8 @@ struct SettingsArchivesPane: View {
         ExternalToolCatalog.rar,
         ExternalToolCatalog.unrar,
         ExternalToolCatalog.lzop,
+        ExternalToolCatalog.lz4,
+        ExternalToolCatalog.zstd,
         ExternalToolCatalog.unar,
         ExternalToolCatalog.zip,
         ExternalToolCatalog.unzip,

@@ -1,6 +1,6 @@
 # Supported Archive Formats
 
-## Updated 27.11.2026
+## Updated 22.12.2026
 
 ---
 
@@ -22,16 +22,16 @@
 | `.lzma` | ✅ tar (auto) | ✅ tar (auto) |
 | `.Z` | ✅ tar -Z | ✅ tar -Z |
 
-### Modern Compression (tar → fallback to 7z)
-| Extension | Extract | Repack |
-|-----------|---------|--------|
-| `.tar.zst` | ✅ tar → 7z | ✅ tar → 7z |
-| `.tar.lz4` | ✅ tar → 7z | ✅ tar → 7z |
-| `.tar.lzo` | ✅ tar → 7z | ✅ tar → 7z |
-| `.tar.lz` | ✅ tar → 7z | ✅ tar → 7z |
-| `.zst` / `.zstd` | ✅ 7z | ✅ 7z |
-| `.lz4` | ✅ 7z | ✅ 7z |
-| `.lz` / `.lzo` | ✅ 7z | ✅ 7z |
+### Modern compression
+
+Open **Settings → External Tools → Set Up Tools** to install the missing filters. For manual installation, run `brew install lz4 zstd lzop` and click **Re-check**.
+
+| Extensions | External filter |
+|-----------|-----------------|
+| `.tar.zst`, `.zst`, `.zstd` | Zstandard (`zstd`) |
+| `.tar.lz4`, `.lz4` | LZ4 (`lz4`) |
+| `.tar.lzo`, `.lzo` | LZO (`lzop`) |
+| `.tar.lz`, `.lz` | BSD tar lzip support |
 
 ### 7-Zip Native
 | Extension | Extract | Repack |
