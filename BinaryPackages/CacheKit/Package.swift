@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "CacheKit", targets: ["CacheKitDependencies"])],
     dependencies: [.package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.11.1")],
     targets: [
-        .binaryTarget(name: "CacheKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-4566c7b2ed5580d7/CacheKit.xcframework.zip", checksum: "a409fa02c6faac9aaf861f6c2c765df8849f91d2af9314c1bbd5a5a7713d0ec7"),
+        .binaryTarget(name: "CacheKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-4c106900343aadde/CacheKit.xcframework.zip", checksum: "1ffb983f28941727b24d98cbe39ccbc7995e0456880774a4d6fb378224f7ba7c"),
         .target(name: "CacheKitDependencies", dependencies: ["CacheKit", .product(name: "GRDB", package: "GRDB.swift")])
     ]
 )
