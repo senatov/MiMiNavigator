@@ -88,6 +88,10 @@ extension MediaConversionService {
         process.executableURL = URL(fileURLWithPath: executablePath)
         process.arguments = arguments
         process.environment = ProcessInfo.processInfo.environment
+        if let executable = process.executableURL, executable.lastPathComponent == "supergif" {
+            let bin = executable.deletingLastPathComponent().path
+            process.environment?["PATH"] = "\(bin):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        }
         process.standardInput = FileHandle.nullDevice
         return process
     }

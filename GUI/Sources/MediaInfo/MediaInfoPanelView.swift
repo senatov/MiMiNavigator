@@ -234,18 +234,22 @@ struct MediaInfoPanelView: View {
 
             if controller.isConvertible {
                 row("Preset") {
-                    Picker("", selection: $controller.targetPreset) {
-                        ForEach(controller.availablePresets) { preset in
-                            Label(preset.title, systemImage: preset.systemImage).tag(preset)
+                    let isGIF = controller.targetPreset.targetFormat == .gif
+                    let layout = isGIF ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
+                        Picker("Conversion preset", selection: $controller.targetPreset) {
+                            ForEach(controller.availablePresets) { preset in
+                                Label(preset.title, systemImage: preset.systemImage).tag(preset)
+                            }
                         }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(maxWidth: 320, alignment: .leading)
+                        Text(controller.targetPreset == .webpImage ? "Still WebP via ImageIO + cwebp" : controller.targetPreset.subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(isGIF ? 2 : 1)
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: 320, alignment: .leading)
-                    Text(controller.targetPreset == .webpImage ? "Still WebP via ImageIO + cwebp" : controller.targetPreset.subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
                 }
 
                 row("Output") {

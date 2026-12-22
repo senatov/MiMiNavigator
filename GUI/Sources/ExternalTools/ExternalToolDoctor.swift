@@ -68,7 +68,7 @@ final class ExternalToolDoctor {
         if tool.id == ExternalToolCatalog.ffprobe.id {
             return await diagnoseVersionedTool(tool: tool, path: path, arguments: ["-version"])
         }
-        if tool.id == ExternalToolCatalog.gifski.id || tool.id == ExternalToolCatalog.lzop.id {
+        if tool.id == ExternalToolCatalog.supergif.id || tool.id == ExternalToolCatalog.gifski.id || tool.id == ExternalToolCatalog.lzop.id {
             return await diagnoseVersionedTool(tool: tool, path: path, arguments: ["--version"])
         }
         if tool.id == ExternalToolCatalog.sevenZip.id {
@@ -250,6 +250,11 @@ final class ExternalToolDoctor {
             process.executableURL = URL(fileURLWithPath: executablePath)
             process.arguments = arguments
             process.standardInput = FileHandle.nullDevice
+            if URL(fileURLWithPath: executablePath).lastPathComponent == "supergif" {
+                var environment = ProcessInfo.processInfo.environment
+                environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+                process.environment = environment
+            }
             if installing {
                 var environment = ProcessInfo.processInfo.environment
                 environment["HOMEBREW_NO_AUTO_UPDATE"] = "1"

@@ -51,6 +51,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 | unar | RAR and legacy archive extraction | LGPL-2.1-or-later | <https://theunarchiver.com/command-line> |
 | sshpass | Non-interactive SSH password authentication | GPL-2.0-only | <https://sourceforge.net/projects/sshpass/> |
 | FFmpeg and ffprobe | Media conversion and inspection | GPL/LGPL, depending on build | <https://ffmpeg.org/legal.html> |
+| Supergif | Optional short video GIF encoder, installed separately | No license specified upstream | <https://github.com/jordanful/supergif> |
 | gifski | High-quality GIF encoding | AGPL-3.0-only | <https://gif.ski> |
 | cwebp (libwebp) | WebP still-image and Telegram static-sticker encoding | BSD-3-Clause | <https://developers.google.com/speed/webp> |
 | KDiff3 | File and directory comparison | GPL-2.0-or-later | <https://apps.kde.org/kdiff3/> |

@@ -104,7 +104,7 @@ Archive dirty tracking canonicalizes macOS firmlink paths such as `/var` and `/p
 
 ArchiveKit owns archive sessions and extracts every archive, including nested archives, into a separate `/tmp/MiMiNavigator_archives/<UUID>` directory. Closing or repacking a level removes its UUID directory directly without using Trash; nested navigation restores the enclosing archive session.
 
-Media files can be previewed, inspected, and converted from the same workflow. Optional tools such as FFmpeg and gifski extend the available conversion formats. When FFmpeg is installed, the icon grid and Preview pane can show still frames for WebM, MKV, AVI, FLV, WMV, and TS videos that lack a system Quick Look thumbnail.
+Media files can be previewed, inspected, and converted from the same workflow. Optional tools such as FFmpeg, Supergif and gifski extend the available conversion formats. When FFmpeg is installed, the icon grid and Preview pane can show still frames for WebM, MKV, AVI, FLV, WMV, and TS videos that lack a system Quick Look thumbnail.
 
 Conversion rejects an output that aliases the source (including symbolic and hard links) and serializes operations to protect progress and cancellation state. Lottie/TGS subprocesses run asynchronously with continuously drained output. Diagnostic logs record process IDs, arguments, duration, exit status, bounded error-output tails, and 30-second running checkpoints. See [Runtime diagnostics](GUI/Docs/Diagnostics.md) for performance fields and sample-capture guidance. Memory checkpoints include window counts; a background main-queue probe records responsiveness delays and recovery without treating them as confirmed deadlocks.
 
@@ -189,7 +189,9 @@ Launching MiMiNavigator after installation or an update does not start Terminal 
 
 On a shared Mac, ask the Homebrew owner to run `brew install sevenzip unar` from their account for additional archive formats. Then use **Check Tools** in your account. MiMiNavigator skips installation when the account cannot manage the Homebrew directories or lock files.
 
-Optional tools include Git, ffmpeg (including ffprobe), gifski and sshpass. WebP stickers additionally require cwebp (`brew install webp`). Telegram TGS and Lottie JSON rendering uses the bundled TelegramMessenger/rlottie helper.
+For video → GIF, **Automatic** tries [Supergif](https://github.com/jordanful/supergif) for clips up to 30 seconds, then gifski and FFmpeg. Batch video → GIF uses Automatic. Supergif buffers decoded frames, so use the clip length field for longer sources. Its high quality, balanced and compact presets use rates 0.5, 1 and 2.5 at 20 fps. If you choose Reduce Size, compression increases before resolution, frame rate and finally duration are reduced. Install via Settings → External Tools or `brew install jordanful/tap/supergif` (requires Python 3.11+, FFmpeg and ffprobe).
+
+Optional tools include Git, ffmpeg (including ffprobe), Supergif, gifski and sshpass. WebP stickers additionally require cwebp (`brew install webp`). Telegram TGS and Lottie JSON rendering uses the bundled TelegramMessenger/rlottie helper.
 
 GUI Git clients (Fork, GitHub Desktop, Sourcetree, Tower, and Sublime Merge) and comparison apps are chosen separately in Settings; they are not installed automatically. For later tool checks or repair, use **Settings → External Tools**. Developers can refresh the recommended tool set with:
 

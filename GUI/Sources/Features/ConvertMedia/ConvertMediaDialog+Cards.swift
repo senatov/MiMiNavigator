@@ -82,7 +82,7 @@ extension ConvertMediaDialog {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.blue)
                     .textCase(.uppercase)
-                Picker("", selection: $targetPreset) {
+                Picker("Conversion preset", selection: $targetPreset) {
                     ForEach(availablePresets) { preset in
                         Label(preset.title, systemImage: preset.systemImage).tag(preset)
                     }

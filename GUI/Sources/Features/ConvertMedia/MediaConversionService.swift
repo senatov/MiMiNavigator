@@ -148,17 +148,6 @@ final class MediaConversionService {
         }
     }
 
-    func resolvedTool(
-        sourceFormat: MediaFormat,
-        targetFormat: MediaFormat,
-        preset: MediaConversionPreset?
-    ) -> ConversionTool {
-        if sourceFormat == .tgs || sourceFormat == .json {
-            return MediaFormat.requiredTool(from: sourceFormat, to: targetFormat)
-        }
-        return preset?.requiredTool ?? MediaFormat.requiredTool(from: sourceFormat, to: targetFormat)
-    }
-
     func cancelActiveConversion(progress: ProgressPanel? = nil) {
         guard phase.isActive else { return }
         activeProcess?.terminate()
@@ -189,6 +178,10 @@ final class MediaConversionService {
         options: MediaConversionOptions,
         panel: ProgressPanel
     ) async throws {
+        if sourceFormat.isVideo, targetFormat == .gif, let preset, preset.supergifRate != nil {
+            try await runVideoGIF(source: source, target: target, format: sourceFormat, preset: preset, options: options, panel: panel)
+            return
+        }
         switch tool {
             case .gifski:
                 try await runGifskiConvert(
@@ -258,7 +251,7 @@ final class MediaConversionService {
 
     // MARK: - FFmpeg
 
-    private func runFFmpeg(
+    func runFFmpeg(
         source: URL,
         target: URL,
         sourceFormat: MediaFormat,

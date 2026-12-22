@@ -38,6 +38,7 @@ enum AboutDependencyCatalog {
         AboutDependency(name: "unar", description: "Optional RAR and legacy archive extraction", url: "https://theunarchiver.com/command-line", license: "LGPL-2.1+"),
         AboutDependency(name: "sshpass", description: "Optional password authentication helper", url: "https://sourceforge.net/projects/sshpass/", license: "GPL-2.0"),
         AboutDependency(name: "FFmpeg & ffprobe", description: "Optional media conversion and inspection", url: "https://ffmpeg.org/legal.html", license: "GPL/LGPL"),
+        AboutDependency(name: "Supergif", description: "Optional short video GIF encoder", url: "https://github.com/jordanful/supergif", license: "External CLI • license unspecified"),
         AboutDependency(name: "gifski", description: "Optional high-quality GIF encoder", url: "https://gif.ski", license: "AGPL-3.0"),
         AboutDependency(name: "cwebp", description: "Optional WebP sticker encoder", url: "https://developers.google.com/speed/webp", license: "BSD-3-Clause"),
         AboutDependency(name: "KDiff3 & external diff tools", description: "Optional file and directory comparison", url: "https://apps.kde.org/kdiff3/", license: "Various")

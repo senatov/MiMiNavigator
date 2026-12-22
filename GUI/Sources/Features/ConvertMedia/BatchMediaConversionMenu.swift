@@ -36,7 +36,8 @@ struct BatchMediaConversionMenu: View {
         var seen = Set<MediaFormat>([format])
         return MediaConversionPreset.presets(for: format).filter { preset in
             let target = preset.targetFormat
-            guard target != .bmp, target != .gif, target != .png || format.isImage else { return false }
+            if target == .gif { return preset == .gifAutomatic && format.isVideo }
+            guard target != .bmp, target != .png || format.isImage else { return false }
             return seen.insert(target).inserted
         }
     }

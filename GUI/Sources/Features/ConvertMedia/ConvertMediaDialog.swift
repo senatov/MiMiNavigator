@@ -85,6 +85,7 @@ struct ConvertMediaDialog: View {
     }
 
     var toolInfo: String {
+        if let status = targetPreset.supergifStatus { return status }
         guard let sourceFormat else { return "" }
         if sourceFormat.isImage && targetPreset.targetFormat == .webp {
             return WebPEncoder.path == nil ? "ImageIO + cwebp ❌ not installed" : "ImageIO + cwebp ✅"

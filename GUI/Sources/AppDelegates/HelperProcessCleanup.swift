@@ -9,7 +9,7 @@ enum HelperProcessCleanup {
         "git", "xcode-select", "find", "mdfind", "lsof", "tmutil", "curl", "arp", "ping",
         "mount", "mount_smbfs", "umount", "diskutil", "smbutil", "gzip", "zip", "unzip",
         "tar", "bsdtar", "ditto", "rar", "unrar", "7z", "7zz", "7za", "7zzs", "ffmpeg",
-        "ffprobe", "gifski", "cwebp", "img2webp", "mimi-rlottie-render", "hdiutil", "codesign", "spctl",
+        "ffprobe", "supergif", "supergif-encoder", "gifski", "cwebp", "img2webp", "mimi-rlottie-render", "hdiutil", "codesign", "spctl",
     ]
 
     // MARK: - Direct Child Identity

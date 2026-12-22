@@ -221,6 +221,7 @@ final class MediaInfoPanel: NSObject, ObservableObject {
     }
 
     var toolInfo: String {
+        if let status = targetPreset.supergifStatus { return status }
         guard let sourceFormat else { return "" }
         let tool = sourceFormat == .tgs || sourceFormat == .json
             ? MediaFormat.requiredTool(from: sourceFormat, to: targetPreset.targetFormat)

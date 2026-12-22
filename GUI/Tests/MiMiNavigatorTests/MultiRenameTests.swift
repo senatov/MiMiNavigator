@@ -1,6 +1,8 @@
 // MultiRenameTests.swift
 // MiMiNavigatorTests
 
+import ExternalToolsKit
+import ImageIO
 import FileModelKit
 import Foundation
 import SQLite3
@@ -374,5 +376,25 @@ private extension JunkScanDatabase {
     func storagePath() -> String? {
         guard let database, let path = sqlite3_db_filename(database, "main") else { return nil }
         return String(cString: path)
+    }
+}
+
+// MARK: - Supergif integration
+@MainActor
+final class SupergifTests: XCTestCase {
+    // MARK: - Video presets and real clip encoding
+    func testTrimmedVideo() async throws {
+        XCTAssertEqual(MediaConversionPreset.defaultPreset(for: .mp4, target: .gif), .gifAutomatic)
+        XCTAssertEqual(MediaConversionPreset.presets(for: .mov).compactMap(\.supergifRate), ["1", "0.5", "1", "2.5"])
+        guard ExternalToolCatalog.supergif.isInstalled else { throw XCTSkip("Supergif unavailable") }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("test input.mp4"), target = directory.appendingPathComponent("test output.gif")
+        let args = ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=20", "-t", "2", "-c:v", "mpeg4", source.path]
+        try await MediaConversionService.shared.runProcess(executablePath: ConversionTool.ffmpegPath, arguments: args, panel: .shared)
+        try await MediaConversionService.shared.runVideoGIF(source: source, target: target, format: .mp4, preset: .gifSupergifBalanced,
+            options: MediaConversionOptions(clipStartSeconds: 0.5, clipDurationSeconds: 1), panel: .shared)
+        XCTAssertEqual(CGImageSourceGetCount(try XCTUnwrap(CGImageSourceCreateWithURL(target as CFURL, nil))), 20)
     }
 }
