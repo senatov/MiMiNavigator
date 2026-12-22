@@ -4,9 +4,7 @@ import SwiftUI
 import CoreGraphics
 import ImageIO
 import XCTest
-
 @testable import MiMiNavigator
-
 // MARK: - Thumbnail Image Loader Tests
 @MainActor
 final class ThumbnailImageLoaderTests: XCTestCase {
@@ -28,7 +26,6 @@ final class ThumbnailImageLoaderTests: XCTestCase {
         XCTAssertGreaterThan(thumbnail.size.width, thumbnail.size.height)
     }
 }
-
 // MARK: - Context Menu Icon Tests
 @MainActor
 final class ContextMenuIconTests: XCTestCase {
@@ -41,7 +38,6 @@ final class ContextMenuIconTests: XCTestCase {
             XCTAssertFalse(ContextMenuIcon.image(name).isTemplate, name)
         }
     }
-
     // MARK: - Quick actions
     func testQuickActionSymbolsKeepTheirOwnArtwork() {
         for name in ["scissors", "doc.on.doc", "clipboard", "pencil", "square.and.arrow.up", "trash", "wrench", "arrowshape.turn.up.right"] {
@@ -51,7 +47,6 @@ final class ContextMenuIconTests: XCTestCase {
             XCTAssertFalse(quick === ContextMenuIcon.image(name))
         }
     }
-
     // MARK: - Color separation in both appearances
     func testActionColorsSurviveDrawing() throws {
         for mode in [NSAppearance.Name.aqua, .darkAqua] {
@@ -70,7 +65,6 @@ final class ContextMenuIconTests: XCTestCase {
             }
         }
     }
-
     // MARK: - Sample an opaque pixel
     private func sampledColor(of symbol: String) -> NSColor? {
         guard let data = ContextMenuIcon.image(symbol).tiffRepresentation,
@@ -84,7 +78,6 @@ final class ContextMenuIconTests: XCTestCase {
         }
         return nil
     }
-
     // MARK: - Native menu conversion
     func testNestedMenusAndTabCommandsKeepOriginalImages() throws {
         var duplicated = false
@@ -120,10 +113,33 @@ final class ContextMenuIconTests: XCTestCase {
         XCTAssertTrue(duplicated)
     }
 }
-
 // MARK: - Panel resource lifetime
 @MainActor
 final class PanelResourceLifetimeTests: XCTestCase {
+    // MARK: - Supersede a blocked GPS scan during repeated panel refreshes
+    @MainActor
+    func testGeoTagScanCancellation() async throws {
+        let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let scans = PanelGeoTagScans { _ in
+            started.signal()
+            _ = release.wait(timeout: .now() + 3)
+            return true
+        }
+        let url = URL(fileURLWithPath: #filePath)
+        let file = PanelGeoTagScans.Candidate(path: url.path, url: url, modified: nil)
+        for _ in 0..<12 {
+            scans.replace([file, file], side: .left, directory: "old") { _ in XCTFail("Stale GPS result") }
+        }
+        XCTAssertEqual(started.wait(timeout: .now() + 2), .success)
+        var result: Set<String> = []
+        scans.replace([file], side: .right, directory: "new") { result = $0 }
+        XCTAssertEqual(started.wait(timeout: .now() + 0.1), .timedOut)
+        scans.replace([], side: .left, directory: "empty") { _ in XCTFail("Empty scan") }
+        release.signal()
+        release.signal()
+        for _ in 0..<200 where result.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(result, [url.path])
+    }
     // MARK: - Non-owning scroll references
     func testScrollReferencesDoNotKeepDetachedViewAlive() {
         var reference = PanelScrollReference()
@@ -138,7 +154,6 @@ final class PanelResourceLifetimeTests: XCTestCase {
         XCTAssertNil(reference.view)
         XCTAssertNil(overlay.scrollView)
     }
-
     // MARK: - Detached drag snapshot
     func testDismantledOverlayReleasesDirectorySnapshot() {
         let view = DragNSView(appState: AppState())
@@ -154,7 +169,6 @@ final class PanelResourceLifetimeTests: XCTestCase {
         XCTAssertNil(retained)
         XCTAssertTrue(view.currentRows().isEmpty)
     }
-
     // MARK: - Pipe teardown
     func testFinalReadClosesPipeAndIgnoresQueuedReads() throws {
         let pipe = Pipe()
@@ -172,7 +186,6 @@ final class PanelResourceLifetimeTests: XCTestCase {
         XCTAssertEqual(output.read(reader), "")
         XCTAssertEqual(output.snapshot().bytes, 4)
     }
-
     // MARK: - Process completion and failure
     func testConversionProcessReleasesActiveTask() async throws {
         let service = MediaConversionService.shared
@@ -190,7 +203,6 @@ final class PanelResourceLifetimeTests: XCTestCase {
         }
     }
 }
-
 // MARK: - Thumbnail menu lifetime
 extension PanelResourceLifetimeTests {
     // MARK: - Menu must not retain unrelated directory entries
@@ -221,7 +233,6 @@ extension PanelResourceLifetimeTests {
         withExtendedLifetime(menu) { XCTAssertNil(offscreen) }
     }
 }
-
 // MARK: - Live table refresh
 extension PanelResourceLifetimeTests {
     // MARK: - Native scrolling survives directory edits
@@ -252,7 +263,6 @@ extension PanelResourceLifetimeTests {
         XCTAssertTrue(overlay.currentRows().contains { $0.id == files[1].id })
     }
 }
-
 // MARK: - New tab tests
 @MainActor
 final class NewTabTests: XCTestCase {
@@ -273,7 +283,6 @@ final class NewTabTests: XCTestCase {
             XCTAssertEqual(manager.tabs.first?.viewMode, .thumbnail)
         }
     }
-
     // MARK: - Explicit destinations retain their own behavior
     func testConfiguredAndExplicitTabs() throws {
         let suite = UUID().uuidString
@@ -294,7 +303,6 @@ final class NewTabTests: XCTestCase {
         XCTAssertEqual(manager.addTab(url: target)?.url, target)
         XCTAssertTrue(manager.activeTabNeedsDirectoryMode)
     }
-
     // MARK: - Capacity failures must not reuse the active tab
     func testFullPanelRejectsAllNewTabs() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -313,7 +321,6 @@ final class NewTabTests: XCTestCase {
         XCTAssertEqual(manager.activeTabID, active)
         XCTAssertNil(manager.activeTab.archiveURL)
     }
-
     // MARK: - Start menu navigation
     func testStartMenuFollowsActiveTab() async throws {
         let previous = AppStateProvider.shared
@@ -335,7 +342,6 @@ final class NewTabTests: XCTestCase {
             XCTAssertEqual(state.url(for: .left).path, destination.path)
         }
     }
-
     // MARK: - Settings persistence
     func testNewTabPickersInSettings() async throws {
         let suite = UUID().uuidString
@@ -356,7 +362,6 @@ final class NewTabTests: XCTestCase {
         XCTAssertTrue(preferences.useCurrentFolder)
         XCTAssertEqual(preferences.viewMode, .tree)
     }
-
     // MARK: - Tab bar action
     func testPlusButtonOpensConfiguredTabOnItsOwnPanel() async throws {
         let state = AppState()
@@ -380,7 +385,6 @@ final class NewTabTests: XCTestCase {
         XCTAssertEqual(manager.activeTab.url.path, expected.path)
         XCTAssertEqual(state.url(for: .right).path, expected.path)
     }
-
     // MARK: - Click a visible control
     private func click(_ window: NSWindow, at point: NSPoint) throws {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {

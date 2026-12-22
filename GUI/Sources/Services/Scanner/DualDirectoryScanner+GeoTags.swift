@@ -15,28 +15,25 @@ extension DualDirectoryScanner {
     // MARK: - Geo-tag scan scheduling
     @MainActor
     func scheduleGeoTagScan(_ files: [CustomFile], for side: FavPanelSide, path: String) {
-        let filesToScan = files.filter { file in
-            guard !ParentDirectoryEntry.isParentEntry(file), !appState.geoTaggedPaths.contains(file.pathStr) else { return false }
-            return !file.isDirectory && GeoTagScanner.isGeoCapable(file.fileExtension)
+        let candidates = files.compactMap { file -> PanelGeoTagScans.Candidate? in
+            guard !file.isDirectory, !ParentDirectoryEntry.isParentEntry(file),
+                  !appState.geoTaggedPaths.contains(file.pathStr),
+                  GeoTagScanner.isGeoCapable(file.fileExtension) else { return nil }
+            return .init(path: file.pathStr, url: file.urlValue, modified: file.modifiedDate)
         }
-        guard !filesToScan.isEmpty else { return }
-        log.debug("[GeoTag] scheduling scan side=\(side) files=\(filesToScan.count)")
-        Task.detached(priority: .utility) {
-            let taggedPaths = GeoTagScanner.detectGeoTaggedPaths(filesToScan)
-            let scannedPaths = Set(filesToScan.map(\.pathStr))
-            await self.applyGeoTaggedPaths(taggedPaths, scannedPaths: scannedPaths, for: side, path: path)
+        appState.geoTagScans.replace(candidates, side: side, directory: path) { [weak self] tagged in
+            self?.applyGeoTaggedPaths(tagged, for: side, path: path)
         }
     }
 
     // MARK: - Geo-tag scan result publishing
     @MainActor
-    func applyGeoTaggedPaths(_ taggedPaths: Set<String>, scannedPaths: Set<String>, for side: FavPanelSide, path: String) {
+    func applyGeoTaggedPaths(_ taggedPaths: Set<String>, for side: FavPanelSide, path: String) {
         guard appState.path(for: side) == path else { return }
         let before = appState.geoTaggedPaths
-        appState.geoTaggedPaths.subtract(scannedPaths)
         appState.geoTaggedPaths.formUnion(taggedPaths)
-        guard appState.geoTaggedPaths != before else { return }
         GeoTagScanner.applyGeoTags(taggedPaths, to: displayedFilesBinding(for: side))
+        guard appState.geoTaggedPaths != before else { return }
         log.debug("[GeoTag] applied \(taggedPaths.count) geotags side=\(side)")
         appState.bumpFilesVersion(for: side)
         log.debug("[GeoTag] bumped filesVersion side=\(side)")

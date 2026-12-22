@@ -32,6 +32,7 @@ final class AppState {
     var rightFilesVersion: Int { rightPanel.filesVersion }
 
     // MARK: - Geo-tagged files cache
+    @ObservationIgnored let geoTagScans = PanelGeoTagScans()
     var geoTaggedPaths: Set<String> = []
 
     // MARK: - Geo-tagged file check
