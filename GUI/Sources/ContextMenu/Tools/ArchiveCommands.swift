@@ -12,7 +12,8 @@ struct ArchiveCommands: View {
     @Environment(AppState.self) private var state
     let files: [CustomFile]
     let panel: FavPanelSide
-    let directory: URL
+    let location: MenuLocation
+    private var directory: URL { location.source }
     var body: some View {
         ArchiveCreationMenu(files: files, panel: panel)
         if files.allSatisfy({ !$0.isDirectory && ArchiveFormatDetector.detect(url: $0.urlValue) != nil }) {
@@ -20,9 +21,8 @@ struct ArchiveCommands: View {
                 Button("Extract Smartly") { extract(.smart, directory) }
                 Button("Extract Here") { extract(.here, directory) }
                 Button(files.count == 1 ? "Extract to “\(Self.stem(files[0].urlValue))/”" : "Extract Each to Its Own Folder") { extract(.separate, directory) }
-                let other: FavPanelSide = panel == .left ? .right : .left
-                if !state.isRemotePanel(other), !state.archiveState(for: other).isInsideArchive, state.url(for: other).isFileURL {
-                    Button("Extract to Other Panel") { extract(.smart, state.url(for: other)) }
+                if let target = location.destination, target.isFileURL, !AppState.isRemotePath(target) {
+                    Button("Extract to Other Panel") { extract(.smart, target) }
                 }
                 Button("Extract to…") {
                     if let target = FileTools.choose(directory) { extract(.smart, target) }

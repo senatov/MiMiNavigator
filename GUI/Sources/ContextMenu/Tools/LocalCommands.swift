@@ -6,7 +6,9 @@ struct LocalCommands: View {
     @Environment(AppState.self) private var state
     let files: [CustomFile]
     let panel: FavPanelSide
-    let directory: URL
+    let location: MenuLocation
+    let folders: [URL]
+    private var directory: URL { location.source }
     var body: some View {
         let urls = files.map(\.urlValue)
         let first = files[0]
@@ -16,7 +18,7 @@ struct LocalCommands: View {
             }.disabled(!state.tabManager(for: panel).canAddTab)
         }
         ForEach([false, true], id: \.self) { move in
-            TransferMenu(files: files, panel: panel, directory: directory, move: move)
+            TransferMenu(files: files, panel: panel, location: location, folders: folders, move: move)
         }
         if FileShelf.shared.urls.isEmpty {
             Button(contextTitle: "Add to Shelf", systemImage: "tray.and.arrow.down") { FileShelf.shared.add(urls) }
@@ -43,12 +45,14 @@ struct TransferMenu: View {
     @Environment(AppState.self) private var state
     let files: [CustomFile]
     let panel: FavPanelSide
-    let directory: URL
+    let location: MenuLocation
+    let folders: [URL]
+    private var directory: URL { location.source }
     let move: Bool
     var body: some View {
         Menu(contextTitle: move ? "Move To" : "Copy To", systemImage: move ? "arrowshape.turn.up.right" : "doc.on.doc") {
             let other: FavPanelSide = panel == .left ? .right : .left
-            if let target = state.pathURL(for: other), !state.archiveState(for: other).isInsideArchive,
+            if let target = location.destination,
                target.standardized != directory.standardized, !move || target.scheme != "s3" {
                 let folder = target.lastPathComponent.isEmpty ? "/" : target.lastPathComponent
                 Button(contextTitle: "Other Panel \(panel == .left ? "→" : "←") \(folder)", systemImage: "rectangle.split.2x1") {
@@ -82,10 +86,8 @@ struct TransferMenu: View {
                 }
             }
             Divider()
-            let excluded = Set(files.map(\.id))
-            let targets = state.displayedFiles(for: panel).lazy.filter { $0.isDirectory && !$0.isParentEntry && !excluded.contains($0.id) }.prefix(20)
-            ForEach(Array(targets), id: \.id) { folder in
-                Button(contextTitle: folder.nameStr, systemImage: "folder") { transfer(folder.urlValue) }
+            ForEach(folders, id: \.self) { folder in
+                Button(contextTitle: folder.lastPathComponent, systemImage: "folder") { transfer(folder) }
             }
         }
     }

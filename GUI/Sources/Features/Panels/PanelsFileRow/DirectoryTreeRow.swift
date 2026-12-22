@@ -54,9 +54,7 @@ struct DirectoryTreeRow: View {
         .frame(height: FilePanelStyle.rowHeight)
         .background(rowBackground)
         .contentShape(Rectangle())
-        .contextMenu {
-            FileItemContextMenu(file: file, panelSide: panelSide)
-        }
+        .fileItemMenu(file: file, panel: panelSide)
         .modifier(dropModifier)
         .onDrag {
             dragDropManager.startDrag(files: [file], from: panelSide, appState: appState, fromTree: true)

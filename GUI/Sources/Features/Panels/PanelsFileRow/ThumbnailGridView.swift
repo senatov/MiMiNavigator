@@ -225,9 +225,7 @@ private struct ThumbnailCellView: View {
         .onTapGesture(count: 2) { [weak file, onDoubleClick] in
             if let file { onDoubleClick(file) }
         }
-        .contextMenu { [weak file, panelSide] in
-            if let file { FileItemContextMenu(file: file, panelSide: panelSide, showsPhotoMetadataAction: true) }
-        }
+        .fileItemMenu(file: file, panel: panelSide)
         .task(id: ThumbnailLoadID(revision: revision, width: Int(cellSize.rounded()), scale: displayScale)) {
             await loadThumbnail(for: revision)
         }

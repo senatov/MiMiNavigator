@@ -12,17 +12,59 @@ import SwiftUI
 @MainActor
 struct FileItemContextMenu: View {
     @Environment(AppState.self) private var appState
-    @AppStorage("menu.quickBar") private var quickBar = true
     let file: CustomFile
     let panelSide: FavPanelSide
-    var showsPhotoMetadataAction = true
+
+    // MARK: - Accessibility and keyboard fallback
+    var body: some View {
+        FileMenuContent(file: file, panelSide: panelSide, state: appState)
+    }
+}
+
+// MARK: - Menu Location
+struct MenuLocation {
+    let source: URL
+    let destination: URL?
+    let inArchive: Bool
+    let local: Bool
+
+    // MARK: - Capture panel paths
+    @MainActor init(state: AppState, panel: FavPanelSide) {
+        let other: FavPanelSide = panel == .left ? .right : .left
+        source = state.url(for: panel)
+        destination = state.archiveState(for: other).isInsideArchive ? nil : state.pathURL(for: other)
+        inArchive = state.archiveState(for: panel).isInsideArchive
+        local = source.isFileURL && !AppState.isRemotePath(source) && !inArchive
+    }
+}
+
+// MARK: - Stable menu content
+// PanelState is a value type. Ignore unrelated panel writes while AppKit tracks nested menus.
+struct FileMenuContent: View {
+    @Environment(AppState.self) private var appState
+    let file: CustomFile
+    let panelSide: FavPanelSide
+    let files: [CustomFile]
+    let location: MenuLocation
+    let folders: [URL]
+    let quickBar: Bool
+
+    // MARK: - Capture action inputs once per opening
+    init(file: CustomFile, panelSide: FavPanelSide, state: AppState) {
+        self.file = file
+        self.panelSide = panelSide
+        files = state.filesForContextAction(clicked: file, on: panelSide)
+        location = MenuLocation(state: state, panel: panelSide)
+        quickBar = UserDefaults.standard.object(forKey: "menu.quickBar") as? Bool ?? true
+        let excluded = Set(files.map(\.id))
+        folders = location.local ? state.displayedFiles(for: panelSide).lazy
+            .filter { $0.isDirectory && !$0.isParentEntry && !excluded.contains($0.id) }
+            .prefix(20).map(\.urlValue) : []
+    }
 
     // MARK: - Body
-    @ViewBuilder
     var body: some View {
-        let files = appState.filesForContextAction(clicked: file, on: panelSide)
-        let localSelection = !file.isParentEntry && !files.isEmpty && appState.url(for: panelSide).isFileURL
-            && !appState.isRemotePanel(panelSide) && !appState.archiveState(for: panelSide).isInsideArchive
+        let localSelection = location.local && !file.isParentEntry && !files.isEmpty
             && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
         let compact = quickBar && localSelection
         if compact {
@@ -34,7 +76,7 @@ struct FileItemContextMenu: View {
             Divider()
         }
         if !compact && !file.isParentEntry {
-            PanelItemCommands(files: files, clicked: file, panel: panelSide)
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders)
             Divider()
         }
         if files.count > 1 {
@@ -60,16 +102,16 @@ struct FileItemContextMenu: View {
         }
         if compact {
             Divider()
-            PanelItemCommands(files: files, clicked: file, panel: panelSide, compact: true)
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders, compact: true)
         }
         if localSelection {
-            ArchiveCommands(files: files, panel: panelSide, directory: appState.url(for: panelSide))
+            ArchiveCommands(files: files, panel: panelSide, location: location)
         } else if !file.isParentEntry && !files.isEmpty {
             Button(contextTitle: "Create Archive…", systemImage: "archivebox") {
                 CntMenuCoord.shared.presentCompressDialog(for: files, panel: panelSide, appState: appState)
             }
         }
-        if showsPhotoMetadataAction && !appState.archiveState(for: panelSide).isInsideArchive && files.contains(where: PhotoMetadataUpdate.supports) {
+        if !location.inArchive && files.contains(where: PhotoMetadataUpdate.supports) {
             Button(contextTitle: "Apply Photo Metadata", systemImage: "calendar.badge.clock") {
                 PhotoMetadataUpdate.shared.apply(to: files, on: panelSide, appState: appState)
             }

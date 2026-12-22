@@ -8,14 +8,15 @@ struct PanelItemCommands: View {
     let files: [CustomFile]
     let clicked: CustomFile
     let panel: FavPanelSide
+    let location: MenuLocation
+    let folders: [URL]
     var compact = false
     private var other: FavPanelSide { panel == .left ? .right : .left }
 
     var body: some View {
-        let source = state.url(for: panel)
-        let local = source.isFileURL && !state.isRemotePanel(panel) && !state.archiveState(for: panel).isInsideArchive
-        if !local, let destination = state.pathURL(for: other), !state.archiveState(for: other).isInsideArchive,
-           !state.archiveState(for: panel).isInsideArchive, source.standardized != destination.standardized {
+        let source = location.source
+        let local = location.local
+        if !local, let destination = location.destination, !location.inArchive, source.standardized != destination.standardized {
             let direction = panel == .left ? "→" : "←"
             let folder = destination.lastPathComponent.isEmpty ? "/" : destination.lastPathComponent
             let suffix = "to \(direction) \(folder)"
@@ -52,7 +53,7 @@ struct PanelItemCommands: View {
             }
         }
         if local && !files.isEmpty && files.allSatisfy({ !$0.isParentEntry && $0.urlValue.isFileURL }) {
-            LocalCommands(files: files, panel: panel, directory: source)
+            LocalCommands(files: files, panel: panel, location: location, folders: folders)
         }
         Menu(contextTitle: "Copy Name or Path", systemImage: "doc.on.clipboard") {
             Button(contextTitle: "Name", systemImage: "textformat") { copy { $0.lastPathComponent } }

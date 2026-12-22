@@ -16,6 +16,7 @@ struct FileRowGitStatusBadge: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { openPreferredClient() }
             .contextMenu { gitClientMenu(repository: repositoryRoot) }
+            .anchorPreference(key: FileMenuExclusion.self, value: .bounds) { $0 }
     }
 
     // MARK: - Open Preferred Git Client

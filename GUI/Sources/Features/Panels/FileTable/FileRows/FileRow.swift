@@ -272,9 +272,7 @@ struct FileRow: View, Equatable {
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { handleDoubleClick() }
             .animation(nil, value: isSelected)
-            .contextMenu {
-                FileItemContextMenu(file: file, panelSide: panelSide)
-            }
+            .fileItemMenu(file: file, panel: panelSide)
             .modifier(
                 DropTargetModifier(
                     isValidTarget: isValidDropTarget,
