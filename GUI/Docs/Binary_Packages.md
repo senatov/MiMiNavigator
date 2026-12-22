@@ -1,27 +1,16 @@
 # Binary MiMiKits distribution
 
-## Status
+## Supported builds
 
-MiMiNavigator [v0.9.3.3](https://github.com/senatov/MiMiNavigator/tree/v0.9.3.3) uses eleven static Apple silicon XCFrameworks built with
-Swift 6.4.4 from MiMiKits revision `24ceab17f9521dde19c188530bf797ef3d380f63`.
-The [binary release](https://github.com/senatov/MiMiNavigator/releases/tag/kits-2b95bcf6e1432039)
-includes the archives, build metadata and redistribution license. On December 16,
-2026, all eleven archives downloaded anonymously and matched the SHA-256 checksums
-in the public SwiftPM manifests. The release resolver also completed in a fresh
-checkout without the private sources. Both revision files pointed to that commit in v0.9.3.3.
+Current app and kit builds target macOS 27 or later on Apple silicon (arm64),
+with Xcode 27 and Swift 6.4. The eleven public static XCFrameworks are
+checksum-pinned in the SwiftPM manifests. Use the archive URLs and build metadata
+for the exact checkout; do not assume an old release's revision remains current.
 
-Current builds require macOS 27 or later and Xcode 27 with Swift 6.4.
 [v0.9.1.2](https://github.com/senatov/MiMiNavigator/releases/tag/v0.9.1.2)
-remains the last macOS 26 release. Its wrappers use `kits-3f53511a20cf81ff`
-from MiMiKits revision `d43e581`.
-
-The first artifact set targeted Apple Silicon (arm64), macOS 26 or newer for both
-the libraries and the application. It was built with Xcode 27 beta
-(27A5252f), Swift 6.4. Earlier Xcode versions are not verified. Build future public
-artifacts with the oldest supported compiler and test that compiler explicitly.
-SwiftyBeaver 2.1.1 and GRDB 7.11.1 remain source dependencies, pinned exactly: they
-are not compiled into each MiMiKits archive. Their binary compatibility across
-compiler versions is not guaranteed by the private modules' library evolution mode.
+is the last macOS 26-compatible app release. Earlier compilers and other
+architectures are not verified. SwiftyBeaver and GRDB are pinned source
+dependencies, not copied into every kit archive.
 
 ## Selecting kits for a build
 

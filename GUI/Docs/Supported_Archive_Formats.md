@@ -1,9 +1,5 @@
 # Supported Archive Formats
 
-## Updated 22.12.2026
-
----
-
 ## Format Categories
 
 ### Standard Archives (native macOS tools)
@@ -16,10 +12,10 @@
 | `.tar.bz2` / `.tbz` / `.tbz2` | ✅ tar -j | ✅ tar -j |
 | `.tar.xz` / `.txz` | ✅ tar -J | ✅ tar -J |
 | `.tar.lzma` / `.tlz` | ✅ tar (auto) | ✅ tar (auto) |
-| `.gz` / `.gzip` | ✅ tar -z | ✅ tar -z |
-| `.bz2` / `.bzip2` | ✅ tar -j | ✅ tar -j |
-| `.xz` | ✅ tar -J | ✅ tar -J |
-| `.lzma` | ✅ tar (auto) | ✅ tar (auto) |
+| `.gz` / `.gzip` | ✅ | Single-file creation |
+| `.bz2` / `.bzip2` | ✅ | Single-file creation |
+| `.xz` | ✅ | Single-file creation |
+| `.lzma` | ✅ | Single-file creation |
 | `.Z` | ✅ tar -Z | ✅ tar -Z |
 
 ### Modern compression
@@ -47,22 +43,22 @@ Open **Settings → External Tools → Set Up Tools** to install the missing fil
 
 ZIP and TAR work without Homebrew. For additional formats, open **Settings → External Tools**. On a shared Mac, the Homebrew owner can run `brew install sevenzip unar` from their account. Choose **Check Tools** in your account afterward. MiMiNavigator does not request the owner's password.
 
-### Other Formats (via 7z — `brew install sevenzip`)
-| Extension | Description | Extract | Repack |
-|-----------|-------------|---------|--------|
-| `.cab` | Windows Cabinet | ✅ 7z | ✅ 7z |
-| `.arj` | ARJ archive | ✅ 7z | ✅ 7z |
-| `.lha` / `.lzh` | LHA/LZH | ✅ 7z | ✅ 7z |
-| `.ace` / `.sit` / `.sitx` | Legacy | ✅ 7z | ✅ 7z |
-| `.rpm` / `.deb` | Linux packages | ✅ 7z | ✅ 7z |
-| `.cpio` / `.xar` | CPIO / XAR | ✅ 7z | ✅ 7z |
-| `.wim` / `.swm` | Windows Imaging | ✅ 7z | ✅ 7z |
-| `.squashfs` / `.cramfs` | Filesystem images | ✅ 7z | ✅ 7z |
-| `.dmg` / `.pkg` | macOS packages | ✅ 7z | ✅ 7z |
-| `.jar` / `.war` / `.ear` / `.aar` / `.apk` | Java/Android (ZIP-based) | ✅ 7z | ✅ 7z |
-| `.iso` / `.img` / `.vhd` / `.vmdk` | Disk images | ✅ 7z | ✅ 7z |
+### Additional read/extract formats (via 7-Zip)
 
----
+These formats can be inspected or extracted when an installed 7-Zip build supports
+them. Do not assume a reader can create or repack the same format.
+
+| Extensions | Format family |
+|------------|---------------|
+| `.cab`, `.arj`, `.lha`, `.lzh`, `.ace`, `.sit`, `.sitx` | Legacy archives |
+| `.rpm`, `.deb`, `.cpio`, `.xar` | Software packages |
+| `.wim`, `.swm`, `.squashfs`, `.cramfs` | System and filesystem images |
+| `.dmg`, `.pkg`, `.iso`, `.img`, `.vhd`, `.vmdk` | Disk images and installers |
+| `.jar`, `.war`, `.ear`, `.aar`, `.apk` | Application packages |
+
+Installer, disk-image and application-package formats open in their normal system
+handler by default; extract them through the context menu. For write operations
+choose a supported creation format such as ZIP, TAR or 7z.
 
 ## Dependencies
 
@@ -85,4 +81,10 @@ ZIP and TAR work without Homebrew. For additional formats, open **Settings → E
 4. ARC and ZOO use `unar`. MiMiNavigator offers to install it when opening one of these archives without the tool.
 5. Other formats use 7-Zip.
 
-RAR creation appears in the Pack dialog when the `rar` executable is installed in `/opt/homebrew/bin` or `/usr/local/bin`. The Homebrew `rar` cask is disabled.
+RAR creation appears in the Pack dialog when the official `rar` executable is available in
+`~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`. Download it independently from
+[RARLAB](https://www.rarlab.com/download.htm); it is not included in the app or
+its DMG. For a per-user installation, place the executable in `~/.local/bin`
+and select **Re-check** in External Tools. Do not copy it to `/usr/bin`.
+RAR requires its own [license](https://www.rarlab.com/license.htm). RAR extraction
+does not require the writer; an installed unrar, unar or 7-Zip can read it.

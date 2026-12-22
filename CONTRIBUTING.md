@@ -57,7 +57,7 @@ xcodebuild -scheme MiMiNavigator \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-Build logs are automatically saved to `build-logs/` directory.
+The Debug build script prints its build log path (normally `/tmp/mimi_build.log`).
 
 ### Google Drive OAuth Config
 
@@ -85,7 +85,7 @@ We use several tools to maintain high code quality. All checks run automatically
 
 Enforces Swift style and conventions:
 
-```bash
+```zsh
 # Check for issues
 swiftlint lint
 
@@ -102,7 +102,7 @@ Configuration: `.swiftlint.yml`
 
 Automatic code formatting:
 
-```bash
+```zsh
 # Check formatting
 swift-format lint --recursive Gui/Sources
 
@@ -116,7 +116,7 @@ Configuration: `.swift-format`
 
 Detects unused code:
 
-```bash
+```zsh
 # Scan for unused code
 periphery scan --config .periphery.yml
 
@@ -212,7 +212,7 @@ Improves concurrency and reduces main thread blocking.
 1. **Fork** the repository
 
 2. **Create a feature branch**
-   ```bash
+   ```zsh
    git checkout -b feat/amazing-feature
    # or
    git checkout -b fix/critical-bug
@@ -224,20 +224,20 @@ Improves concurrency and reduces main thread blocking.
    - Update documentation
 
 4. **Run quality checks**
-   ```bash
+   ```zsh
    swiftlint lint --strict
    swift-format lint --recursive Gui/Sources
    periphery scan --config .periphery.yml
    ```
 
 5. **Commit your changes**
-   ```bash
+   ```zsh
    git add .
    git commit -m "feat(scope): description"
    ```
 
 6. **Push to your fork**
-   ```bash
+   ```zsh
    git push origin feat/amazing-feature
    ```
 
@@ -326,7 +326,7 @@ func scanDirectory(at path: URL) async throws -> [FileEntry] {
 
 ### Running Tests
 
-```bash
+```zsh
 # Run all tests
 xcodebuild test \
   -project MiMiNavigator.xcodeproj \

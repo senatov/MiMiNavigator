@@ -7,6 +7,19 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.3.4] - 2026-12-22
+
+### Changed
+
+- Distinguish archive and rare file-format artwork. Use registered document icons when available and format-labelled fallbacks otherwise.
+- Consolidate icon selection for file panels, thumbnails, search, preview and drag images. Preserve encrypted-archive and disk-image artwork.
+- Refresh the README, archive support guide and binary-package build instructions.
+
+### Included from the v0.9.3.3 rebuild
+
+- Optional external-tools setup, configurable text/hex editors, Supergif video conversion and updated archive format support.
+- Fix context submenus during refresh and improve cache, sorting, update and runtime diagnostic behavior.
+
 ## [0.9.3.3] - 2026-12-20
 
 ### Changed

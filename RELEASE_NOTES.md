@@ -1,3 +1,21 @@
+# MiMiNavigator v0.9.3.4
+
+Distinct file-format icons and a consistent file browser, including the recent improvements from the rebuilt v0.9.3.3. Requires macOS 27 or later on Apple silicon.
+
+## Changed
+
+- Prefer registered macOS document artwork and use format-labelled fallbacks for archives and rare types. Search, thumbnails, preview and drag images use the shared resolver.
+- Streamline the README and archive/build guides; remove stale package revisions and distinguish supported archive creation from extraction.
+
+## Also included in recent builds
+
+- Optional external-tool setup on first launch, with a choice to skip. RAR creation uses an independently installed official executable; ZIP and TAR need no Homebrew.
+- Open With text and hex inspection, favorite editors and per-mode options.
+- Automatic short-video GIF conversion with Supergif, gifski and FFmpeg; refreshed archive tools including LZO.
+- Keep file context submenus open during panel refreshes; reduce cache and metadata overhead, improve update and diagnostic handling.
+
+---
+
 # MiMiNavigator v0.9.3.3
 
 Start browsing immediately, even on a shared Mac without administrator rights. Requires macOS 27 or later on Apple silicon.
@@ -13,6 +31,8 @@ Start browsing immediately, even on a shared Mac without administrator rights. R
 - Returning to MiMiNavigator no longer switches System Settings to a different privacy pane.
 - The updater and menu diagnostics use account-specific logs. Temporary cleanup skips files owned by other users. If you cannot update a shared copy, install the app in your own `~/Applications` folder.
 - Tool checks now read output while commands run, preventing stalls on large responses.
+
+---
 
 # MiMiNavigator v0.9.3.0
 
@@ -35,6 +55,8 @@ Right-click a file to collect it on the Shelf, edit its attributes or see which 
 - Programs Using This File opens directly in a single sheet. Refreshing the results keeps the sheet open. Watching the temporary folder no longer triggers repeated refreshes from the app’s own logs.
 - The window border follows the toolbar as it appears and resizes. Hovering over a folder in the path now shows the whole raised button and its shadow.
 - File panels follow tab changes more reliably. Date sorting respects the minute displayed in the panel.
+
+---
 
 # MiMiNavigator v0.9.2.9
 
