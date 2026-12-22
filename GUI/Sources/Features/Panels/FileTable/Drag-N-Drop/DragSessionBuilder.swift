@@ -9,6 +9,7 @@ import AppKit
 import SwiftUI
 
 // MARK: - DragSessionBuilder
+@MainActor
 struct DragSessionBuilder {
 
     /// Create dragging items positioned at the mouse location.
@@ -27,9 +28,10 @@ struct DragSessionBuilder {
     // MARK: - Preview Image
     static func makePreviewImage(firstURL: URL, itemCount: Int, isContact: Bool) -> NSImage {
         let size = NSSize(width: itemCount > 1 ? 58 : 42, height: 42)
+        let icon = SmartIconService.icon(for: firstURL, size: NSSize(width: 26, height: 26))
         let image = NSImage(size: size, flipped: false) { rect in
             drawPreviewBackground(in: rect, isContact: isContact)
-            drawIcon(for: firstURL, in: size)
+            icon.draw(in: NSRect(x: 8, y: 8, width: 26, height: 26))
             if itemCount > 1 {
                 drawCountBadge(itemCount, in: size, isContact: isContact)
             }
@@ -66,13 +68,6 @@ struct DragSessionBuilder {
         let border = NSBezierPath(roundedRect: rect.insetBy(dx: 1.5, dy: 1.5), xRadius: 8, yRadius: 8)
         border.lineWidth = isContact ? 2 : 1
         border.stroke()
-    }
-
-    // MARK: - Icon
-    private static func drawIcon(for url: URL, in size: NSSize) {
-        let icon = NSWorkspace.shared.icon(forFile: url.path)
-        icon.size = NSSize(width: 26, height: 26)
-        icon.draw(in: NSRect(x: 8, y: 8, width: 26, height: 26))
     }
 
     // MARK: - Count Badge

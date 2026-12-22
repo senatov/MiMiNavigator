@@ -330,7 +330,7 @@ private struct ThumbnailCellView: View {
 
     // MARK: - Fallback system file icon
     private var fallbackIcon: some View {
-        Image(nsImage: NSWorkspace.shared.icon(forFile: file.urlValue.path))
+        Image(nsImage: SmartIconService.icon(for: file, size: 96))
             .resizable()
             .scaledToFit()
             .padding(12)

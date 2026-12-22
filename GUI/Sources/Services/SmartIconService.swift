@@ -5,8 +5,8 @@
 // Copyright © 2024-2026 Senatov. All rights reserved.
 // Description: Smart icon resolution with fallback chain.
 //              Extracted from FileRowView — pure service logic, no SwiftUI.
-//              Priority: Encrypted archive → Special types → Magic bytes →
-//              App icon → UTType icon → Generic.
+//              Priority: Encrypted archive → Registered document artwork →
+//              Special types → Associated app → Format-labelled fallback.
 
 import AppKit
 import FileModelKit
@@ -89,27 +89,7 @@ enum SmartIconService {
                 return sfSymbolIcon(detected.sfSymbol, size: iconSize)
             }
         }
-        if let specialIcon = specialTypeIcon(for: pathExtension) {
-            let icon = SystemIconNormalizer.normalize(specialIcon, size: iconSize, displayScale: displayScale)
-            iconCache.setObject(icon, forKey: sizedKey, cost: iconCost(for: iconSize))
-            return icon
-        }
-        if let appURL = workspace.urlForApplication(toOpen: url),
-           !isGenericHandler(appURL: appURL, forExtension: pathExtension) {
-            let appIcon = workspace.icon(forFile: appURL.path)
-            let icon = SystemIconNormalizer.normalize(appIcon, size: iconSize, displayScale: displayScale)
-            iconCache.setObject(icon, forKey: sizedKey, cost: iconCost(for: iconSize))
-            return icon
-        }
-        if !pathExtension.isEmpty,
-           let uttype = UTType(filenameExtension: pathExtension) {
-            let uttypeIcon = workspace.icon(for: uttype)
-            let icon = SystemIconNormalizer.normalize(uttypeIcon, size: iconSize, displayScale: displayScale)
-            iconCache.setObject(icon, forKey: sizedKey, cost: iconCost(for: iconSize))
-            return icon
-        }
-        log.debug("[SmartIcon] fallback for '\(url.lastPathComponent)' ext='\(url.pathExtension)'")
-        let icon = workspace.icon(forFile: url.path)
+        let icon = fileTypeIcon(for: pathExtension, localURL: url)
         let normalized = SystemIconNormalizer.normalize(icon, size: iconSize, displayScale: displayScale)
         iconCache.setObject(normalized, forKey: sizedKey, cost: iconCost(for: iconSize))
         return normalized
@@ -130,44 +110,18 @@ enum SmartIconService {
             if ArchiveExtensions.isArchive(ext) {
                 return archiveIcon(for: ext, isEncrypted: false, size: size)
             }
-            if !ext.isEmpty, let uttype = UTType(filenameExtension: ext) {
-                let icon = workspace.icon(for: uttype)
-                icon.size = size
-                return icon
-            }
-            let icon = workspace.icon(for: .data)
-            icon.size = size
-            return icon
+            return SystemIconNormalizer.normalize(fileTypeIcon(for: ext), size: size)
         }
         if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
             return AliasIconComposer.compose(symlinkURL: url, size: size)
         }
         if isDir.boolValue {
-            let icon = workspace.icon(forFile: url.path)
-            icon.size = size
-            return icon
+            return SystemIconNormalizer.normalize(workspace.icon(forFile: url.path), size: size)
         }
         if ArchiveExtensions.isArchive(ext) {
             return archiveIcon(for: ext, isEncrypted: false, size: size)
         }
-        if let special = specialTypeIcon(for: ext) {
-            special.size = size
-            return special
-        }
-        if let appURL = workspace.urlForApplication(toOpen: url),
-           !isGenericHandler(appURL: appURL, forExtension: ext) {
-            let icon = workspace.icon(forFile: appURL.path)
-            icon.size = size
-            return icon
-        }
-        if !ext.isEmpty, let uttype = UTType(filenameExtension: ext) {
-            let icon = workspace.icon(for: uttype)
-            icon.size = size
-            return icon
-        }
-        let icon = workspace.icon(forFile: url.path)
-        icon.size = size
-        return icon
+        return SystemIconNormalizer.normalize(fileTypeIcon(for: ext, localURL: url), size: size)
     }
 
     // MARK: - Remote file icon
@@ -180,12 +134,22 @@ enum SmartIconService {
         if ArchiveExtensions.isArchive(ext) {
             return archiveIcon(for: ext, isEncrypted: false, size: size, displayScale: displayScale)
         }
-        if !ext.isEmpty, let uttype = UTType(filenameExtension: ext) {
-            let icon = NSWorkspace.shared.icon(for: uttype)
-            return SystemIconNormalizer.normalize(icon, size: size, displayScale: displayScale)
+        return SystemIconNormalizer.normalize(fileTypeIcon(for: ext), size: size, displayScale: displayScale)
+    }
+
+    // MARK: - Document artwork before application icons
+    @MainActor
+    private static func fileTypeIcon(for ext: String, localURL: URL? = nil) -> NSImage {
+        let workspace = NSWorkspace.shared
+        if let icon = FileFormatArtwork.registeredIcon(for: ext) { return icon }
+        if let special = specialTypeIcon(for: ext) { return special }
+        if let localURL, let icon = FileFormatArtwork.specificFileIcon(for: localURL) { return icon }
+        if let type = UTType(filenameExtension: ext), !type.isDynamic,
+           let appURL = workspace.urlForApplication(toOpen: type),
+           !isGenericHandler(appURL: appURL, forExtension: ext) {
+            return workspace.icon(forFile: appURL.path)
         }
-        let icon = NSWorkspace.shared.icon(for: .data)
-        return SystemIconNormalizer.normalize(icon, size: size, displayScale: displayScale)
+        return FileFormatArtwork.labelled(workspace.icon(for: .data), extension: ext)
     }
 
     // MARK: - Special type icons (fonts, system files, databases)
@@ -234,9 +198,22 @@ enum SmartIconService {
         size: NSSize,
         displayScale: CGFloat? = nil
     ) -> NSImage {
+        let scale = displayScale ?? NSScreen.main?.backingScaleFactor ?? 2
+        let key = "archive:\(ext.lowercased()):\(isEncrypted):\(size.width):\(size.height):\(scale)" as NSString
+        if let cached = iconCache.object(forKey: key) { return cached }
         let assetName = archiveIconAssetName(for: ext, isEncrypted: isEncrypted)
-        let icon = NSImage(named: assetName) ?? NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
-        return SystemIconNormalizer.normalize(icon, size: size, displayScale: displayScale)
+        let base = NSImage(named: assetName) ?? NSWorkspace.shared.icon(for: .archive)
+        // Registered document icons come from installed apps or macOS; never bundle third-party logos.
+        let icon: NSImage
+        if isEncrypted || ext.lowercased() == "dmg" {
+            icon = base
+        } else {
+            let registered = FileFormatArtwork.registeredIcon(for: ext, excludingGenericArchive: true)
+            icon = FileFormatArtwork.labelled(registered ?? base, extension: ext)
+        }
+        let normalized = SystemIconNormalizer.normalize(icon, size: size, displayScale: scale)
+        iconCache.setObject(normalized, forKey: key, cost: iconCost(for: size))
+        return normalized
     }
 
     // MARK: - SF Symbol to NSImage

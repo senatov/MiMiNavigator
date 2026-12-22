@@ -15,7 +15,6 @@ final class RemoteServerURLParserTests: XCTestCase {
             XCTAssertNil(RemoteServerURLParser.parse(input))
         }
     }
-
     // MARK: - Complete SFTP URL
     func testCompleteSFTPURLParsesAllTypedFields() {
         let parsed = RemoteServerURLParser.parse("sftp://senatov@192.168.178.59")
@@ -24,7 +23,6 @@ final class RemoteServerURLParserTests: XCTestCase {
         XCTAssertEqual(parsed?.user, "senatov")
         XCTAssertNil(parsed?.port)
     }
-
     // MARK: - Name Field Change Classification
     func testFullURLPasteTriggersAutoParse() {
         XCTAssertTrue(
@@ -34,7 +32,6 @@ final class RemoteServerURLParserTests: XCTestCase {
             )
         )
     }
-
     func testCharacterByCharacterURLEntryDoesNotAutoParse() {
         let value = "sftp://senatov@192.168.178.59"
         var previous = ""
@@ -44,14 +41,12 @@ final class RemoteServerURLParserTests: XCTestCase {
             previous = next
         }
     }
-
     // MARK: - Development Update Protection
     func testDerivedDataBundleIsProtectedFromReleaseReplacement() {
         let url = URL(fileURLWithPath: "/Users/test/Library/Developer/Xcode/DerivedData/App/Build/Products/Debug/MiMiNavigator.app")
         XCTAssertTrue(UpdateChecker.isDevelopmentBundle(url))
         XCTAssertFalse(UpdateChecker.isDevelopmentBundle(URL(fileURLWithPath: "/Applications/MiMiNavigator.app")))
     }
-
     // MARK: - Update Minimum System Version
     func testUpdateRejectsAnUnsupportedSystemBeforeReplacement() {
         let minimum = UpdateSystemCompatibility.parse("27.0")
@@ -63,7 +58,6 @@ final class RemoteServerURLParserTests: XCTestCase {
         XCTAssertTrue(UpdateSystemCompatibility.supports(current: OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0), minimum: minimum))
         XCTAssertTrue(UpdateSystemCompatibility.supports(current: OperatingSystemVersion(majorVersion: 27, minorVersion: 1, patchVersion: 0), minimum: minimum))
     }
-
     // MARK: - Corrected Release Version
     func testCorrectedVersionReplacesLegacyAndMistypedRelease() {
         XCTAssertTrue(UpdateChecker.isNewer("0.9.1", than: "0.9.9.8.7"))
@@ -77,7 +71,6 @@ final class RemoteServerURLParserTests: XCTestCase {
         XCTAssertTrue(UpdateChecker.isNewer("0.9.2", than: "0.9.1"))
         XCTAssertFalse(UpdateChecker.isNewer("0.9.1", than: "0.9.2"))
     }
-
     // MARK: - Refresh Stale Update Offers
     func testUpdateSkipsIntermediateVersionsAndOlderRebuilds() {
         func image(_ id: Int) -> GitHubAsset {
@@ -96,7 +89,6 @@ final class RemoteServerURLParserTests: XCTestCase {
         XCTAssertFalse(UpdateChecker.canReplaceOffer(newest, with: release("0.9.3.0", [2])))
         XCTAssertFalse(UpdateChecker.canReplaceOffer(offer, with: release("0.9.4.0", [])))
     }
-
     // MARK: - Resource Chart Scale
     func testResourceChartScaleKeepsHeadroomWithoutExaggeratingThreadChanges() {
         let samples = [MemoryGraphSample(footprint: 101, compressed: 0), MemoryGraphSample(footprint: 108, compressed: 8)]
@@ -124,7 +116,6 @@ final class PresentationStateTests: XCTestCase {
         XCTAssertEqual(panel.level, .normal)
         XCTAssertTrue(WindowPresentationPolicy.isStandalone(panel))
     }
-
     func testModalDecisionPolicyHidesOutsideActiveApplication() {
         let panel = NSPanel()
         WindowPresentationPolicy.apply(.modalDecision, to: panel)
@@ -133,7 +124,6 @@ final class PresentationStateTests: XCTestCase {
         XCTAssertEqual(panel.level, .modalPanel)
         XCTAssertFalse(WindowPresentationPolicy.isStandalone(panel))
     }
-
     // MARK: - Find Files Criteria
     func testRepeatedSearchConfigurationUsesNewPanelDirectory() {
         let viewModel = FindFilesViewModel()
@@ -143,7 +133,6 @@ final class PresentationStateTests: XCTestCase {
         XCTAssertEqual(viewModel.searchDirectory, "/new/location")
         XCTAssertEqual(viewModel.advancedSettings.searchDirectory, "/new/location")
     }
-
     // MARK: - Window Replacement
     func testReplacementReleasesHiddenWindowContentAndDelegate() {
         let panel = NSPanel()
@@ -158,7 +147,6 @@ final class PresentationStateTests: XCTestCase {
         XCTAssertFalse(panel.isVisible)
         XCTAssertFalse(delegate.didClose)
     }
-
     func testContentSearchNormalizesFolderOnlyFilter() {
         let viewModel = FindFilesViewModel()
         viewModel.activeModule = .advanced
@@ -186,7 +174,6 @@ final class PresentationStateTests: XCTestCase {
         XCTAssertFalse(viewModel.advancedSettings.useSizeFilter)
         XCTAssertFalse(viewModel.advancedSettings.useStaleItemFilter)
     }
-
     // MARK: - Media Conversion Phase
     func testMediaConversionActivePhases() {
         XCTAssertTrue(MediaConversionPhase.preparing.isActive)
@@ -195,7 +182,6 @@ final class PresentationStateTests: XCTestCase {
         XCTAssertFalse(MediaConversionPhase.cancelled.isActive)
         XCTAssertFalse(MediaConversionPhase.completed(output: URL(fileURLWithPath: "/tmp/out.gif")).isActive)
     }
-
     // MARK: - File Operation Notices
 
     func testFileOperationNoticeDurationsAreOneAndAHalfTimesShorter() {
@@ -292,7 +278,6 @@ final class FindFilesTemplateTests: XCTestCase {
         XCTAssertEqual(table.tableColumns[1].width, 80, accuracy: 1)
         XCTAssertGreaterThan(table.tableColumns[3].width, table.tableColumns[2].width)
     }
-
     // MARK: - Independent Leftover Criterion
     func testDisabledLeftoverCriterionSurvivesPersistence() throws {
         let viewModel = FindFilesViewModel()
@@ -370,7 +355,27 @@ final class ArchiveArtworkTests: XCTestCase {
             XCTAssertTrue(image.isValid, name)
         }
     }
-
+    // MARK: - Distinct formats remain visible without installed archive applications
+    func testArchiveFormatsHaveDistinctRowArtwork() throws {
+        let size = NSSize(width: 18, height: 18)
+        let formats = ["zip", "rar", "7z", "tar", "gz", "xz", "lzo", "arj"]
+        let icons = try formats.map { ext in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ext)
+            return try XCTUnwrap(SmartIconService.icon(for: url, size: size).tiffRepresentation)
+        }
+        XCTAssertEqual(Set(icons).count, formats.count)
+    }
+    // MARK: - Test generic fallback for rare, unregistered extensions
+    func testRareExtensionsUseDistinctFallbacksWithoutMutatingBase() throws {
+        let base = NSWorkspace.shared.icon(for: .data)
+        let originalSize = base.size
+        let first = FileFormatArtwork.labelled(base, extension: "mimixyz")
+        let second = FileFormatArtwork.labelled(base, extension: "mimiabc")
+        let size = NSSize(width: 48, height: 48)
+        XCTAssertNotEqual(SystemIconNormalizer.normalize(first, size: size).tiffRepresentation,
+                          SystemIconNormalizer.normalize(second, size: size).tiffRepresentation)
+        XCTAssertEqual(base.size, originalSize)
+    }
     // MARK: - Exercise the file row and preview with and without a local file
     func testDiskImageRendersBundledArtwork() throws {
         let artwork = try XCTUnwrap(NSImage(named: "DiskImageInstaller"))

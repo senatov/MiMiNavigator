@@ -5,7 +5,7 @@
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Results table for Find Files - displays search results with context menu.
 //   Columns: #, Name, Path, Date, Size, Match. All sortable except # and Match.
-//   Icons: real NSWorkspace icons via FileRowView.getSmartIcon - same as main panel.
+//   Icons: format artwork via SmartIconService - same as main panel.
 
 import SwiftUI
 import FindFilesKit
@@ -318,12 +318,12 @@ struct FindFilesResultsView: View {
 
     // MARK: - Name Cell
 
-    // Real NSWorkspace icons via FileRowView.getSmartIcon - same chain as main panel
+    // Format artwork via SmartIconService - same chain as main panel
 
     private func resultNameCell(_ result: FindFilesResult) -> some View {
         rowCell(result) {
             HStack(spacing: 6) {
-                Image(nsImage: FileRowView.getSmartIcon(for: result.fileURL))
+                Image(nsImage: SmartIconService.icon(for: result.fileURL))
                     .resizable()
                     .interpolation(.high)
                     .frame(width: DesignTokens.Row.iconSize, height: DesignTokens.Row.iconSize)

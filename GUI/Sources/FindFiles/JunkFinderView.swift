@@ -136,7 +136,7 @@ struct JunkFinderView: View {
             .customizationID("review")
             TableColumn("Name", value: \.name) { candidate in
                 HStack(spacing: 6) {
-                    Image(nsImage: FileRowView.getSmartIcon(for: candidate.url))
+                    Image(nsImage: SmartIconService.icon(for: candidate.url))
                         .resizable().interpolation(.high)
                         .frame(width: DesignTokens.Row.iconSize, height: DesignTokens.Row.iconSize)
                     if candidate.kind == .emptyFolder || candidate.kind == .duplicateFolder {

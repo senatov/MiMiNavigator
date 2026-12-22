@@ -113,8 +113,6 @@ extension MediaInfoPanel {
     }
 
     func fallbackIcon(for url: URL) -> NSImage {
-        let icon = NSWorkspace.shared.icon(forFile: url.path)
-        icon.size = PreviewConstants.iconSize
-        return icon
+        SmartIconService.icon(for: url, size: PreviewConstants.iconSize)
     }
 }

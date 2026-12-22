@@ -86,9 +86,7 @@ struct DragPreviewPopupView: View {
     }
 
     private func fileIcon(for file: CustomFile) -> NSImage {
-        let icon = NSWorkspace.shared.icon(forFile: file.urlValue.path)
-        icon.size = NSSize(width: 32, height: 32)
-        return icon
+        SmartIconService.icon(for: file, size: 32)
     }
 
     private var subtitle: String {
