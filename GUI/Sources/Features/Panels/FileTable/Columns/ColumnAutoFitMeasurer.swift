@@ -170,42 +170,47 @@ enum ColumnAutoFitMeasurer {
     /// Takes first 200 + every Nth to cover outliers without full enumeration.
     private static let samplingThreshold = 500
 
+    // MARK: - Sample automatic fit candidates
     private static func textSamples(_ column: ColumnID, files: [CustomFile]) -> ([String], NSFont) {
-        let sampled = sampledFiles(files)
+        textsAndFont(for: column, files: sampledFiles(files))
+    }
+
+    // MARK: - Measure the same formatted values for manual and automatic fitting
+    static func textsAndFont(for column: ColumnID, files: [CustomFile]) -> ([String], NSFont) {
         switch column {
         case .name:
-            return (sampled.map(\.nameStr), .systemFont(ofSize: 14, weight: .light))
+            return (files.map(\.nameStr), .systemFont(ofSize: 14, weight: .light))
         case .size:
             let preferences = UserPreferences.shared.snapshot
-            return (sampled.map { PanelMetadataFormatter.size($0.displaySize, format: preferences.sizeFormat, alwaysKB: preferences.showSizeInKB) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map { PanelMetadataFormatter.size($0.displaySize, format: preferences.sizeFormat, alwaysKB: preferences.showSizeInKB) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .dateModified:
             let format = UserPreferences.shared.snapshot.dateFormat
-            return (sampled.map { PanelMetadataFormatter.date($0.modifiedDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map { PanelMetadataFormatter.date($0.modifiedDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .kind:
-            return (sampled.map(\.kindFormatted), .systemFont(ofSize: 12))
+            return (files.map(\.kindFormatted), .systemFont(ofSize: 12))
         case .permissions:
-            return (sampled.map(\.permissionsFormatted), .monospacedSystemFont(ofSize: 11, weight: .regular))
+            return (files.map(\.permissionsFormatted), .monospacedSystemFont(ofSize: 11, weight: .regular))
         case .owner:
-            return (sampled.map(\.ownerFormatted), .systemFont(ofSize: 12, weight: .regular))
+            return (files.map(\.ownerFormatted), .systemFont(ofSize: 12, weight: .regular))
         case .childCount:
-            return (sampled.map(\.childCountFormatted), .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map(\.childCountFormatted), .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .dateCreated:
             let format = UserPreferences.shared.snapshot.dateFormat
-            return (sampled.map { PanelMetadataFormatter.date($0.creationDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map { PanelMetadataFormatter.date($0.creationDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .dateLastOpened:
             let format = UserPreferences.shared.snapshot.dateFormat
-            return (sampled.map { PanelMetadataFormatter.date($0.lastOpenedDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map { PanelMetadataFormatter.date($0.lastOpenedDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .dateAdded:
             let format = UserPreferences.shared.snapshot.dateFormat
-            return (sampled.map { PanelMetadataFormatter.date($0.dateAdded, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map { PanelMetadataFormatter.date($0.dateAdded, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .group:
-            return (sampled.map(\.groupNameFormatted), .systemFont(ofSize: 12))
+            return (files.map(\.groupNameFormatted), .systemFont(ofSize: 12))
         case .finderVersion:
-            return (sampled.map(\.finderVersion), .systemFont(ofSize: 12))
+            return (files.map(\.finderVersion), .systemFont(ofSize: 12))
         case .finderComment:
-            return (sampled.map(\.finderComment), .systemFont(ofSize: 12))
+            return (files.map(\.finderComment), .systemFont(ofSize: 12))
         case .finderTags:
-            return (sampled.map(\.finderTagsFormatted), .systemFont(ofSize: 12))
+            return (files.map(\.finderTagsFormatted), .systemFont(ofSize: 12))
         }
     }
 

@@ -115,7 +115,7 @@ struct PreferencesSnapshot: Codable, Sendable {
         sortAscending: false,
         excludeDirectoriesFromSorting: true,
         dateFormat: "system",
-        sizeFormat: "binary",
+        sizeFormat: "system",
         showSizeInKB: false,
         openOnSingleClick: false,
         rowDensity: "normal",

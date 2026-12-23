@@ -7,6 +7,13 @@ import Foundation
 @MainActor
 enum PanelMetadataFormatter {
     private static var dateFormatters: [String: DateFormatter] = [:]
+    private static let fileSizeFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowsNonnumericFormatting = false
+        return formatter
+    }()
+
     // MARK: - Format Size
     static func size(_ bytes: Int64, format: String?, alwaysKB: Bool = false) -> String {
         guard bytes >= 0 else { return "—" }
@@ -14,11 +21,11 @@ enum PanelMetadataFormatter {
             let value = bytes / 1_024 + (bytes % 1_024 == 0 ? 0 : 1)
             return "\(value) KB"
         }
-        if bytes == 0 { return "0 B" }
         switch format {
         case "bytes":
             return "\(bytes.formatted()) B"
         case "decimal", "binary":
+            if bytes == 0 { return "0 B" }
             let base = format == "decimal" ? 1_000.0 : 1_024.0
             let units = format == "decimal" ? ["B", "KB", "MB", "GB", "TB", "PB"] : ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
             var value = Double(bytes)
@@ -31,7 +38,7 @@ enum PanelMetadataFormatter {
             let number = value.formatted(.number.precision(.fractionLength(0...1)))
             return "\(number) \(units[unit])"
         default:
-            return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+            return fileSizeFormatter.string(fromByteCount: bytes)
         }
     }
 

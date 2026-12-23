@@ -303,32 +303,13 @@ struct TableHeaderView: View {
         let files = panelSide == .left ? appState.displayedLeftFiles : appState.displayedRightFiles
         guard !files.isEmpty else { return col.defaultWidth }
         if col == .name { return ColumnAutoFitMeasurer.contentWidth(for: col, files: files) }
-        let (texts, font) = textsAndFont(for: col, files: files)
+        let (texts, font) = ColumnAutoFitMeasurer.textsAndFont(for: col, files: files)
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
         let maxTextW = texts.reduce(CGFloat(0)) {
             Swift.max($0, ($1 as NSString).size(withAttributes: attrs).width)
         }
         let optimal = ceil(maxTextW + 2 * ColumnID.cellPadding + 5)
         return optimal.clamped(to: col.minDragWidth ... col.maxWidth)
-    }
-
-    private func textsAndFont(for col: ColumnID, files: [CustomFile]) -> ([String], NSFont) {
-        switch col {
-        case .size: return (files.map { $0.fileSizeFormatted }, .systemFont(ofSize: 12))
-        case .dateModified: return (files.map { $0.modifiedDateFormatted }, .systemFont(ofSize: 12))
-        case .kind: return (files.map { $0.kindFormatted }, .systemFont(ofSize: 12))
-        case .permissions: return (files.map { $0.permissionsFormatted }, .monospacedSystemFont(ofSize: 11, weight: .regular))
-        case .owner: return (files.map { $0.ownerFormatted }, .systemFont(ofSize: 12))
-        case .childCount: return (files.map { $0.childCountFormatted }, .systemFont(ofSize: 12))
-        case .dateCreated: return (files.map { $0.creationDateFormatted }, .systemFont(ofSize: 12))
-        case .dateLastOpened: return (files.map { $0.lastOpenedFormatted }, .systemFont(ofSize: 12))
-        case .dateAdded: return (files.map { $0.dateAddedFormatted }, .systemFont(ofSize: 12))
-        case .group: return (files.map { $0.groupNameFormatted }, .systemFont(ofSize: 12))
-        case .finderVersion: return (files.map { $0.finderVersion }, .systemFont(ofSize: 12))
-        case .finderComment: return (files.map { $0.finderComment }, .systemFont(ofSize: 12))
-        case .finderTags: return (files.map { $0.finderTagsFormatted }, .systemFont(ofSize: 12))
-        case .name: return ([], .systemFont(ofSize: 12))
-        }
     }
 
 }
