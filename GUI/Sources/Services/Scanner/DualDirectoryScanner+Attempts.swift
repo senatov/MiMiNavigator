@@ -65,12 +65,6 @@ extension DualDirectoryScanner {
                 logStaleScan(context, phase: "scan")
                 return .stop
             }
-            await publishPreviewIfNeeded(sorted, scannedPath: url.path, context: context)
-            guard isCurrentGeneration(context.generation, for: context.side) else {
-                outcome = "stale"
-                logStaleScan(context, phase: "preview")
-                return .stop
-            }
             guard await MainActor.run(body: { !appState.isTerminating }) else {
                 outcome = "terminating"
                 log.info("[Scan] publish skipped: app is terminating for \(context.side)")
@@ -114,23 +108,6 @@ extension DualDirectoryScanner {
             }
             log.error("[Scan] attempt \(attemptNumber) failed: \(error.localizedDescription)")
             return .continueScanning
-        }
-    }
-
-    // MARK: - Publish Preview
-    private func publishPreviewIfNeeded(
-        _ files: [CustomFile],
-        scannedPath: String,
-        context: ScanAttemptContext
-    ) async {
-        guard files.count > progressivePreviewThreshold else { return }
-        guard await isScannedPathCurrent(scannedPath, for: context.side) else {
-            logStaleScan(context, phase: "preview-path")
-            return
-        }
-        let preview = Array(files.prefix(progressivePreviewThreshold))
-        await MainActor.run {
-            applyPreviewFiles(preview, for: context.side)
         }
     }
 

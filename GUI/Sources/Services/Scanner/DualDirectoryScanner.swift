@@ -32,7 +32,7 @@ actor DualDirectoryScanner {
     // MARK: - Debounce / scan state
 
     var lastFSEventsPatch: [FavPanelSide: Date] = [:]
-    var pendingRefreshAfterScan: [FavPanelSide: Bool] = [.left: false, .right: false]
+    var pendingPatches: [FavPanelSide: (watcher: UUID, patch: FSEventsDirectoryWatcher.DirectoryPatch)] = [:]
     var batchMutationDepth = 0
     let fallbackScanInterval: TimeInterval = 5 * 60
     let watcherIntegrityScanInterval: TimeInterval = 30 * 60
@@ -50,11 +50,6 @@ actor DualDirectoryScanner {
     /// Generic scan timeout for ANY directory (local or remote).
     /// Prevents multi-minute hangs on huge flat dirs (e.g. Outlook 19k logs).
     let genericScanTimeout: TimeInterval = 20
-    /// Directories with more items than this threshold switch to incremental scanning
-    /// with progressive preview batches, so UI stays responsive.
-    let incrementalScanThreshold = 5000
-    let progressivePreviewThreshold = 150
-
     // MARK: - MainActor publish state
 
     @MainActor var lastUpdateTime: [FavPanelSide: Date] = [:]

@@ -31,6 +31,50 @@ enum SmartIconService {
         OSHiddenIconComposer.clearMemoryCache()
     }
 
+    // MARK: - Shared icon identity
+    @MainActor
+    private static func cacheKey(for file: CustomFile, size: CGFloat, displayScale: CGFloat) -> NSString {
+        let extKey =
+            (
+                file.isDirectory
+                    ? "dir:\(file.urlValue.standardizedFileURL.path)"
+                    : file.urlValue.pathExtension.lowercased() + (file.isSymbolicLink ? "_sym" : "")
+            ) as NSString
+        return "\(file.urlValue.isFileURL):\(displayScale):\(extKey):\(Int((size * 10).rounded()))" as NSString
+    }
+
+    // MARK: - Resolve uncached document artwork away from the UI thread
+    @MainActor
+    static func rowIcon(for file: CustomFile, size: CGFloat, displayScale: CGFloat) async -> NSImage? {
+        let url = file.urlValue
+        guard url.isFileURL, !file.isDirectory, !file.isSymbolicLink, !file.isArchiveFile else {
+            return icon(for: file, size: size, displayScale: displayScale)
+        }
+        let key = cacheKey(for: file, size: size, displayScale: displayScale)
+        if let cached = iconCache.object(forKey: key) { return cached }
+        let pixels = max(1, Int((size * displayScale).rounded()))
+        let artwork = await DocumentRenderer.shared.render(url: url, pixels: pixels)
+        guard !Task.isCancelled else { return nil }
+        let iconSize = NSSize(width: size, height: size)
+        guard let artwork else { return remoteIcon(for: file, size: iconSize, displayScale: displayScale) }
+        let image = NSImage(cgImage: artwork, size: iconSize)
+        let result = SystemIconNormalizer.normalize(image, size: iconSize, displayScale: displayScale)
+        iconCache.setObject(result, forKey: key, cost: iconCost(for: iconSize))
+        return result
+    }
+
+    // MARK: - Serialize IconServices requests and transfer only immutable pixels
+    private actor DocumentRenderer {
+        static let shared = DocumentRenderer()
+
+        // MARK: - Render document
+        func render(url: URL, pixels: Int) -> CGImage? {
+            guard !Task.isCancelled, FileManager.default.fileExists(atPath: url.path) else { return nil }
+            let image = SmartIconService.fileTypeIcon(for: url.pathExtension.lowercased(), localURL: url)
+            return SystemIconNormalizer.sourceImage(from: image, pixels: pixels)
+        }
+    }
+
     // MARK: - Primary API: icon for CustomFile
     @MainActor
     static func icon(
@@ -39,14 +83,15 @@ enum SmartIconService {
         size: CGFloat = SystemIconNormalizer.logicalSize.width,
         displayScale: CGFloat = NSScreen.main?.backingScaleFactor ?? 2
     ) -> NSImage {
+        let started = ContinuousClock.now
+        defer {
+            let elapsed = started.duration(to: .now)
+            if elapsed >= .milliseconds(100) {
+                log.warning("[SmartIcon] slow icon directory=\(file.isDirectory) extension=\(file.urlValue.pathExtension) elapsed=\(elapsed)")
+            }
+        }
         let iconSize = NSSize(width: size, height: size)
-        let extKey =
-            (
-                file.isDirectory
-                    ? "dir:\(file.urlValue.standardizedFileURL.path)"
-                    : file.urlValue.pathExtension.lowercased() + (file.isSymbolicLink ? "_sym" : "")
-            ) as NSString
-        let sizedKey = "\(file.urlValue.isFileURL):\(displayScale):\(extKey):\(Int((size * 10).rounded()))" as NSString
+        let sizedKey = cacheKey(for: file, size: size, displayScale: displayScale)
         if content.kind == .unknown, !content.isEncrypted, let cached = iconCache.object(forKey: sizedKey) {
             return cached
         }
@@ -138,7 +183,6 @@ enum SmartIconService {
     }
 
     // MARK: - Document artwork before application icons
-    @MainActor
     private static func fileTypeIcon(for ext: String, localURL: URL? = nil) -> NSImage {
         let workspace = NSWorkspace.shared
         if let icon = FileFormatArtwork.registeredIcon(for: ext) { return icon }

@@ -24,7 +24,14 @@
         private(set) var activeTabIndex: Int
         @ObservationIgnored private var newDirectoryTabID: UUID?
 
-        // MARK: - Constants
+        // Keep the outgoing rows in their original layout until the panel URL changes.
+        var outgoingPresentation: (request: UUID, url: URL, mode: PanelViewMode)?
+
+        // MARK: - Display mode during tab navigation
+        func displayedMode(at url: URL) -> PanelViewMode {
+            if let outgoingPresentation, outgoingPresentation.url == url { return outgoingPresentation.mode }
+            return activeViewMode
+        }
 
         // MARK: - Init
 

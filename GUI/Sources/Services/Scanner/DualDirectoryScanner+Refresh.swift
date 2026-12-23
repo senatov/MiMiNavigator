@@ -107,6 +107,7 @@ extension DualDirectoryScanner {
             activeScanTask.removeValue(forKey: currSide)
         }
 
+        pendingPatches[currSide] = nil
         scanGeneration[currSide, default: 0] += 1
         let generation = scanGeneration[currSide] ?? 0
 
@@ -120,10 +121,11 @@ extension DualDirectoryScanner {
 
         activeScanTask[currSide] = task
         await task.value
-        await finishScan(for: currSide, expectedGeneration: generation)
+        finishScan(for: currSide, expectedGeneration: generation)
     }
 
-    func finishScan(for side: FavPanelSide, expectedGeneration: Int) async {
+    // MARK: - Complete navigation before processing filesystem events
+    func finishScan(for side: FavPanelSide, expectedGeneration: Int) {
         let currentGeneration = scanGeneration[side] ?? 0
         guard currentGeneration == expectedGeneration else {
             log.debug(
@@ -135,13 +137,16 @@ extension DualDirectoryScanner {
         scanInProgress[side] = false
         activeScanTask.removeValue(forKey: side)
         log.debug("[Scan] Finished scan side=\(side) gen=\(expectedGeneration) active=false")
-        guard pendingRefreshAfterScan[side] == true else { return }
-        pendingRefreshAfterScan[side] = false
-        log.info("[FSEvents] running queued refresh after scan for \(side)")
-        await refreshFiles(currSide: side, force: true)
+        guard let pending = pendingPatches.removeValue(forKey: side) else { return }
+        Task { [weak self] in
+            guard let self, await self.isCurrentGeneration(expectedGeneration, for: side) else { return }
+            await self.applyPatch(pending.patch, for: side, watcherID: pending.watcher)
+        }
     }
 
+    // MARK: - Cancel scan and discard its deferred events
     func cancelScan(for side: FavPanelSide) {
+        pendingPatches[side] = nil
         if let task = activeScanTask[side] {
             task.cancel()
             activeScanTask.removeValue(forKey: side)

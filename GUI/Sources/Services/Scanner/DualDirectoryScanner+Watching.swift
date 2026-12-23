@@ -129,8 +129,11 @@ extension DualDirectoryScanner {
             return
         }
         if scanInProgress[side] == true {
-            pendingRefreshAfterScan[side] = true
-            log.debug("[FSEvents] refresh queued after active scan for \(side)")
+            let previous = pendingPatches[side]
+            let queued = previous?.watcher == watcherID ? previous?.patch : nil
+            let combined = patch.mergingEarlier(queued)
+            pendingPatches[side] = (watcherID, combined)
+            log.debug("[FSEvents] deferred patch side=\(side) counts=\(combined.childCountUpdates.count) full=\(combined.needsFullRescan)")
             return
         }
         if patch.needsFullRescan {

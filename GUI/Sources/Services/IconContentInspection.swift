@@ -6,18 +6,23 @@ import Foundation
 struct IconContentInspection: Sendable {
     var isEncrypted = false
     var kind: DetectedFileKind = .unknown
+    // MARK: - Only content-dependent icons need background work
+    static func needsInspection(url: URL, isDirectory: Bool) -> Bool {
+        guard !isDirectory, url.isFileURL else { return false }
+        let ext = url.pathExtension.lowercased()
+        return ext.isEmpty || ["zip", "7z", "rar"].contains(ext)
+    }
+
     // MARK: - Inspect locally available regular files
     static func inspect(url: URL, isDirectory: Bool) -> Self {
-        guard !isDirectory, url.isFileURL else { return .init() }
-        let ext = url.pathExtension.lowercased()
-        guard ext.isEmpty || ["zip", "7z", "rar"].contains(ext) else { return .init() }
+        guard needsInspection(url: url, isDirectory: isDirectory) else { return .init() }
         let resolvedURL = url.resolvingSymlinksInPath()
         guard allowsContentRead(path: resolvedURL.path) else { return .init() }
         var info = stat()
         guard lstat(resolvedURL.path, &info) == 0,
               (info.st_mode & S_IFMT) == S_IFREG,
               (info.st_flags & UInt32(SF_DATALESS)) == 0 else { return .init() }
-        if ext.isEmpty {
+        if url.pathExtension.isEmpty {
             return .init(kind: FileMagicDetector.detect(url: resolvedURL))
         }
         return .init(isEncrypted: EncryptedArchiveCheck.isEncrypted(url: resolvedURL))

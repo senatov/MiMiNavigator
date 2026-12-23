@@ -9,7 +9,6 @@
 import AppKit
 import FileModelKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Async icon loader
 struct AsyncSmartIconView: View {
@@ -39,14 +38,15 @@ struct AsyncSmartIconView: View {
         }
         .task(id: IconKey(url: file.urlValue, size: DesignTokens.Row.iconSize, scale: displayScale)) {
             let iconSize = DesignTokens.Row.iconSize
-            icon = SmartIconService.icon(for: file, size: iconSize, displayScale: displayScale)
+            guard let initial = await SmartIconService.rowIcon(for: file, size: iconSize, displayScale: displayScale), !Task.isCancelled else { return }
+            icon = initial
             let url = file.urlValue
-            guard url.isFileURL else { return }
             let isDirectory = file.isDirectory
+            guard IconContentInspection.needsInspection(url: url, isDirectory: isDirectory) else { return }
             let content = await Task.detached(priority: .utility) {
                 IconContentInspection.inspect(url: url, isDirectory: isDirectory)
             }.value
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, content.isEncrypted || content.kind != .unknown else { return }
             icon = SmartIconService.icon(for: file, content: content, size: iconSize, displayScale: displayScale)
         }
     }

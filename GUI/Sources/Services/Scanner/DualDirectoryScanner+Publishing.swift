@@ -54,19 +54,6 @@ extension DualDirectoryScanner {
     // MARK: - Publish entry points
 
     @MainActor
-    func applyPreviewFiles(_ files: [CustomFile], for side: FavPanelSide) {
-        // skip preview if full list is already displayed — avoids replacing
-        // 185 items with 150-item preview, which causes SwiftUI view recreation
-        // and scroll position reset
-        let currentCount = displayedFilesBinding(for: side).count
-        if currentCount >= files.count {
-            log.debug("[Scanner] preview skip — already have \(currentCount) items (preview=\(files.count))")
-            return
-        }
-        publishDisplayedFiles(files, for: side)
-    }
-
-    @MainActor
     func publishDisplayedFiles(_ files: [CustomFile], for side: FavPanelSide) {
         appState[panel: side].listingFailure = nil
         let current = displayedFilesBinding(for: side)

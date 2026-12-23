@@ -54,7 +54,13 @@ final class ResponsivenessDiagnostics: @unchecked Sendable {
         }
         lastTick = now
         if let pendingSince {
-            guard now - pendingSince >= 3_000_000_000 else { return }
+            #if DEBUG
+            // Leave time for sample to attach before a short UI stall ends.
+            let threshold: UInt64 = 1_500_000_000
+            #else
+            let threshold: UInt64 = 3_000_000_000
+            #endif
+            guard now - pendingSince >= threshold else { return }
             if !warned {
                 warned = true
                 incident = String(UUID().uuidString.prefix(8))

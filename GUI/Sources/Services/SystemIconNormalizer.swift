@@ -36,7 +36,6 @@ enum SystemIconNormalizer {
         return result
     }
     // MARK: - Source Image
-    @MainActor
     static func sourceImage(from image: NSImage, pixels: Int) -> CGImage? {
         let bitmaps = image.representations.compactMap { $0 as? NSBitmapImageRep }
         if let source = bitmaps.filter({ max($0.pixelsWide, $0.pixelsHigh) >= pixels })
@@ -47,7 +46,7 @@ enum SystemIconNormalizer {
         return image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil)
     }
     // MARK: - Bitmap Context
-    private static func bitmapContext(pixelDimension: Int) -> CGContext? {
+    static func bitmapContext(pixelDimension: Int) -> CGContext? {
         CGContext(
             data: nil,
             width: pixelDimension,

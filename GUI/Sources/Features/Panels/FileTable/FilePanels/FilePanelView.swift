@@ -32,7 +32,7 @@ struct FilePanelView: View {
     }
 
     var currentMode: PanelViewMode {
-        appState.tabManager(for: viewModel.panelSide).activeViewMode
+        appState.tabManager(for: viewModel.panelSide).displayedMode(at: panelURL)
     }
 
     var columnLayout: ColumnLayoutModel {

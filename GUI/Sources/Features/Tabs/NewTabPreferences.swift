@@ -29,11 +29,24 @@ extension AppState {
     func changeTab(on panel: FavPanelSide, _ change: (TabManager) -> Void) {
         let manager = tabManager(for: panel)
         let previousID = manager.activeTabID
+        let source = url(for: panel)
+        let mode = manager.displayedMode(at: source)
+        let started = ContinuousClock.now
         change(manager)
         guard manager.activeTabID != previousID else { return }
         let tab = manager.activeTab
+        let request = UUID()
+        manager.outgoingPresentation = (request, source, mode)
         Task { @MainActor in
-            guard manager.activeTabID == tab.id, manager.activeTab.url == tab.url else { return }
+            defer {
+                if manager.outgoingPresentation?.request == request { manager.outgoingPresentation = nil }
+            }
+            guard manager.outgoingPresentation?.request == request,
+                  manager.activeTabID == tab.id, manager.activeTab.url == tab.url else { return }
+            let delay = started.duration(to: .now)
+            if delay >= .milliseconds(150) {
+                log.warning("[Tabs] delayed navigation panel=\(panel) from=\(mode.rawValue) to=\(tab.viewMode.rawValue) delay=\(delay)")
+            }
             await navigateToDirectory(Self.pathString(for: tab.url), on: panel)
             guard manager.activeTabID == tab.id else { return }
             AutoFitScheduler.shared.schedulePresentationFit(panel: panel, appState: self)

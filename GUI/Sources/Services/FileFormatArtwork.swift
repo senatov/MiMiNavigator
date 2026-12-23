@@ -6,7 +6,6 @@ import AppKit
 import UniformTypeIdentifiers
 
 // MARK: - File format artwork
-@MainActor
 enum FileFormatArtwork {
     // MARK: - Registered type-specific icon
     static func registeredIcon(for ext: String, excludingGenericArchive: Bool = false) -> NSImage? {
@@ -23,12 +22,23 @@ enum FileFormatArtwork {
         return isSpecific(image, excludingGenericArchive: false) ? image : nil
     }
 
+    private static let genericDocument = pixels(of: NSWorkspace.shared.icon(for: .data))
+    private static let genericArchive = pixels(of: NSWorkspace.shared.icon(for: .archive))
+
     // MARK: - Reject generic system icons
     private static func isSpecific(_ image: NSImage, excludingGenericArchive: Bool) -> Bool {
-        let workspace = NSWorkspace.shared
-        guard let artwork = image.tiffRepresentation,
-              artwork != workspace.icon(for: .data).tiffRepresentation else { return false }
-        return !excludingGenericArchive || artwork != workspace.icon(for: .archive).tiffRepresentation
+        guard let artwork = pixels(of: image), artwork != genericDocument else { return false }
+        return !excludingGenericArchive || artwork != genericArchive
+    }
+
+    // MARK: - Compare one small rendition without requesting every IconServices size
+    private static func pixels(of image: NSImage) -> Data? {
+        let side = 32
+        guard let source = SystemIconNormalizer.sourceImage(from: image, pixels: side),
+              let context = SystemIconNormalizer.bitmapContext(pixelDimension: side),
+              let data = context.data else { return nil }
+        context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return Data(bytes: data, count: context.bytesPerRow * side)
     }
 
     // MARK: - Label for formats without registered artwork
