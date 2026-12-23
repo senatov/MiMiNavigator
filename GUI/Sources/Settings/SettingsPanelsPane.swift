@@ -197,7 +197,7 @@ struct SettingsPanelsPane: View {
                         )) {
                             Text("System (Finder)").tag("system")
                             Text("Decimal (1000: KB, MB)").tag("decimal")
-                            Text("Binary (1024: KiB, MiB)").tag("binary")
+                            Text("Binary (1024: KB, MB)").tag("binary")
                             Text("Exact bytes").tag("bytes")
                         }
                         .labelsHidden()

@@ -27,7 +27,7 @@ enum PanelMetadataFormatter {
         case "decimal", "binary":
             if bytes == 0 { return "0 B" }
             let base = format == "decimal" ? 1_000.0 : 1_024.0
-            let units = format == "decimal" ? ["B", "KB", "MB", "GB", "TB", "PB"] : ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
+            let units = ["B", "KB", "MB", "GB", "TB", "PB"]
             var value = Double(bytes)
             var unit = 0
             while value >= base && unit < units.count - 1 {
