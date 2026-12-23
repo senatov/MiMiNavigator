@@ -158,7 +158,7 @@ final class AppState {
         self.rightNavigationHistory = PanelNavigationHistory(panel: .right)
         if leftNavigationHistory.currentPath == nil { leftNavigationHistory.navigateTo(leftURL) }
         if rightNavigationHistory.currentPath == nil { rightNavigationHistory.navigateTo(rightURL) }
-        self.selectionManager = SelectionManager(appState: self, history: selectionsHistory)
+        self.selectionManager = SelectionManager(appState: self)
         self.multiSelectionManager = MultiSelectionManager(appState: self)
         self.fileActions = FileOperationActions(appState: self)
         self.scanner = DualDirectoryScanner(appState: self)
@@ -328,17 +328,11 @@ final class AppState {
     // MARK: - Selection (bridge)
     var selectedLeftFile: CustomFile? {
         get { leftPanel.selectedFile }
-        set {
-            leftPanel.selectedFile = newValue
-            selectionManager?.recordSelection(.left, file: newValue)
-        }
+        set { leftPanel.selectedFile = newValue }
     }
     var selectedRightFile: CustomFile? {
         get { rightPanel.selectedFile }
-        set {
-            rightPanel.selectedFile = newValue
-            selectionManager?.recordSelection(.right, file: newValue)
-        }
+        set { rightPanel.selectedFile = newValue }
     }
 
     // MARK: - Marks (bridge)

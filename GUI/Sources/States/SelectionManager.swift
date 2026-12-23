@@ -14,17 +14,9 @@ import Foundation
 final class SelectionManager {
     // MARK: - Dependencies
     private weak var appState: AppState?
-    private let selectionsHistory: SelectionsHistory
-    // MARK: - State
-    private var isRestoringSelections = false
-    private var lastRecordedURL: [FavPanelSide: URL] = [:]
-
-
-
     // MARK: - Initialization
-    init(appState: AppState, history: SelectionsHistory) {
+    init(appState: AppState) {
         self.appState = appState
-        self.selectionsHistory = history
         log.debug("[SelectionManager] initialized")
     }
 
@@ -59,28 +51,6 @@ final class SelectionManager {
         updatePanel(panelSide) { panel in
             panel.selectedFile = nil
         }
-    }
-
-    /// Record selection to history (called from didSet)
-    func recordSelection(_ panelSide: FavPanelSide, file: CustomFile?) {
-        guard !isRestoringSelections else {
-            log.debug("[SelectionManager] history skip (restoring)")
-            return
-        }
-        guard let file else {
-            log.debug("[SelectionManager] history skip (nil file)")
-            return
-        }
-        let url = file.urlValue.standardizedFileURL
-
-        if lastRecordedURL[panelSide]?.standardizedFileURL == url {
-            log.debug("[SelectionManager] history skip dupe panel=\(panelSide)")
-            return
-        }
-        lastRecordedURL[panelSide] = url
-        // Only set current item. Do not push navigation history here.
-        // Real navigation history must be updated only when entering directories.
-        selectionsHistory.setCurrent(to: url)
     }
 
     /// Move selection up/down by step count
@@ -145,8 +115,6 @@ final class SelectionManager {
     func restoreSelectionsAndFocus() {
         guard let state = appState else { return }
         log.debug("[SelectionManager] restoreSelectionsAndFocus")
-        isRestoringSelections = true
-        defer { isRestoringSelections = false }
         let ud = MiMiDefaults.shared
         // Restore focus
         if let raw = ud.string(forKey: PreferenceKeys.lastFocusedPanel.rawValue), raw == "right" {

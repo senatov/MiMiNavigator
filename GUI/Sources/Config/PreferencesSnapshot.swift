@@ -51,6 +51,11 @@ struct PreferencesSnapshot: Codable, Sendable {
     var dateFormat: String               // "system", "short", "long", "medium", "relative", "iso"
     var sizeFormat: String?              // nil/"system", "decimal", "binary", "bytes"
     var thumbnailMapProvider: String?
+    var historyDelaySeconds: Int?
+    var historyDelay: Int {
+        get { min(60, max(0, historyDelaySeconds ?? 2)) }
+        set { historyDelaySeconds = newValue }
+    }
     var showSizeInKB: Bool
     var openOnSingleClick: Bool
     var rowDensity: String               // "compact", "normal", "spacious"

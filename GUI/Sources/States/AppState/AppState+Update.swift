@@ -31,11 +31,17 @@ extension AppState {
         }
     }
 
+    // MARK: - Track actual directory changes independently for each panel
     private func setPanelURL(_ url: URL, for panel: FavPanelSide) {
+        guard self.url(for: panel) != url else { return }
         if panel == .left {
             leftURL = url
         } else {
             rightURL = url
+        }
+        selectionsHistory.scheduleVisit(to: url, on: panel, delay: UserPreferences.shared.snapshot.historyDelay) { [weak self] in
+            guard let self else { return false }
+            return self.url(for: panel) == url && self[panel: panel].listingFailure == nil
         }
     }
 
@@ -135,7 +141,6 @@ extension AppState {
             if isDir || Self.isRemotePath(normalizedURL) {
                 navigationHistory(for: panel).navigateTo(normalizedURL)
             }
-            selectionsHistory.setCurrent(to: normalizedURL)
         }
         let panelURL = url(for: panel)
         // Save local path before switching to remote — but only if it's a real user directory
@@ -153,7 +158,7 @@ extension AppState {
                 log.debug("\(#function) panel was at root, saved home instead: \(home.path)")
             }
         }
-        if panel == .left { leftURL = normalizedURL } else { rightURL = normalizedURL }
+        setPanelURL(normalizedURL, for: panel)
         // NOTE: Do NOT set selectedFile here — displayedFiles still contains stale data
         // from the previous directory. Selection is handled by refreshFiles() after scan completes.
     }

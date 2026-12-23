@@ -5,6 +5,7 @@
 //  Copyright © 2024-2026 Senatov. All rights reserved.
 //  Description: Navigation history with JSON file persistence (~/.mimi/mimi_history.json).
 
+import FileModelKit
 import Foundation
 
 // MARK: - Recent History Selection
@@ -84,11 +85,29 @@ final class SelectionsHistory {
         loadFromDisk()
         log.info("[SelectionsHistory] loaded \(recentSelections.count) recent, back=\(backStack.count), fwd=\(forwardStack.count)")
     }
+    @ObservationIgnored private var pendingVisits: [FavPanelSide: Task<Void, Never>] = [:]
+
+    // MARK: - Record a directory only after an uninterrupted visit
+    func scheduleVisit(to url: URL, on panel: FavPanelSide, delay: Int, stillOpen: @escaping @MainActor () -> Bool) {
+        pendingVisits.removeValue(forKey: panel)?.cancel()
+        let arrived = Date()
+        let deadline = ContinuousClock.now.advanced(by: .seconds(delay))
+        pendingVisits[panel] = Task { [weak self] in
+            do {
+                try await Task.sleep(until: deadline, clock: .continuous)
+            } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.pendingVisits[panel] = nil
+            guard stillOpen() else { return }
+            self.visit(url, recordHistory: false, arrived: arrived)
+        }
+    }
+
     // MARK: - Core visit logic
-    private func visit(_ url: URL, recordHistory: Bool) {
+    private func visit(_ url: URL, recordHistory: Bool, arrived: Date = Date()) {
         let normalized = url.standardizedFileURL
         guard Self.isAvailableDirectory(normalized) else { return }
-        if current?.standardizedFileURL == normalized { return }
+        if recordHistory && current?.standardizedFileURL == normalized { return }
         if recordHistory {
             guard normalized.hasDirectoryPath else { return }
             if let current, backStack.last != current {
@@ -97,14 +116,14 @@ final class SelectionsHistory {
             forwardStack.removeAll()
             trimHistory()
         }
-        let now = Date()
+        let key = Self.historyKey(for: normalized)
         let previousSnapshot = recentSelections.first {
-            Self.historyKey(for: $0.url) == Self.historyKey(for: normalized)
+            Self.historyKey(for: $0.url) == key
         }?.snapshot
         recentSelections.removeAll {
-            Self.historyKey(for: $0.url) == Self.historyKey(for: normalized)
+            Self.historyKey(for: $0.url) == key
         }
-        recentSelections.insert(RecentHistorySelection(url: normalized, addedAt: now, snapshot: previousSnapshot), at: 0)
+        recentSelections.insert(RecentHistorySelection(url: normalized, addedAt: arrived, snapshot: previousSnapshot), at: 0)
         if recentSelections.count > Self.maxEntries {
             recentSelections.removeLast()
         }
@@ -115,10 +134,6 @@ final class SelectionsHistory {
     // MARK: - Navigate
     func navigate(to url: URL) {
         visit(url, recordHistory: true)
-    }
-    // MARK: - Set Current
-    func setCurrent(to url: URL) {
-        visit(url, recordHistory: false)
     }
     // MARK: - Back
     func goBack() -> URL? {
@@ -188,6 +203,8 @@ final class SelectionsHistory {
     }
     // MARK: - Clear
     func clear() {
+        for task in pendingVisits.values { task.cancel() }
+        pendingVisits.removeAll()
         backStack.removeAll()
         forwardStack.removeAll()
         recentSelections.removeAll()

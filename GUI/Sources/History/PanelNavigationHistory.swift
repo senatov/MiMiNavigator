@@ -16,13 +16,14 @@ final class PanelNavigationHistory {
 
     // Debounced save support
     private var saveTask: Task<Void, Never>? = nil
-    private let saveDelay: UInt64 = 300_000_000  // 300ms
 
     private func scheduleSave() {
         saveTask?.cancel()
-        saveTask = Task {
-            try? await Task.sleep(nanoseconds: saveDelay)
-            self.save()
+        saveTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+            } catch { return }
+            self?.save()
         }
     }
     private let panel: FavPanelSide

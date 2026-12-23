@@ -226,6 +226,14 @@ struct SettingsPanelsPane: View {
             // ── Navigation ───────────────────────────────────
             SettingsGroupBox {
                 VStack(spacing: 0) {
+                    SettingsRow(label: "History delay:", help: "Keep a directory in Navigation History only after this many seconds. Choose 0 to record immediately.") {
+                        Stepper(value: $prefs.snapshot.historyDelay, in: 0...60) {
+                            Text("\(prefs.snapshot.historyDelay) s").monospacedDigit()
+                        }
+                        .accessibilityLabel("History delay in seconds")
+                        .frame(width: 110)
+                    }
+                    Divider()
                     SettingsRow(label: "Open on:", help: "Open files and folders with single or double click") {
                         Picker("", selection: prefBinding(\.openOnSingleClick)) {
                             Text("Double click").tag(false)

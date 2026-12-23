@@ -21,13 +21,11 @@ struct HistoryWindowContent: View {
     private let timeColumnWidth: CGFloat = 150
     // MARK: - Body
     var body: some View {
+        let items = filteredItems
         VStack(spacing: 0) {
-            headerBar
-            searchField
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+            headerBar(count: items.count)
             Divider()
-            listArea
+            listArea(items)
         }
         .frame(minWidth: 360, idealWidth: 558, maxWidth: .infinity)
         .frame(minHeight: 360, idealHeight: 768, maxHeight: .infinity)
@@ -44,17 +42,17 @@ struct HistoryWindowContent: View {
         .onExitCommand { PanelDialogCoordinator.history.close() }
     }
     // MARK: - Header Bar (action bar only — title is in titlebar accessory)
-    private var headerBar: some View {
+    private func headerBar(count: Int) -> some View {
         HStack(spacing: 8) {
-            Spacer()
-            if !filteredItems.isEmpty {
-                Text("\(filteredItems.count)")
+            searchField
+            if count > 0 {
+                Text("\(count)")
                     .font(.system(size: 11, weight: .medium).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(.quaternary))
-                if filteredItems.count != directoryItems.count {
+                if count != directoryItems.count {
                     Text("of \(directoryItems.count)")
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(.tertiary)
@@ -73,7 +71,7 @@ struct HistoryWindowContent: View {
                 .foregroundStyle(.secondary)
             DialogTextField("Filter history…", text: $searchText)
                 .textFieldStyle(.roundedBorder)
-                .font(.system(size: 14))
+                .font(DesignTokens.Typography.body)
                 .focused($isSearchFocused)
             if !searchText.isEmpty {
                 Button {
@@ -98,19 +96,19 @@ struct HistoryWindowContent: View {
         .buttonStyle(.borderless)
         .help("Clear all history")
     }
-    // MARK: - List Area (system inset grouped list, auto scroll + border)
+    // MARK: - History list
     @ViewBuilder
-    private var listArea: some View {
+    private func listArea(_ items: [RecentHistorySelection]) -> some View {
         if directoryItems.isEmpty {
             emptyStateView
-        } else if filteredItems.isEmpty {
+        } else if items.isEmpty {
             noMatchView
         } else {
             VStack(spacing: 0) {
                 columnHeader
                 Divider()
                 List {
-                    ForEach(filteredItems) { item in
+                    ForEach(items) { item in
                         let path = AppState.pathString(for: item.url)
                         HistoryRow(
                             path: path,
@@ -123,13 +121,12 @@ struct HistoryWindowContent: View {
                         .listRowSeparator(.hidden)
                     }
                     .onDelete { indexSet in
-                        let items = filteredItems
                         for idx in indexSet {
                             deleteFromHistory(items[idx])
                         }
                     }
                 }
-                .listStyle(.inset(alternatesRowBackgrounds: true))
+                .listStyle(.bordered(alternatesRowBackgrounds: true))
                 .scrollContentBackground(.hidden)
             }
         }
@@ -143,18 +140,19 @@ struct HistoryWindowContent: View {
                 HStack(spacing: 4) {
                     Text("Date / Time")
                     Image(systemName: sortNewestFirst ? "chevron.down" : "chevron.up")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.caption2)
                 }
                 .frame(width: timeColumnWidth, alignment: .leading)
             }
             .buttonStyle(.plain)
             .help(sortNewestFirst ? "Newest directories first" : "Oldest directories first")
             Text("Directory")
+                .padding(.leading, 28)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: 12, weight: .semibold))
+        .font(DesignTokens.Typography.label)
         .foregroundStyle(.primary)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 7)
         .padding(.vertical, 7)
         .background(Color(nsColor: .controlBackgroundColor))
     }
@@ -180,7 +178,7 @@ struct HistoryWindowContent: View {
                 .font(.system(size: 22))
                 .foregroundStyle(.tertiary)
             Text("No matches for \"\(searchText)\"")
-                .font(.system(size: 14))
+                .font(DesignTokens.Typography.body)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -125,7 +125,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .colorsInputFields:
             return "dialog input field placeholder hint intensity opacity label dark blue rounded text"
         case .panels:
-            return "row height icon size list tree compact normal relaxed spacious hidden files extensions icons show file folder calculate sizes active highlight sorting ascending descending folders first date format short medium relative iso size display kilobytes open single double click"
+            return "row height icon size list tree compact normal relaxed spacious hidden files extensions icons show file folder calculate sizes active highlight sorting ascending descending folders first date format short medium relative iso size display kilobytes open single double click navigation history delay seconds"
         case .preview:
             return "open with editors hex automatic known text image pdf media document archive executable unknown extension file type quick look binary remembered rules"
         case .tabs:

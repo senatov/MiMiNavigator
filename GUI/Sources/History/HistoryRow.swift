@@ -53,8 +53,8 @@ struct HistoryRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(formattedAddedAt)
-                .font(.system(size: 13, weight: .medium).monospacedDigit())
-                .foregroundStyle(.primary)
+                .font(DesignTokens.Typography.label.monospacedDigit())
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(width: timeColumnWidth, alignment: .leading)
             Image(systemName: iconName)
@@ -62,7 +62,7 @@ struct HistoryRow: View {
                 .foregroundStyle(iconColor)
                 .frame(width: 20, alignment: .center)
             highlightedText(path)
-                .font(.system(size: 14, weight: .medium))
+                .font(DesignTokens.Typography.tableCell)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -85,7 +85,7 @@ struct HistoryRow: View {
             .opacity(isHovered ? 1 : 0)
             .animation(.easeInOut(duration: 0.15), value: isHovered)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
         .onHover { hovering in
             isHovered = hovering
@@ -116,14 +116,11 @@ struct HistoryRow: View {
     // MARK: - Build Highlighted Attributed String
     private func buildHighlighted(_ text: String, highlight: String) -> AttributedString {
         var attributed = AttributedString(text)
-        let lowerText = text.lowercased()
-        let lowerHL = highlight.lowercased()
-        var pos = lowerText.startIndex
-        while let range = lowerText.range(of: lowerHL, range: pos..<lowerText.endIndex) {
+        var pos = text.startIndex
+        while let range = text.range(of: highlight, options: .caseInsensitive, range: pos..<text.endIndex) {
             if let s = AttributedString.Index(range.lowerBound, within: attributed),
                let e = AttributedString.Index(range.upperBound, within: attributed) {
                 attributed[s..<e].backgroundColor = .yellow.opacity(0.35)
-                attributed[s..<e].font = .system(size: 14, weight: .regular)
             }
             pos = range.upperBound
         }
