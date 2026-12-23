@@ -23,7 +23,9 @@ enum ColumnAutoFitMetrics {
     static let dividerWidth: CGFloat = 14
     static let emptyColumnWidth: CGFloat = 24
     static let measuredContentInset: CGFloat = 5
-    static let trailingPanelInset: CGFloat = 17
+    static let namePadding: CGFloat = 4
+    static let trailingGripWidth: CGFloat = 8
+    static let trailingPanelInset = 2 * namePadding + trailingGripWidth + ScrollBarConfig.trackWidth
     static let nameIconAndInsetWidth: CGFloat = 34
     static let ownerColumnInsetBoost: CGFloat = 4
     static let textRenderingReserve: CGFloat = 2

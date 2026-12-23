@@ -48,7 +48,7 @@ struct DragSelectionResolver {
         panelFrame: NSRect
     ) -> Bool {
         let xInPanel = windowPoint.x - panelFrame.minX
-        let nameColumnWidth = ColumnLayoutStore.shared.layout(for: side).nameWidth + 8
+        let nameColumnWidth = ColumnLayoutStore.shared.layout(for: side).nameWidth + 2 * ColumnAutoFitMetrics.namePadding
         return xInPanel >= 0 && xInPanel <= nameColumnWidth
     }
 

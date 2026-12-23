@@ -24,16 +24,12 @@ struct FileRowMetadataColumnsView: View {
 
     // MARK: - Divider Spacer
 
-    /// 14pt spacer matching header ResizableDivider width
     private var dividerSpacer: some View {
-        return ZStack {
-            Color.clear.frame(width: 14)
-            Rectangle()
-                .fill(colorStore.activeTheme.columnDividerColor.opacity(0.58))
-                .frame(width: 0.5)
-        }
-        .frame(width: 14)
-        .allowsHitTesting(false)
+        Rectangle()
+            .fill(colorStore.activeTheme.columnDividerColor.opacity(0.58))
+            .frame(width: 0.5)
+            .frame(width: ColumnAutoFitMetrics.dividerWidth)
+            .allowsHitTesting(false)
     }
 
     // MARK: - Cell

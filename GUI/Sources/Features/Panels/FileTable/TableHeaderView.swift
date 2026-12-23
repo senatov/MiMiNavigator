@@ -106,7 +106,7 @@ struct TableHeaderView: View {
             onAutoFit: nil
         )
         .frame(width: layout.nameWidth, alignment: .leading)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, ColumnAutoFitMetrics.namePadding)
         .clipped()
     }
 
@@ -172,7 +172,7 @@ struct TableHeaderView: View {
             onEnd: { layout.saveWidths() },
             color: columnDividerColor,
             onAutoFit: { layout.isColumnReorderActive ? spec.width : autoFitWidth(for: spec.id) },
-            gripWidth: isTrailing ? 8 : ColumnAutoFitMetrics.dividerWidth
+            gripWidth: isTrailing ? ColumnAutoFitMetrics.trailingGripWidth : ColumnAutoFitMetrics.dividerWidth
         )
     }
 

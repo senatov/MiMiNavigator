@@ -20,9 +20,7 @@ final class ColumnLayoutModel: Codable {
     ]
 
     private enum LayoutMetrics {
-        static let dividerWidth: CGFloat = 14
         static let minNameWidth: CGFloat = 60
-        static let trailingContentInset: CGFloat = 17
         static let widthChangeEpsilon: CGFloat = 0.5
         static let unconstrainedWidthFallback: CGFloat = 9_999
     }
@@ -106,9 +104,9 @@ final class ColumnLayoutModel: Codable {
     private var maximumNameWidth: CGFloat {
         guard containerWidth > 0 else { return LayoutMetrics.unconstrainedWidthFallback }
 
-        let dividerTotal = totalDividerWidth(for: fixedColumns.count)
+        let dividerTotal = ColumnAutoFitLayout.dividerTotal(for: fixedColumns.count)
         let currentFixedWidth = totalFixedWidth(for: fixedColumns)
-        let availableWidth = containerWidth - currentFixedWidth - dividerTotal - LayoutMetrics.trailingContentInset
+        let availableWidth = containerWidth - currentFixedWidth - dividerTotal - ColumnAutoFitMetrics.trailingPanelInset
         return max(LayoutMetrics.minNameWidth, availableWidth)
     }
 
@@ -175,20 +173,16 @@ final class ColumnLayoutModel: Codable {
         guard containerWidth > 0 else { return max(id.maxWidth, LayoutMetrics.unconstrainedWidthFallback) }
 
         let remainingFixedColumns = fixedColumns.filter { $0.id != id }
-        let dividerTotal = totalDividerWidth(for: fixedColumns.count)
+        let dividerTotal = ColumnAutoFitLayout.dividerTotal(for: fixedColumns.count)
         let remainingFixedWidth = totalFixedWidth(for: remainingFixedColumns)
 
         let maximumWidth = containerWidth
             - LayoutMetrics.minNameWidth
             - remainingFixedWidth
             - dividerTotal
-            - LayoutMetrics.trailingContentInset
+            - ColumnAutoFitMetrics.trailingPanelInset
 
         return max(id.minDragWidth, min(id.maxWidth, maximumWidth))
-    }
-
-    private func totalDividerWidth(for fixedColumnCount: Int) -> CGFloat {
-        CGFloat(fixedColumnCount) * LayoutMetrics.dividerWidth
     }
 
     private func clampNameWidth(_ value: CGFloat) -> CGFloat {

@@ -184,7 +184,7 @@ struct FileRow: View, Equatable {
         )
         .frame(minWidth: 60, maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, ColumnAutoFitMetrics.namePadding)
     }
 
     // MARK: - Normal file row renderer
@@ -220,7 +220,7 @@ struct FileRow: View, Equatable {
             )
             .frame(width: layout.nameWidth, alignment: .leading)
             .padding(.vertical, 2)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, ColumnAutoFitMetrics.namePadding)
         } else {
             FileRowView(
                 file: file,
@@ -232,7 +232,7 @@ struct FileRow: View, Equatable {
             .frame(width: layout.nameWidth, alignment: .leading)
             .clipped()
             .padding(.vertical, 2)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, ColumnAutoFitMetrics.namePadding)
         }
     }
 

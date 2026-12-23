@@ -42,7 +42,7 @@ struct DirectoryTreeRow: View {
                 nameView
                     .frame(width: nameWidth, alignment: .leading)
                     .clipped()
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, ColumnAutoFitMetrics.namePadding)
                 FileRowMetadataColumnsView(file: file, layout: layout, isParentEntry: file.isParentEntry,
                                            colorStore: colors, showSizeInKB: preferences.snapshot.showSizeInKB)
             }

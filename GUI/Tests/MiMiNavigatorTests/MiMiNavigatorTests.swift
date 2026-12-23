@@ -28,11 +28,11 @@ final class MiMiNavigatorTests: XCTestCase {
             containerWidth: 787,
             fixedColumns: fixedColumns
         )
-        XCTAssertEqual(nameWidth, 299)
+        XCTAssertEqual(nameWidth, 285)
         XCTAssertEqual(
             nameWidth + ColumnAutoFitLayout.totalFixedWidth(fixedColumns)
                 + ColumnAutoFitLayout.dividerTotal(for: fixedColumns.count)
-                + ColumnAutoFitMetrics.trailingPanelInset,
+                + 2 * ColumnAutoFitMetrics.namePadding + ColumnAutoFitMetrics.trailingGripWidth + ScrollBarConfig.trackWidth,
             787
         )
     }
