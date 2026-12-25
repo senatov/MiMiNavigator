@@ -20,7 +20,15 @@ struct PanelState {
     var breadcrumbDisplayPath: String?
 
     /// Currently selected file
-    var selectedFile: CustomFile?
+    var selectedFile: CustomFile? {
+        didSet {
+            if selectedFile?.isParentEntry != true {
+                parentHighlighted = false
+                parentKeyTime = nil
+            }
+        }
+    }
+    var parentKeyTime: ContinuousClock.Instant?
 
     // MARK: - Filter
     var filterQuery: String = ""

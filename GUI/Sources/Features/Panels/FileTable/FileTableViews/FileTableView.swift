@@ -82,7 +82,6 @@ struct FileTableView: View {
         get { appState[panel: panelSide].parentHighlighted }
         nonmutating set { appState[panel: panelSide].parentHighlighted = newValue }
     }
-    @State var lastTopEdgeKeyPressAt: Date? = nil
 
     /// Throttle for PgUp/PgDown — prevents overwhelming with rapid keypresses
     let pageNavThrottle = KeypressThrottle(interval: 0.08)

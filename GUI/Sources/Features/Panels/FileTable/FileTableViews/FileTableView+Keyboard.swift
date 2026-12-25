@@ -108,52 +108,8 @@ extension FileTableView {
 
     // MARK: - Top Edge Parent Navigation
     private func handleTopEdgeParentNavigation() -> Bool {
-        guard isAtTopEdge else {
-            lastTopEdgeKeyPressAt = nil
-            isParentStripHighlighted = false
-            return false
-        }
-        let now = Date()
-        let isSecondQuickPress = lastTopEdgeKeyPressAt.map { now.timeIntervalSince($0) <= 0.45 } ?? false
-        lastTopEdgeKeyPressAt = now
-        if isSecondQuickPress {
-            activateParentFromTopEdge()
-        } else {
-            highlightParentFromTopEdge()
-        }
-        return true
-    }
-
-    private var isAtTopEdge: Bool {
-        let path = appState.url(for: panelSide).path
-        guard !path.isEmpty, path != "/" else { return false }
-        guard !cachedSortedRows.isEmpty else { return true }
-        guard let selectedID else { return true }
-        return cachedIndexByID[selectedID] == 0
-    }
-
-    private func highlightParentFromTopEdge() {
-        let parentFile = CustomFile.parentLink(from: appState.url(for: panelSide).path)
-        selectedID = nil
-        isParentStripHighlighted = true
-        onSelect(parentFile)
-        log.debug("[Nav] top edge parent highlighted panel=\(panelSide.rawValue) path='\(parentFile.urlValue.path)'")
-    }
-
-    private func activateParentFromTopEdge() {
-        if AppState.isRemotePath(appState.url(for: panelSide)) {
-            selectedID = nil
-            isParentStripHighlighted = false
-            log.info("[Nav] top edge remote parent activated panel=\(panelSide.rawValue)")
-            Task { @MainActor in
-                await appState.navigateToParent(on: panelSide)
-            }
-            return
-        }
-        let parentFile = CustomFile.parentLink(from: appState.url(for: panelSide).path)
-        selectedID = nil
-        isParentStripHighlighted = false
-        log.info("[Nav] top edge parent activated panel=\(panelSide.rawValue) path='\(parentFile.urlValue.path)'")
-        onDoubleClick(parentFile)
+        guard cachedSortedRows.isEmpty || selectedID == nil || isParentStripHighlighted
+            || selectedID.flatMap({ cachedIndexByID[$0] }) == 0 else { return false }
+        return appState.selectKeyboardParent(on: panelSide)
     }
 }

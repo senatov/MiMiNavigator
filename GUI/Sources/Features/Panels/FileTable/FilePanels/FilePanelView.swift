@@ -95,9 +95,6 @@ struct FilePanelView: View {
         .dropPreviewsFormation(.stack)
         .controlSize(.regular)
         .contentShape(Rectangle())
-        .onChange(of: currentMode) { _, _ in
-            registerNonListKeyboardCallbacks()
-        }
         .panelFocus(panelSide: viewModel.panelSide) {
             appState.showFavTreePopup = false
         }
@@ -156,7 +153,7 @@ struct FilePanelView: View {
     var selectedIDBinding: Binding<CustomFile.ID?> {
         Binding<CustomFile.ID?>(
             get: {
-                selectedFile?.id
+                selectedFile?.isParentEntry == true ? nil : selectedFile?.id
             },
             set: { newValue in
                 if newValue == nil {

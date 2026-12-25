@@ -93,7 +93,7 @@ struct TableKeyboardNavigation {
         guard !files.isEmpty else { return }
         // From parent strip → land on first file
         guard let _ = selectedID.wrappedValue else {
-            selectAndScroll(at: min(files.count - 1, pageStep))
+            selectAndScroll(at: 0)
             return
         }
         let idx = currentIndex()

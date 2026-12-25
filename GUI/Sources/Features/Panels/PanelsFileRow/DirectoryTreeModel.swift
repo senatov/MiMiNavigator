@@ -135,20 +135,24 @@ final class DirectoryTreeModel {
 
     // MARK: - Navigate Visible Rows
     func register(in state: AppState, panel: FavPanelSide) {
-        let move: (Int) -> Void = { [weak self, weak state] delta in
-            guard let self, let state, !self.rows.isEmpty else { return }
-            let current = panel == .left ? state.selectedLeftFile : state.selectedRightFile
-            let index = self.rows.firstIndex { $0.id == current?.id } ?? (delta > 0 ? -1 : 0)
-            let target = min(self.rows.count - 1, max(0, index + delta))
-            let file = self.rows[target].file
+        let select: (Int) -> Void = { [weak self, weak state] index in
+            guard let self, let state, self.rows.indices.contains(index) else { return }
+            let file = self.rows[index].file
             state.select(file, on: panel)
             self.position.scrollTo(id: file.id)
+        }
+        let move: (Int) -> Void = { [weak self, weak state] delta in
+            guard let self, let state else { return }
+            let current = state.panel(panel).selectedFile
+            let index = self.rows.firstIndex { $0.id == current?.id }
+            if delta < 0, (index ?? 0) == 0, state.selectKeyboardParent(on: panel) { return }
+            select(index.map { min(self.rows.count - 1, max(0, $0 + delta)) } ?? 0)
         }
         state.navigationCallbacks[panel] = PanelNavigationCallbacks(
             ownerID: owner, moveUp: { move(-1) }, moveDown: { move(1) },
             pageUp: { [weak self] in move(-(self?.pageSize ?? 1)) },
             pageDown: { [weak self] in move(self?.pageSize ?? 1) },
-            jumpToFirst: { [weak self] in move(-(self?.rows.count ?? 0)) },
-            jumpToLast: { [weak self] in move(self?.rows.count ?? 0) })
+            jumpToFirst: { select(0) },
+            jumpToLast: { [weak self] in select((self?.rows.count ?? 0) - 1) })
     }
 }

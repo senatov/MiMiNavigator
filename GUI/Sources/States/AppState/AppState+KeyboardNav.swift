@@ -18,6 +18,32 @@ extension AppState {
     func navigateToFirst() { navigationCallbacks[focusedPanel]?.jumpToFirst() }
     func navigateToLast() { navigationCallbacks[focusedPanel]?.jumpToLast() }
 
+    // MARK: - Open Keyboard Parent
+    func openKeyboardParent(on panel: FavPanelSide) {
+        self[panel: panel].parentHighlighted = false
+        self[panel: panel].parentKeyTime = nil
+        log.info("[Nav] keyboard parent activated panel=\(panel.rawValue)")
+        Task { await navigateToParent(on: panel) }
+    }
+
+    // MARK: - Select Parent Above First Row
+    func selectKeyboardParent(on panel: FavPanelSide) -> Bool {
+        let path = url(for: panel).path
+        guard !path.isEmpty, path != "/" else { return false }
+        let now = ContinuousClock.now
+        if self[panel: panel].parentHighlighted, let previous = self[panel: panel].parentKeyTime,
+           previous.duration(to: now) <= .milliseconds(450) {
+            openKeyboardParent(on: panel)
+            return true
+        }
+        select(CustomFile.parentLink(from: path), on: panel)
+        self[panel: panel].parentHighlighted = true
+        self[panel: panel].parentKeyTime = now
+        setSelectedIndex(0, for: panel)
+        log.debug("[Nav] keyboard parent highlighted panel=\(panel.rawValue)")
+        return true
+    }
+
     // MARK: - Mark current file and move (Shift+Up/Down)
     func markCurrentAndMove(direction: Int) {
         let panel = focusedPanel

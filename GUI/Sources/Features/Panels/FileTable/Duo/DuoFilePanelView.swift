@@ -55,6 +55,9 @@ struct DuoFilePanelView: View {
             if let menu { VolumesMenuOverlay(menu: menu) }
         }
         .onAppear(perform: onAppear)
+        .onChange(of: appState.focusedPanel, initial: true) { _, panel in
+            if previewStore.isVisible && previewStore.previewSide == panel { previewStore.swapSide() }
+        }
         .onDisappear(perform: onDisappear)
         .onChange(of: leftPanelWidth) { _, newValue in
             guard newValue > 0, isInitialized else { return }
@@ -349,9 +352,7 @@ extension DuoFilePanelView {
         handler.onOpenSelected = { appState.openSelectedItem() }
         handler.onRefreshPanels = { appState.forceRefreshBothPanels() }
         handler.onToggleHiddenFiles = { appState.toggleShowHiddenFiles() }
-        handler.onOpenSettings = {
-            HotKeySettingsCoordinator.shared.showSettings()
-        }
+        handler.onOpenSettings = { HotKeySettingsCoordinator.shared.showSettings() }
         handler.onRenameFile = { actions.performRename() }
         handler.onTogglePreview = { [appState] in
             PreviewPaneStore.shared.toggle(sourceSide: appState.focusedPanel)

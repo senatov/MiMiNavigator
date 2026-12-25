@@ -25,7 +25,6 @@ final class DuoFilePanelKeyboardHandler {
     var onExit: (() -> Void)?
     var onFindFiles: (() -> Void)?
     var onOpenSelected: (() -> Void)?
-    var onParentDirectory: (() -> Void)?
     var onRefreshPanels: (() -> Void)?
     var onToggleHiddenFiles: (() -> Void)?
     var onOpenSettings: (() -> Void)?
@@ -231,7 +230,7 @@ final class DuoFilePanelKeyboardHandler {
 
             case .parentDirectory:
                 log.info("[KEY] → Parent Directory")
-                onParentDirectory?()
+                appState.openKeyboardParent(on: appState.focusedPanel)
                 return nil
 
             case .refreshPanels:
