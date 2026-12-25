@@ -107,8 +107,10 @@ extension FindFilesViewModel {
 
     // MARK: - Recently Modified Files
     func applyRecentlyModifiedPreset() {
-        applyLargeStaleFilesPreset()
-        advancedSettings.activePreset = .recentlyModified
+        applyPresetDefaults(.recentlyModified)
+        advancedSettings.searchInSubdirectories = true
+        advancedSettings.itemTypeFilter = .filesOnly
+        advancedSettings.emptyFoldersOnly = false
         advancedSettings.useSizeFilter = false
         advancedSettings.useStaleItemFilter = false
         advancedSettings.deletableOnly = false

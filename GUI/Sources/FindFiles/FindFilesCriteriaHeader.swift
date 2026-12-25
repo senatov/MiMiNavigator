@@ -14,12 +14,12 @@ struct FindFilesCriteriaHeader: View {
         HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal.decrease.circle")
                 .foregroundStyle(.tertiary)
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 HStack(spacing: 4) {
                     ForEach(criteria, id: \.self) { value in
                         Text(value)
-                            .font(DesignTokens.Typography.micro)
-                            .foregroundStyle(.secondary)
+                            .font(.body)
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
                         if value != criteria.last {
                             Text("·")
@@ -28,8 +28,8 @@ struct FindFilesCriteriaHeader: View {
                     }
                 }
             }
+            .scrollIndicators(.hidden)
         }
-        .frame(maxWidth: 520)
         .help("Active search criteria")
     }
 }
@@ -45,23 +45,24 @@ struct FindFilesActiveFiltersBar: View {
             HStack(spacing: 7) {
                 Image(systemName: "line.3.horizontal.decrease.circle.fill")
                     .foregroundStyle(Color.accentColor)
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     HStack(spacing: 6) {
                         ForEach(viewModel.activeAdvancedFilterChips, id: \.self) { value in
                             Text(value)
-                                .font(DesignTokens.Typography.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.primary)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(.quaternary, in: Capsule())
                         }
                         if let warning = viewModel.advancedCriteriaWarning {
                             Label(warning, systemImage: "exclamationmark.triangle.fill")
-                                .font(DesignTokens.Typography.caption)
+                                .font(.body.weight(.medium))
                                 .foregroundStyle(.orange)
                         }
                     }
                 }
+                .scrollIndicators(.hidden)
                 DownToolbarButtonView(title: "Reset Filters", systemImage: "arrow.counterclockwise", iconTint: .blue) {
                     viewModel.resetAdvancedFilters()
                 }

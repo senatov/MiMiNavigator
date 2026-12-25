@@ -12,7 +12,7 @@ struct FindFilesTemplateSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Templates", systemImage: "shippingbox.fill")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), alignment: .leading)], alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)], alignment: .leading, spacing: 8) {
                 template("Large stale files", icon: "externaldrive.fill", preset: .largeStaleFiles, action: viewModel.applyLargeStaleFilesPreset)
                 template("App leftovers", icon: "app.dashed", preset: .applicationLeftovers, action: viewModel.applyApplicationLeftoversPreset)
                 template("Empty old folders", icon: "folder.badge.minus", preset: .emptyStaleFolders, action: viewModel.applyEmptyStaleFoldersPreset)
@@ -26,12 +26,12 @@ struct FindFilesTemplateSection: View {
             }
             FindFilesQuickThresholds(settings: $viewModel.advancedSettings)
             Text("Selecting a template again restores its defaults. The Manual tab keeps a separate set of custom criteria.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.body)
+                .foregroundStyle(.primary)
             if viewModel.advancedSettings.usesApplicationLeftovers {
                 Text("Searches Library app data and excludes installed apps. Turn off App leftovers only to search the selected directory normally.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(.primary)
             }
         }
         .padding(12)
@@ -82,6 +82,7 @@ struct FindFilesTemplateSection: View {
         let selected = viewModel.isPresetActive(preset)
         return Button(action: action) {
             Label(title, systemImage: selected ? "checkmark.circle.fill" : icon)
+                .font(.body.weight(selected ? .semibold : .regular))
         }
         .buttonStyle(ThemedButtonStyle(isSelected: selected))
     }

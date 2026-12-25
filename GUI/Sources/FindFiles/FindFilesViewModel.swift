@@ -92,6 +92,7 @@ final class FindFilesViewModel {
     private let remoteEngine = RemoteFindFilesEngine()
     private var isRemoteSearchRunning = false
     private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingResults: [FindFilesResult] = []
     private var searchGeneration = UUID()
     private var statsUpdateTask: Task<Void, Never>?
 
@@ -112,6 +113,7 @@ final class FindFilesViewModel {
         let settings = activeSearchSettings
         let applicationLeftoversOnly = settings.usesApplicationLeftovers
         let targetPath = settings.searchDirectory
+        pendingResults.removeAll()
         results.removeAll()
         selectedResultIDs.removeAll()
         selectedResult = nil
@@ -219,14 +221,15 @@ final class FindFilesViewModel {
             )
             for await result in stream {
                 guard !Task.isCancelled, let self, self.searchGeneration == generation else { return }
-                self.results.append(result)
-                if self.results.count >= criteria.resultLimit {
+                self.pendingResults.append(result)
+                if self.results.count + self.pendingResults.count >= criteria.resultLimit {
                     await engine.reachResultLimit()
                     break
                 }
             }
             let finalStats = await engine.getStats()
             guard !Task.isCancelled, let self, self.searchGeneration == generation else { return }
+            self.publishPendingResults()
             self.stats = finalStats
             self.stopStatsPolling()
             self.searchState = .completed
@@ -308,6 +311,7 @@ final class FindFilesViewModel {
         guard searchState == .searching else { return }
         log.info("[FindFiles] Cancelling search")
         // 1. Immediately update UI state — stops animation
+        publishPendingResults()
         searchState = .cancelled
         // 2. Stop stats polling
         stopStatsPolling()
@@ -328,6 +332,13 @@ final class FindFilesViewModel {
         continuation.resume(returning: .skip)
     }
 
+    // MARK: - Publish Local Results
+    private func publishPendingResults() {
+        guard !pendingResults.isEmpty else { return }
+        results.append(contentsOf: pendingResults)
+        pendingResults.removeAll(keepingCapacity: true)
+    }
+
     // MARK: - Stats Polling
     /// High-frequency polling for live currentPath updates in status bar
     private func startStatsPolling() {
@@ -339,6 +350,7 @@ final class FindFilesViewModel {
                 let currentStats = self.isRemoteSearchRunning
                     ? await self.remoteEngine.getStats() : await engine.getStats()
                 guard !Task.isCancelled else { break }
+                if self.activeModule != .cleanup { self.publishPendingResults() }
                 self.stats = currentStats
                 try? await Task.sleep(for: .milliseconds(150))
             }

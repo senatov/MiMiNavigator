@@ -24,14 +24,18 @@ struct FindFilesModuleHeader: View {
                 Text(selection == .cleanup ? "Cleanup" : "File Search")
                     .font(.headline)
                 Text(locationDescription)
-                    .font(DesignTokens.Typography.path)
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            Spacer(minLength: 0)
             FixedTabStrip(options: Self.options, selection: selection, alignment: .trailing) { selection = $0 }
+                .frame(maxWidth: 360)
+                .frame(height: 32)
                 .layoutPriority(1)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)

@@ -102,12 +102,11 @@ struct FindFilesResultsView: View {
         .onChange(of: viewModel.searchState) {
             if viewModel.searchState == .searching { userHasSelected = false }
             if viewModel.searchState != .searching {
-                sortTask?.cancel()
-                sortTask = nil
+                cancelPendingSort()
                 rebuildSort()
             }
         }
-        .onDisappear { sortTask?.cancel() }
+        .onDisappear { cancelPendingSort() }
     }
 
     // MARK: - Sort
@@ -116,6 +115,13 @@ struct FindFilesResultsView: View {
         cachedSorted = viewModel.results.sorted(using: sortOrder)
     }
 
+    // MARK: - Cancel Pending Sort
+    private func cancelPendingSort() {
+        sortTask?.cancel()
+        sortTask = nil
+    }
+
+    // MARK: - Schedule Sort
     private func scheduleSort() {
         if cachedSorted.isEmpty {
             rebuildSort()
@@ -124,10 +130,7 @@ struct FindFilesResultsView: View {
         guard sortTask == nil else { return }
         sortTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else {
-                sortTask = nil
-                return
-            }
+            guard !Task.isCancelled else { return }
             rebuildSort()
             sortTask = nil
         }
@@ -165,8 +168,8 @@ struct FindFilesResultsView: View {
     private var resultsToolbar: some View {
         HStack(spacing: 8) {
             Text("\(viewModel.selectedResultIDs.count) selected")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .font(.body.monospacedDigit())
+                .foregroundStyle(.primary)
             Spacer()
             DownToolbarButtonView(title: "Autofit", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right", iconTint: .blue) { fitColumns() }
             Menu {

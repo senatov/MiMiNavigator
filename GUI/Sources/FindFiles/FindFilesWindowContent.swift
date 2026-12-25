@@ -29,36 +29,48 @@ struct FindFilesWindowContent: View {
             ZStack {
                 WindowMaterialBackground(tint: dialogBgColor) { dialogBgColor }.ignoresSafeArea()
                 VStack(spacing: 0) {
-                    if selectedTab == .cleanup {
-                        if viewModel.isRemoteLocation {
-                            FindFilesSearchLocation(viewModel: viewModel)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                        }
-                        FindFilesModuleHeader(
-                            selection: $selectedTab,
-                            searchDirectory: viewModel.searchDirectory,
-                            isRemoteLocation: viewModel.isRemoteLocation
-                        )
-                        if viewModel.isRemoteLocation {
-                            RemoteCleanupView(searchDirectory: viewModel.searchDirectory)
-                                .id(viewModel.searchDirectory)
-                                .frame(maxHeight: .infinity)
-                        } else {
-                            JunkFinderView(appState: appState)
+                    // Keep the table mounted while AppKit finishes pending row updates.
+                    ZStack {
+                        VStack(spacing: 0) {
+                            if selectedTab != .cleanup {
+                                criteriaPane
+                                    .frame(height: clampedCriteriaHeight(totalHeight: geometry.size.height))
+                                FindFilesSplitDivider(
+                                    criteriaHeight: $criteriaHeight,
+                                    totalHeight: geometry.size.height,
+                                    persistenceKey: criteriaHeightKey(for: selectedTab),
+                                    minimumHeight: minimumCriteriaHeight
+                                )
+                            }
+                            FindFilesResultsView(viewModel: viewModel, appState: appState)
                                 .frame(maxHeight: .infinity)
                         }
-                    } else {
-                        criteriaPane
-                            .frame(height: clampedCriteriaHeight(totalHeight: geometry.size.height))
-                        FindFilesSplitDivider(
-                            criteriaHeight: $criteriaHeight,
-                            totalHeight: geometry.size.height,
-                            persistenceKey: criteriaHeightKey(for: selectedTab),
-                            minimumHeight: minimumCriteriaHeight
-                        )
-                        FindFilesResultsView(viewModel: viewModel, appState: appState)
-                            .frame(maxHeight: .infinity)
+                        .opacity(selectedTab == .cleanup ? 0 : 1)
+                        .disabled(selectedTab == .cleanup)
+                        .allowsHitTesting(selectedTab != .cleanup)
+                        .accessibilityHidden(selectedTab == .cleanup)
+                        if selectedTab == .cleanup {
+                            VStack(spacing: 0) {
+                                if viewModel.isRemoteLocation {
+                                    FindFilesSearchLocation(viewModel: viewModel)
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 8)
+                                }
+                                FindFilesModuleHeader(
+                                    selection: $selectedTab,
+                                    searchDirectory: viewModel.searchDirectory,
+                                    isRemoteLocation: viewModel.isRemoteLocation
+                                )
+                                if viewModel.isRemoteLocation {
+                                    RemoteCleanupView(searchDirectory: viewModel.searchDirectory)
+                                        .id(viewModel.searchDirectory)
+                                        .frame(maxHeight: .infinity)
+                                } else {
+                                    JunkFinderView(appState: appState)
+                                        .frame(maxHeight: .infinity)
+                                }
+                            }
+                        }
                     }
                     Rectangle()
                         .fill(Color(nsColor: .separatorColor))
@@ -86,6 +98,7 @@ struct FindFilesWindowContent: View {
         }
         .onChange(of: selectedTab) { oldTab, newTab in
             guard viewModel.activeModule != newTab else { return }
+            log.info("[FindFiles] module \(oldTab.rawValue) -> \(newTab.rawValue), results=\(viewModel.results.count), state=\(viewModel.searchState)")
             if oldTab != .cleanup { MiMiDefaults.shared.set(Double(criteriaHeight), forKey: criteriaHeightKey(for: oldTab)) }
             if newTab != .cleanup { criteriaHeight = restoredCriteriaHeight(for: newTab) }
             viewModel.activeModule = newTab
@@ -133,14 +146,9 @@ struct FindFilesWindowContent: View {
                 searchDirectory: viewModel.searchDirectory,
                 isRemoteLocation: viewModel.isRemoteLocation
             )
-            ZStack {
-                inputAreaWithBorder
-                if viewModel.searchState == .searching {
-                    searchSpinnerOverlay
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
+            inputAreaWithBorder
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
             FindFilesActiveFiltersBar(viewModel: viewModel)
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
@@ -190,7 +198,7 @@ struct FindFilesWindowContent: View {
                 Text(viewModel.stats.resultLimitReached
                     ? "\(viewModel.results.count)+ found · refine search"
                     : "\(viewModel.results.count) found")
-                    .font(.subheadline.weight(.medium))
+                    .font(.body.weight(.semibold))
                     .monospacedDigit()
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -269,9 +277,9 @@ struct FindFilesWindowContent: View {
                     switch viewModel.searchState {
                     case .idle:
                         Image(systemName: "circle")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                         Text("Ready")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                     case .searching:
                         ProgressView()
                             .controlSize(.small)
@@ -289,12 +297,12 @@ struct FindFilesWindowContent: View {
                             .foregroundStyle(.primary)
                     case .cancelled:
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                         Text("Cancelled")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                     }
                 }
-                .font(DesignTokens.Typography.caption)
+                .font(.body)
 
                 FindFilesCriteriaHeader(criteria: viewModel.searchState == .idle
                     ? viewModel.activeCriteriaSummary : viewModel.submittedCriteriaSummary)
@@ -317,40 +325,19 @@ struct FindFilesWindowContent: View {
                                 .foregroundStyle(.orange)
                         }
                     }
-                    .font(DesignTokens.Typography.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(.primary)
                 }
             }
             if viewModel.searchState == .searching, !viewModel.stats.currentPath.isEmpty {
                 Text(viewModel.stats.currentPath)
-                    .font(DesignTokens.Typography.path)
-                    .foregroundStyle(.tertiary)
+                    .font(.body.monospaced())
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.1), value: viewModel.stats.currentPath)
             }
         }
-    }
-
-    // MARK: - Search Spinner Overlay
-    /// Large non-blocking spinner centered over the input area during search.
-    /// Uses allowsHitTesting(false) so all inputs remain fully interactive.
-    private var searchSpinnerOverlay: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.ultraThinMaterial.opacity(0.5))
-            VStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.large)
-                    .scaleEffect(3)
-                    .frame(width: 96, height: 96)
-                Text("\(viewModel.results.count) found")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .allowsHitTesting(false)
-        .transition(reduceMotion ? .identity : .opacity.animation(.easeInOut(duration: 0.2)))
     }
 }

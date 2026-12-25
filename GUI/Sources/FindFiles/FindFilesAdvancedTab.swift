@@ -82,8 +82,8 @@ struct FindFilesAdvancedTab: View {
                 .font(.system(size: 14))
                 .foregroundStyle(.blue)
             Text("Content search scans text files only. Archive search supports ZIP, 7z, TAR, GZ, BZ2, XZ, RAR, JAR and 40+ other formats.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.body)
+                .foregroundStyle(.primary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
@@ -138,8 +138,8 @@ struct FindFilesAdvancedTab: View {
                     .font(.body)
                     .foregroundStyle(.primary)
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(.primary)
             }
             Spacer()
             Toggle("", isOn: isOn)
