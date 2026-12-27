@@ -3,12 +3,6 @@
 //
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Toolbar popup dropdown listing registered (S)FTP connections.
-//   Each row: lamp button (connect/disconnect) + server name.
-//   Double-click on name → navigate active panel to remote dir.
-//   Connected = green lamp + dark green name.
-//   Error = red lamp + red name.
-//   Idle = grey lamp + standard color.
-//   Compact, crisp monospaced font — mirrors macOS Selection popup style.
 
 import AppKit
 import FileModelKit
