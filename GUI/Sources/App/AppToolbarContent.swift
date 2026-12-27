@@ -199,6 +199,13 @@ private struct MailToolbarButtonStyle: ButtonStyle {
 // MARK: - App Window Title
 private struct AppWindowTitle: View {
     let version: String
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var buildColor: Color {
+        colorScheme == .dark
+            ? Color(nsColor: #colorLiteral(red: 0.48, green: 0.72, blue: 1, alpha: 1))
+            : Color(nsColor: #colorLiteral(red: 0.04, green: 0.19, blue: 0.45, alpha: 1))
+    }
 
     var body: some View {
         HStack(spacing: 7) {
@@ -209,12 +216,21 @@ private struct AppWindowTitle: View {
                 .frame(width: 28, height: 28)
                 .offset(y: -2.5)
                 .accessibilityHidden(true)
-            Text("MiMiNavigator")
-                .font(.custom("Academy Engraved LET", size: 16))
-                .foregroundStyle(.primary)
-            Text("V \(version) \(AppBuildInfo.buildDetails)")
-                .font(.system(size: 14, design: .serif))
-                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("MiMiNavigator")
+                    .font(.custom("Academy Engraved LET", size: 16))
+                    .foregroundStyle(.primary)
+                Text("V \(version)")
+                if let build = AppBuildInfo.buildNumber {
+                    Text("(\(build))")
+                        .foregroundStyle(buildColor)
+                }
+                if let date = AppBuildInfo.buildDate {
+                    Text(date)
+                }
+            }
+            .font(.system(size: 14, design: .serif))
+            .foregroundStyle(.secondary)
         }
         .fixedSize()
         .accessibilityElement(children: .combine)
