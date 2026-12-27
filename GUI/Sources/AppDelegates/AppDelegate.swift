@@ -343,6 +343,7 @@ import LogKit
         async let helpers: Void = HelperProcessCleanup.stop(HelperProcessCleanup.active())
         log.info("[AppDelegate] cleanup step directory size shutdown begin")
         await DirectorySizeService.shared.shutdown()
+        await RemoteServerKeychain.waitForPendingWrites()
         log.info("[AppDelegate] cleanup step directory size shutdown done")
         if let scanner = state?.scanner {
             log.info("[AppDelegate] cleanup step scanner stop begin")

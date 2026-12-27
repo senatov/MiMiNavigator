@@ -150,7 +150,7 @@ extension ConnToSrvrView {
         }
 
         RemoteServerKeychain.deletePassword(for: draft)
-        log.debug("[ConnToSrvr] keepPassword disabled, removed stored password for \(draft.displayName)")
+        log.debug("[ConnToSrvr] keepPassword disabled, queued password deletion for \(draft.displayName)")
     }
 
     func persistDraftBookmark() {

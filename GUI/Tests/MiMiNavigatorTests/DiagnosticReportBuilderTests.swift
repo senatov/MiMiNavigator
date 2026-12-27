@@ -1,9 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
-
 @testable import MiMiNavigator
-
 // MARK: - Diagnostic Report Builder Tests
 final class DiagnosticReportBuilderTests: XCTestCase {
     // MARK: - Personal Identifiers
@@ -18,7 +16,6 @@ final class DiagnosticReportBuilderTests: XCTestCase {
         XCTAssertTrue(result.contains("[HOME]"))
         XCTAssertTrue(result.contains("[REMOTE]"))
     }
-
     // MARK: - Secrets
     func testSanitizeRemovesCommonSecrets() {
         let source = "token=abc123 password: hunter2 api_key=private authorization=Bearer-secret"
@@ -29,7 +26,6 @@ final class DiagnosticReportBuilderTests: XCTestCase {
         XCTAssertFalse(result.contains("Bearer-secret"))
         XCTAssertEqual(result.components(separatedBy: "[REDACTED]").count - 1, 4)
     }
-
     // MARK: - Comment Length
     func testReportKeepsErrorWithinCommentLimitWithoutLogs() {
         let report = DiagnosticReportBuilder.make(title: "Connection Failed", message: "SFTP timed out after 30 seconds " + String(repeating: "x", count: 1_000))
@@ -38,7 +34,6 @@ final class DiagnosticReportBuilderTests: XCTestCase {
         XCTAssertTrue(report.contains("SFTP timed out after 30 seconds"))
         XCTAssertFalse(report.contains("Relevant log excerpt"))
     }
-
     // MARK: - Version Sanitization
     func testSanitizePreservesVersionButRedactsIPAddress() {
         let result = DiagnosticReportBuilder.sanitize("version 0.9.9.6.3 host 192.168.1.42")
@@ -46,10 +41,35 @@ final class DiagnosticReportBuilderTests: XCTestCase {
         XCTAssertTrue(result.contains("[IP]"))
     }
 }
-
 // MARK: - Application Lifecycle Tests
 @MainActor
 final class ApplicationLifecycleTests: XCTestCase {
+    // MARK: - Old Dismissal Must Not Hide New Progress
+    func testImmediateProgressReuse() async throws {
+        let progress = ProgressPanel()
+        progress.show(title: "First", status: "Starting")
+        defer { progress.hide() }
+        progress.hide()
+        progress.show(title: "Second", status: "Running")
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(progress.isVisible)
+        XCTAssertEqual(progress.titleLabel?.stringValue, "Second")
+    }
+    // MARK: - Release Hidden Media Content
+    func testMediaDismissalReleasesPreview() async throws {
+        let media = MediaInfoPanel.shared
+        for _ in 0..<3 {
+            media.show(title: "Preview", text: "Info")
+            media.previewImage = NSImage(size: NSSize(width: 64, height: 64))
+            weak let image = media.previewImage
+            media.hide()
+            for _ in 0..<50 where media.panel != nil { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertNil(media.panel)
+            XCTAssertNil(media.previewImage)
+            XCTAssertNil(image)
+            XCTAssertTrue(media.rawText.isEmpty)
+        }
+    }
     // MARK: - Worker Ownership
     func testShutdownStopsOnlyOwnedTools() async throws {
         let worker = Process()
@@ -72,7 +92,6 @@ final class ApplicationLifecycleTests: XCTestCase {
         XCTAssertNil(HelperProcessCleanup.Worker(worker.processIdentifier))
         XCTAssertTrue(other.isRunning)
     }
-
     // MARK: - Prompt Deferral
     func testDeclineAndManualReopen() async throws {
         let coordinator = UpdateCoordinator.shared
@@ -100,7 +119,6 @@ final class ApplicationLifecycleTests: XCTestCase {
         XCTAssertTrue(NSApp.windows.contains { $0.title == "Software Update" && $0.isVisible })
     }
 }
-
 // MARK: - Resource Diagnostics Tests
 final class ResourceDiagnosticsTests: XCTestCase {
     // MARK: - Per Core CPU Accounting
@@ -112,7 +130,6 @@ final class ResourceDiagnosticsTests: XCTestCase {
         XCTAssertNil(first.percent(since: next))
         XCTAssertEqual(try XCTUnwrap(next.percent(since: first)), 150, accuracy: 0.001)
     }
-
     // MARK: - Read a Live Snapshot
     @MainActor
     func testLiveProcessCountersIncludeUnmanagedChild() async throws {
@@ -131,7 +148,6 @@ final class ResourceDiagnosticsTests: XCTestCase {
         XCTAssertNil(HelperProcessCleanup.Worker(child.processIdentifier))
     }
 }
-
 // MARK: - Window materials
 @MainActor
 final class WindowMaterialTests: XCTestCase {
@@ -142,7 +158,6 @@ final class WindowMaterialTests: XCTestCase {
             XCTAssertEqual(style.resolved(reduceTransparency: true), style.usesWash ? .solid : style)
         }
     }
-
     // MARK: - Live material changes
     func testMaterialSwitchingAndWash() async throws {
         let suite = UUID().uuidString
@@ -174,7 +189,6 @@ final class WindowMaterialTests: XCTestCase {
         XCTAssertGreaterThan(defaults.double(forKey: WindowMaterialPreferences.washKey), 0.45)
         XCTAssertEqual(backdrops(in: host), 1)
     }
-
     // MARK: - Exercise the visible controls
     private func click(_ window: NSWindow, at point: NSPoint) throws {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
@@ -184,7 +198,6 @@ final class WindowMaterialTests: XCTestCase {
             window.sendEvent(event)
         }
     }
-
     // MARK: - Count background effects
     private func backdrops(in view: NSView) -> Int {
         let effect = view as? NSVisualEffectView
@@ -192,7 +205,6 @@ final class WindowMaterialTests: XCTestCase {
         return (matches ? 1 : 0) + view.subviews.reduce(0) { $0 + backdrops(in: $1) }
     }
 }
-
 // MARK: - Startup access tests
 final class StartupAccessTests: XCTestCase {
     // MARK: - Localized permission destinations
@@ -221,7 +233,6 @@ final class StartupAccessTests: XCTestCase {
         XCTAssertTrue(result.diskDenied)
         XCTAssertTrue(result.foldersDenied)
     }
-
     // MARK: - Cloud accounts and restored tabs
     func testCloudAndSavedFolders() throws {
         let fm = FileManager.default
@@ -244,7 +255,6 @@ final class StartupAccessTests: XCTestCase {
         XCTAssertEqual(StartupAccess.directoryError(folder), ENOENT)
     }
 }
-
 // MARK: - Media process diagnostics tests
 @MainActor
 final class MediaProcessDiagnosticsTests: XCTestCase {
@@ -255,7 +265,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertNil(MediaConversionService.ffmpegProgressFraction(from: "out_time=N/A\n", duration: 10))
         XCTAssertNil(MediaConversionService.ffmpegProgressFraction(from: output, duration: 0))
     }
-
     // MARK: - GIF clip arguments
     func testGIFFrameExtractionBoundsTheSelectedClip() {
         let source = URL(fileURLWithPath: "/tmp/source.mov")
@@ -267,7 +276,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertTrue(arguments.contains("-t"))
         XCTAssertEqual(arguments[arguments.firstIndex(of: "-t")! + 1], "3.0")
     }
-
     // MARK: - Staged conversion output
     func testStagedOutputKeepsExistingFileUntilInstallation() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -282,7 +290,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target), Data("new".utf8))
         XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path))
     }
-
     // MARK: - Output collision and empty result
     func testUnexpectedCollisionAndEmptyOutputPreserveDestination() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -297,7 +304,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertThrowsError(try MediaConversionService.shared.installStagedOutput(staged, at: target, replaceExisting: false))
         XCTAssertEqual(try Data(contentsOf: target), Data("old".utf8))
     }
-
     // MARK: - Keep both name
     func testUniqueDestinationSkipsExistingNamesAndTheSource() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -310,7 +316,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         let unique = try MediaConversionService.shared.uniqueDestination(source: source, requested: requested)
         XCTAssertEqual(unique.lastPathComponent, "image 3.png")
     }
-
     // MARK: - GIF recovery
     func testGIFRecoveryRestoresBackupAndPreservesConflicts() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -329,7 +334,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target), original)
         XCTAssertEqual(try Data(contentsOf: backup), preserved)
     }
-
     // MARK: - Destination aliases
     func testRejectsOriginalSymlinkAndHardLink() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -347,7 +351,6 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
         XCTAssertNoThrow(try MediaConversionService.validateDestination(source: source, target: directory.appendingPathComponent("new.gif")))
         XCTAssertEqual(try Data(contentsOf: source), Data("source".utf8))
     }
-
     // MARK: - Final output and failure context
     func testCapturesFinalStderrOnFailure() async {
         do {
@@ -358,14 +361,12 @@ final class MediaProcessDiagnosticsTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("7"))
         }
     }
-
     // MARK: - Output draining
     func testDrainsLargeOutputWithBoundedTail() async throws {
         let output = try await MediaConversionService.shared.runProcess(executablePath: "/bin/zsh", arguments: ["-c", "repeat 10000 print -n 'abcdefghij'; print -n 'FINAL'"], panel: .shared)
         XCTAssertEqual(output.utf8.count, 32 * 1024)
         XCTAssertTrue(output.hasSuffix("FINAL"))
     }
-
     // MARK: - File redirection
     func testRedirectsOutputWithoutPipeWait() async throws {
         let target = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

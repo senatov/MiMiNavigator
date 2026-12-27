@@ -330,9 +330,7 @@ private struct ThumbnailCellView: View {
 
     // MARK: - Fallback system file icon
     private var fallbackIcon: some View {
-        Image(nsImage: SmartIconService.icon(for: file, size: 96))
-            .resizable()
-            .scaledToFit()
+        AsyncSmartIconView(file: file, iconSize: 96)
             .padding(12)
     }
 

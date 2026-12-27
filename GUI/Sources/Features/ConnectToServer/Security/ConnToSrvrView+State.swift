@@ -20,7 +20,7 @@ extension ConnToSrvrView {
         keepPassword = false
         nameWasManuallyEdited = !server.name.isEmpty && server.name != server.host
         passwordLoadTask = Task { @MainActor in
-            let savedPassword = await RemoteServerKeychain.loadPasswordForDialog(for: server)
+            let savedPassword = await RemoteServerKeychain.loadPassword(for: server)
             guard !Task.isCancelled else { return }
             password = savedPassword
             keepPassword = !savedPassword.isEmpty

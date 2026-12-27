@@ -20,6 +20,7 @@ struct AsyncSmartIconView: View {
     }
     @Environment(\.displayScale) private var displayScale
     let file: CustomFile
+    var iconSize: CGFloat = DesignTokens.Row.iconSize
     @State private var icon: NSImage?
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -36,8 +37,8 @@ struct AsyncSmartIconView: View {
                 lockOverlay
             }
         }
-        .task(id: IconKey(url: file.urlValue, size: DesignTokens.Row.iconSize, scale: displayScale)) {
-            let iconSize = DesignTokens.Row.iconSize
+        .task(id: IconKey(url: file.urlValue, size: iconSize, scale: displayScale)) {
+            icon = nil
             guard let initial = await SmartIconService.rowIcon(for: file, size: iconSize, displayScale: displayScale), !Task.isCancelled else { return }
             icon = initial
             let url = file.urlValue

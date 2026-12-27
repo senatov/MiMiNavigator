@@ -34,10 +34,10 @@ enum OSHiddenIconComposer {
     // MARK: - Public
 
     @MainActor
-    static func compose(url: URL, size: NSSize) -> NSImage {
+    static func compose(url: URL, size: NSSize, artwork: NSImage? = nil) -> NSImage {
         let key = "\(url.path)|\(Int(size.width))x\(Int(size.height))" as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        let result = draw(url: url, size: size)
+        let result = draw(base: artwork ?? NSWorkspace.shared.icon(forFile: url.path), size: size)
         cache.setObject(result, forKey: key, cost: Int(size.width * size.height * 4))
         return result
     }
@@ -46,9 +46,7 @@ enum OSHiddenIconComposer {
     // MARK: - Private
 
     @MainActor
-    private static func draw(url: URL, size: NSSize) -> NSImage {
-        let base = NSWorkspace.shared.icon(forFile: url.path)
-        base.size = size
+    private static func draw(base: NSImage, size: NSSize) -> NSImage {
         let composite = NSImage(size: size)
         composite.lockFocus()
         // base folder icon — slightly dimmed to hint "hidden"

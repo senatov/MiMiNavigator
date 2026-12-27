@@ -15,6 +15,7 @@ struct FindFilesQuickThresholds: View {
                 Toggle("Older than", isOn: $settings.useStaleItemFilter)
                     .frame(width: 125, alignment: .leading)
                 Picker("Older than", selection: ageSelection) {
+                    Text(settings.useStaleItemFilter ? "Custom" : "Off").tag(nil as Int?).disabled(true)
                     Text("1 month").tag(Optional(1))
                     Text("3 months").tag(Optional(3))
                     Text("6 months").tag(Optional(6))
@@ -29,6 +30,7 @@ struct FindFilesQuickThresholds: View {
                 Toggle("Minimum size", isOn: $settings.useSizeFilter)
                     .frame(width: 125, alignment: .leading)
                 Picker("Minimum size", selection: sizeSelection) {
+                    Text(settings.useSizeFilter ? "Custom" : "Off").tag(nil as Int?).disabled(true)
                     ForEach([50, 100, 250, 500, 1024], id: \.self) { size in
                         Text(size == 1024 ? "≥1 GB" : "≥\(size) MB").tag(Optional(size))
                     }
@@ -50,7 +52,7 @@ struct FindFilesQuickThresholds: View {
         Binding(
             get: {
                 guard settings.useStaleItemFilter, settings.staleCriterionMode == .age,
-                    let amount = Int(settings.staleAgeAmount) else { return nil }
+                    let amount = Int(settings.staleAgeAmount), (1...24).contains(amount) else { return nil }
                 let months = settings.staleAgeUnit == .years ? amount * 12 : amount
                 guard settings.staleAgeUnit != .days, [1, 3, 6, 12, 24].contains(months) else { return nil }
                 return months

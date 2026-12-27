@@ -62,8 +62,8 @@ final class RemoteConnectionManager {
     }
 
     // MARK: - Password Lookup
-    private func loadSavedPassword(for server: RemoteServer) -> String {
-        let password = RemoteServerKeychain.loadPassword(for: server)
+    private func loadSavedPassword(for server: RemoteServer) async -> String {
+        let password = await RemoteServerKeychain.loadPassword(for: server)
         let hasPassword = !password.isEmpty
         log.debug("[RemoteConnectionManager] keychain lookup server=\(server.displayName) hasPassword=\(hasPassword)")
         return password
@@ -132,7 +132,7 @@ final class RemoteConnectionManager {
             return
         }
 
-        let password = loadSavedPassword(for: server)
+        let password = await loadSavedPassword(for: server)
         let requiresPassword = server.remoteProtocol != .sftp || server.authType == .password
         guard !requiresPassword || !password.isEmpty else {
             log.info("[RemoteConnectionManager] auto-connect deferred for \(server.displayName): no saved password loaded at startup")
@@ -193,7 +193,7 @@ final class RemoteConnectionManager {
         defer { finishConnectAttempt(for: server, source: #function) }
 
         if let existingConnection = connection(for: server) {
-            reuseConnection(existingConnection)
+            setActive(id: existingConnection.id, activatesPanel: activatesPanel)
             return
         }
 
@@ -210,12 +210,6 @@ final class RemoteConnectionManager {
         }
 
         await connectWithNewProvider(provider, to: server, password: password, activatesPanel: activatesPanel)
-    }
-
-    private func reuseConnection(_ connection: RemoteConnection) {
-        log.info("[RemoteConnectionManager] reusing existing connection for \(connection.displayName)")
-        activeConnectionID = connection.id
-        notifyConnectionActivated(connection)
     }
 
     private func connectWithNewProvider(

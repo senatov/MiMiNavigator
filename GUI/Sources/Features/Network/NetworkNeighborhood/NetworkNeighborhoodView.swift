@@ -331,7 +331,7 @@ struct NetworkNeighborhoodView: View {
         } else {
             ForEach(Array(host.shares.enumerated()), id: \.element.id) { index, share in
                 ShareRow(share: share) {
-                    onNavigate?(NetworkAuthService.authenticatedURL(for: share.url))
+                    Task { onNavigate?(await NetworkAuthService.authenticatedURL(for: share.url)) }
                 }
                 if index < host.shares.count - 1 {
                     Divider().padding(.leading, Layout.shareDividerInset)

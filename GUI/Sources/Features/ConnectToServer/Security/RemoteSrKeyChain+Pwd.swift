@@ -19,16 +19,25 @@ extension RemoteServerKeychain {
             return
         }
 
-        bootstrapPasswordIndexFileIfNeeded()
+        enqueueWrite {
+            let status = await writeItem(password, for: server)
+            applySave(status, password: password, server: server)
+        }
+    }
 
+    // MARK: - Update or Insert on a Background Executor
+    @concurrent nonisolated private static func writeItem(_ password: String, for server: RemoteServer) async -> OSStatus {
         let identityQuery = passwordIdentityQuery(for: server)
         let updateAttributes = passwordUpdateAttributes(password, for: server)
         let updateStatus = SecItemUpdate(identityQuery as CFDictionary, updateAttributes as CFDictionary)
-        let status = updateStatus == errSecItemNotFound
+        return updateStatus == errSecItemNotFound
             ? SecItemAdd(passwordWriteQuery(password, for: server) as CFDictionary, nil)
             : updateStatus
+    }
+
+    // MARK: - Publish Saved Credentials
+    private static func applySave(_ status: OSStatus, password: String, server: RemoteServer) {
         if status == errSecSuccess {
-            passwordMutationGeneration &+= 1
             log.info(
                 "[Keychain] saved password for \(endpointDescription(for: server)) accessibility=afterFirstUnlock noUserPresence=true"
             )
@@ -41,26 +50,20 @@ extension RemoteServerKeychain {
         updatePasswordIndex(for: server, hasPassword: false, lastError: "save failed: \(statusDescription(status))")
     }
 
-    // MARK: - Load the remote password synchronously
-    static func loadPassword(for server: RemoteServer) -> String {
-        bootstrapPasswordIndexFileIfNeeded()
-
-        if let cachedPassword = cachedPassword(for: server) {
-            log.debug("[Keychain] loaded password from runtime cache for \(endpointDescription(for: server))")
-            return cachedPassword
-        }
-
-        logPasswordIndexState(for: server)
-        return finishPasswordLoad(readPasswordItem(for: server), for: server)
-    }
-
-    // MARK: - Load a saved password without blocking the dialog
-    static func loadPasswordForDialog(for server: RemoteServer) async -> String {
+    // MARK: - Load Credentials Without Blocking the Main Actor
+    static func loadPassword(for server: RemoteServer) async -> String {
         while !Task.isCancelled {
+            await waitForPendingWrites()
+            guard !Task.isCancelled else { break }
             if let password = cachedPassword(for: server) { return password }
             logPasswordIndexState(for: server)
             let generation = passwordMutationGeneration
+            let start = ContinuousClock.now
             let result = await readPasswordInBackground(for: server)
+            let elapsed = start.duration(to: .now)
+            if elapsed > .milliseconds(250) {
+                log.warning("[Keychain] slow background read elapsed=\(elapsed) status=\(result.status)")
+            }
             guard !Task.isCancelled else { break }
             guard generation == passwordMutationGeneration else { continue }
             return cachedPassword(for: server) ?? finishPasswordLoad(result, for: server)
@@ -115,7 +118,6 @@ extension RemoteServerKeychain {
         }
         if result.usedLegacyLookup {
             savePassword(password, for: server)
-            log.info("[Keychain] migrated legacy password to exact endpoint for \(endpointDescription(for: server))")
         }
         cachePassword(password, for: server)
         updatePasswordIndex(for: server, hasPassword: true, lastLoadAt: Date())
@@ -127,13 +129,20 @@ extension RemoteServerKeychain {
 
     // MARK: - Delete the remote password
     static func deletePassword(for server: RemoteServer) {
-        bootstrapPasswordIndexFileIfNeeded()
+        enqueueWrite {
+            let status = await deleteItem(for: server)
+            applyDeletion(status, server: server)
+        }
+    }
 
-        let query = passwordDeleteQuery(for: server)
-        let status = SecItemDelete(query as CFDictionary)
+    // MARK: - Delete on a Background Executor
+    @concurrent nonisolated private static func deleteItem(for server: RemoteServer) async -> OSStatus {
+        SecItemDelete(passwordDeleteQuery(for: server) as CFDictionary)
+    }
 
+    // MARK: - Publish Deletion
+    private static func applyDeletion(_ status: OSStatus, server: RemoteServer) {
         if status == errSecSuccess {
-            passwordMutationGeneration &+= 1
             log.info("[Keychain] deleted password for \(endpointDescription(for: server))")
             removeCachedPassword(for: server)
             removePasswordIndex(for: server)
@@ -141,7 +150,6 @@ extension RemoteServerKeychain {
         }
 
         if status == errSecItemNotFound {
-            passwordMutationGeneration &+= 1
             log.info("[Keychain] delete skipped, no saved password for \(endpointDescription(for: server))")
             removeCachedPassword(for: server)
             removePasswordIndex(for: server)

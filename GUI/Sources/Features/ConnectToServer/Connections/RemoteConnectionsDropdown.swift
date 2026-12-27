@@ -71,15 +71,25 @@ struct RemoteConnectionsDropdown: View {
 
     // MARK: - Connect
     private func connectServer(_ server: RemoteServer) {
-        let password = RemoteServerKeychain.loadPassword(for: server)
-        let requiresPassword = server.remoteProtocol != .sftp || server.authType == .password
-        guard !requiresPassword || !password.isEmpty else {
-            ConnectToServerCoordinator.shared.openWithFocus(serverID: server.id, field: "password")
-            return
-        }
         showConnectProgress(server: server)
+        let progress = ProgressPanel.shared
+        let presentation = progress.presentationID
         Task {
-            await manager.connect(to: server, password: password)
+            let password = await RemoteServerKeychain.loadPassword(for: server)
+            guard progress.presentationID == presentation, !progress.isCancelled else { return }
+            guard store.servers.contains(server) else {
+                progress.hide()
+                return
+            }
+            let requiresPassword = server.remoteProtocol != .sftp || server.authType == .password
+            guard !requiresPassword || !password.isEmpty else {
+                progress.hide()
+                ConnectToServerCoordinator.shared.openWithFocus(serverID: server.id, field: "password")
+                return
+            }
+            progress.appendLog("Connecting…")
+            await manager.connect(to: server, password: password, activatesPanel: false)
+            guard progress.presentationID == presentation, !progress.isCancelled else { return }
             if manager.hasConnection(for: server) {
                 handleConnectSuccess(server)
             } else {
@@ -145,7 +155,7 @@ struct RemoteConnectionsDropdown: View {
         pp.appendLog("User: \(server.user.isEmpty ? "(none)" : server.user)")
         pp.appendLog("Auth: \(server.authType.rawValue)")
         pp.appendLog("Remote path: \(server.remotePath.isEmpty ? "/" : server.remotePath)")
-        pp.appendLog("Connecting…")
+        pp.appendLog("Loading saved credentials…")
     }
 
 
@@ -153,34 +163,7 @@ struct RemoteConnectionsDropdown: View {
     private func navigateActivePanel(to server: RemoteServer) {
         guard let conn = manager.connection(for: server) else { return }
         manager.setActive(id: conn.id)
-        let mountPath = conn.provider.mountPath
-        guard let targetURL = resolvedMountedOrRemoteURL(from: mountPath) else {
-            log.error("[DropdownNav] bad mountPath: \(mountPath)")
-            return
-        }
-        let side = appState.focusedPanel
-        Task {
-            await navigatePanel(to: targetURL, for: side)
-        }
-        log.info("[DropdownNav] \(side) → \(server.displayName)")
     }
-
-    private func resolvedMountedOrRemoteURL(from mountPath: String) -> URL? {
-        guard !mountPath.isEmpty else { return nil }
-        if mountPath.hasPrefix("/") {
-            return URL(fileURLWithPath: mountPath, isDirectory: true)
-        }
-        return URL(string: mountPath)
-    }
-
-    private func navigatePanel(to url: URL, for side: FavPanelSide) async {
-        if AppState.isRemotePath(url) {
-            await appState.navigateToDirectory(url.absoluteString, on: side)
-        } else {
-            await appState.navigateToDirectory(url.path, on: side)
-        }
-    }
-
 
     // MARK: - Disconnect
     private func disconnectServer(_ server: RemoteServer) {
@@ -256,7 +239,7 @@ struct RemoteConnectionsDropdown: View {
     }
 
     private func restorePanel(_ side: FavPanelSide, to url: URL) async {
-        await navigatePanel(to: url, for: side)
+        await appState.navigateToDirectory(AppState.pathString(for: url), on: side)
     }
 
 }

@@ -49,10 +49,15 @@ extension AppState {
         guard !selected.isParentEntry, selected.nameStr != ".." else { return }
         let directoryPath = path(for: panel)
         guard !directoryPath.isEmpty else { return }
-        directorySelectionRestore[panel, default: [:]][directoryPath] = selected.urlValue.standardizedFileURL
+        rememberSelectionURL(selected.urlValue, in: directoryPath, on: panel)
+    }
+
+    // MARK: - Bound Selection History for Direct and Snapshot Navigation
+    func rememberSelectionURL(_ url: URL?, in directoryPath: String, on panel: FavPanelSide) {
+        directorySelectionRestore[panel, default: [:]][directoryPath] = url?.standardizedFileURL
         var order = directorySelectionRestoreOrder[panel, default: []]
         order.removeAll { $0 == directoryPath }
-        order.append(directoryPath)
+        if url != nil { order.append(directoryPath) }
         while order.count > Self.maxRememberedSelectionDirectories {
             let removedPath = order.removeFirst()
             directorySelectionRestore[panel]?.removeValue(forKey: removedPath)
@@ -65,9 +70,18 @@ extension AppState {
         rememberSelection(selected, on: panel)
     }
 
+    // MARK: - Restore Only From the Requested Directory Snapshot
     func restoreRememberedSelection(in directoryPath: String, on panel: FavPanelSide) {
-        guard let url = directorySelectionRestore[panel]?[directoryPath] else { return }
-        selectFileByURL(url, on: panel)
+        guard let url = directorySelectionRestore[panel]?[directoryPath],
+              PathUtils.areEqual(path(for: panel), directoryPath) else { return }
+        let target = url.standardizedFileURL
+        if let match = displayedFiles(for: panel).first(where: { $0.urlValue.standardizedFileURL == target }) {
+            setSelectedFile(match, for: panel)
+            return
+        }
+        guard !isLoading(panel), self[panel: panel].filterQuery.isEmpty else { return }
+        rememberSelectionURL(nil, in: directoryPath, on: panel)
+        log.debug("[Selection] expired missing remembered entry panel=\(panel)")
     }
 
     func refreshAndSelect(name: String, on panel: FavPanelSide) async {

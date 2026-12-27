@@ -204,7 +204,7 @@ struct HistoryWindowContent: View {
         if let url = URL(string: path), AppState.isRemotePath(url) {
             Task { @MainActor in
                 let mgr = RemoteConnectionManager.shared
-                if mgr.activeConnection != nil {
+                if mgr.connection(for: url) != nil {
                     await appState.navigateToHistory(url, on: panelSide)
                 } else {
                     // Dead — try to reconnect from saved server matching origin
@@ -212,9 +212,9 @@ struct HistoryWindowContent: View {
                     if let server = RemoteServerStore.shared.servers.first(where: {
                         AppState.remoteOrigin(from: $0.connectionURL?.absoluteString ?? "") == origin
                     }) {
-                        let pwd = RemoteServerKeychain.loadPassword(for: server)
-                        await mgr.connect(to: server, password: pwd)
-                        if mgr.isConnected {
+                        let pwd = await RemoteServerKeychain.loadPassword(for: server)
+                        await mgr.connect(to: server, password: pwd, activatesPanel: false)
+                        if mgr.hasConnection(for: server) {
                             await appState.navigateToHistory(url, on: panelSide)
                         }
                     }

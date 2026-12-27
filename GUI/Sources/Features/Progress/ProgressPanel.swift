@@ -58,6 +58,7 @@ final class ProgressPanel: NSObject {
     var isCancelled = false
     var isFinished = false
     var autoCloseSuppressedByUser = false
+    private(set) var presentationID = UUID()
     var autoCloseGeneration = 0
     var lastActionButtonActionTime: TimeInterval = 0
     var lineCount = 0
@@ -116,6 +117,7 @@ final class ProgressPanel: NSObject {
         cancelHandler: (() -> Void)? = nil
     ) {
         guard !historyOnly else { return }
+        presentationID = UUID()
         let alreadyPresented = isBackground && (panel?.isVisible == true || panel?.isMiniaturized == true)
         presentationHostWindow = currentPresentationHostWindow()
         InfoPopupController.hideAll(reason: "progress-show:\(title)", immediate: true)
@@ -321,8 +323,10 @@ final class ProgressPanel: NSObject {
     // MARK: - Hide
     func hide() {
         guard let panel else { return }
-        autoCloseGeneration += 1
         cancelAutoCloseTimer()
+        presentationID = UUID()
+        let closingID = presentationID
+        onCancel = nil
         if framePersistenceTask != nil { persistFrameForCurrentOperation() }
         framePersistenceTask?.cancel()
         framePersistenceTask = nil
@@ -342,6 +346,7 @@ final class ProgressPanel: NSObject {
             },
             completionHandler: {
                 Task { @MainActor in
+                    guard closingID == self.presentationID, self.panel === panel else { return }
                     parent?.removeChildWindow(panel)
                     panel.orderOut(nil)
                     self.removeEventMonitor()

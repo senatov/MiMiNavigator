@@ -43,34 +43,38 @@ enum SmartIconService {
         return "\(file.urlValue.isFileURL):\(displayScale):\(extKey):\(Int((size * 10).rounded()))" as NSString
     }
 
-    // MARK: - Resolve uncached document artwork away from the UI thread
+    // MARK: - Resolve uncached file and directory artwork away from the UI thread
     @MainActor
     static func rowIcon(for file: CustomFile, size: CGFloat, displayScale: CGFloat) async -> NSImage? {
         let url = file.urlValue
-        guard url.isFileURL, !file.isDirectory, !file.isSymbolicLink, !file.isArchiveFile else {
+        guard url.isFileURL, !file.isSymbolicLink, file.isDirectory || !file.isArchiveFile else {
             return icon(for: file, size: size, displayScale: displayScale)
         }
         let key = cacheKey(for: file, size: size, displayScale: displayScale)
         if let cached = iconCache.object(forKey: key) { return cached }
         let pixels = max(1, Int((size * displayScale).rounded()))
-        let artwork = await DocumentRenderer.shared.render(url: url, pixels: pixels)
+        let artwork = await IconRenderer.shared.render(url: url, directory: file.isDirectory, pixels: pixels)
         guard !Task.isCancelled else { return nil }
         let iconSize = NSSize(width: size, height: size)
         guard let artwork else { return remoteIcon(for: file, size: iconSize, displayScale: displayScale) }
         let image = NSImage(cgImage: artwork, size: iconSize)
-        let result = SystemIconNormalizer.normalize(image, size: iconSize, displayScale: displayScale)
+        let result = file.isDirectory && file.isOSHiddenOnly
+            ? OSHiddenIconComposer.compose(url: url, size: iconSize, artwork: image)
+            : SystemIconNormalizer.normalize(image, size: iconSize, displayScale: displayScale)
         iconCache.setObject(result, forKey: key, cost: iconCost(for: iconSize))
         return result
     }
 
     // MARK: - Serialize IconServices requests and transfer only immutable pixels
-    private actor DocumentRenderer {
-        static let shared = DocumentRenderer()
+    private actor IconRenderer {
+        static let shared = IconRenderer()
 
-        // MARK: - Render document
-        func render(url: URL, pixels: Int) -> CGImage? {
+        // MARK: - Render file or directory
+        func render(url: URL, directory: Bool, pixels: Int) -> CGImage? {
             guard !Task.isCancelled, FileManager.default.fileExists(atPath: url.path) else { return nil }
-            let image = SmartIconService.fileTypeIcon(for: url.pathExtension.lowercased(), localURL: url)
+            let image = directory
+                ? NSWorkspace.shared.icon(forFile: url.path)
+                : SmartIconService.fileTypeIcon(for: url.pathExtension.lowercased(), localURL: url)
             return SystemIconNormalizer.sourceImage(from: image, pixels: pixels)
         }
     }

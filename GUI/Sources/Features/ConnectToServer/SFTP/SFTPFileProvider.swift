@@ -103,9 +103,8 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
             let authenticationMethod = try makeAuthenticationMethod(user: user, password: password)
             let ssh = try await connectSSH(host: host, port: port, authenticationMethod: authenticationMethod)
 
-            let sftp = try await ssh.openSFTP()
-
             sshClient = ssh
+            let sftp = try await ssh.openSFTP()
             sftpClient = sftp
             self.host = host
             self.port = port
@@ -121,7 +120,7 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
 
             log.info("[SFTP] connected → \(mountPath)")
         } catch {
-            resetSession()
+            await disconnect()
             log.error("[SFTP] connect failed: \(Self.errorDescription(error))")
             throw error
         }
@@ -159,18 +158,20 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
         }
     }
 
+    // MARK: - Close Session
     @concurrent
     func disconnect() async {
-        let currentSSHClient = sshClient
+        let client = sshClient
         resetSession()
-
+        guard let client, client.isConnected else { return }
         do {
-            try await currentSSHClient?.close()
+            try await client.close()
+            log.info("[SFTP] disconnected")
+        } catch ChannelError.alreadyClosed, ChannelError.ioOnClosedChannel {
+            log.debug("[SFTP] channel closed during disconnect")
         } catch {
-            log.warning("[SFTP] disconnect warning: \(error.localizedDescription)")
+            log.warning("[SFTP] disconnect failed: \(String(reflecting: error))")
         }
-
-        log.info("[SFTP] disconnected")
     }
 
     // MARK: - Authentication

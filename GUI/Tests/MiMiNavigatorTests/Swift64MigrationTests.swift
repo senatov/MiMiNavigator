@@ -30,7 +30,6 @@ struct StreamCopyTests {
         #expect(written == source)
         #expect(progress == Int64(source.count))
     }
-
     @Test func failsWhenOutputMakesNoProgress() {
         let source: [UInt8] = [1, 2, 3]
         var progress: Int64 = 0
@@ -40,7 +39,6 @@ struct StreamCopyTests {
         #expect(!success)
         #expect(progress == 0)
     }
-
     @Test func copiesMoreThanOneBufferWithoutChangingContents() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MiMiStreamCopy-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -59,7 +57,6 @@ private final class SuspendedScan: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Never>?
     private var isReleased = false
-
     // MARK: - Wait
     func wait() async {
         await withCheckedContinuation { continuation in
@@ -73,7 +70,6 @@ private final class SuspendedScan: @unchecked Sendable {
             lock.unlock()
         }
     }
-
     // MARK: - Release
     func release() {
         lock.lock()
@@ -89,13 +85,11 @@ private final class SuspendedScan: @unchecked Sendable {
 struct ScanTimeoutTests {
     // MARK: - Scan Failure
     private struct ScanFailure: Error {}
-
     @Test func returnsScanResultBeforeDeadline() async throws {
         let scanTask = Task<[CustomFile], Error> { [] }
         let files = try await ScanTimeoutRace.run(scanTask, url: URL(fileURLWithPath: "/tmp"), timeout: 30)
         #expect(files.isEmpty)
     }
-
     @Test func cancelsScanAtDeadline() async {
         let scanTask = Task<[CustomFile], Error> {
             try await Task.sleep(for: .seconds(30))
@@ -111,7 +105,6 @@ struct ScanTimeoutTests {
             Issue.record("Unexpected error: \(error)")
         }
     }
-
     @Test func preservesScanFailure() async {
         let scanTask = Task<[CustomFile], Error> { throw ScanFailure() }
         do {
@@ -257,6 +250,19 @@ private final class MockRemoteSearchProvider: RemoteFileProvider, @unchecked Sen
 
 // MARK: - Remote Find Files Tests
 final class RemoteFindFilesTests: XCTestCase {
+    // MARK: - Ordered Credential Changes
+    @MainActor
+    func testCredentialChangesFinishInSubmissionOrder() async {
+        var steps: [Int] = []
+        RemoteServerKeychain.enqueueWrite {
+            steps.append(1)
+            await Task.yield()
+            steps.append(2)
+        }
+        RemoteServerKeychain.enqueueWrite { steps.append(3) }
+        await RemoteServerKeychain.waitForPendingWrites()
+        XCTAssertEqual(steps, [1, 2, 3])
+    }
     @MainActor
     func testOriginatingRemotePathSurvivesEverySearchPreset() {
         let path = "sftp://kira@example.test/Users/kira/Documents"
@@ -280,7 +286,6 @@ final class RemoteFindFilesTests: XCTestCase {
         model.applyLargeStaleFilesPreset()
         XCTAssertEqual(model.advancedSettings.staleTimestampFilter, .modified)
     }
-
     func testRemoteSearchStaysInsideSelectedRoot() async throws {
         let root = URL(string: "sftp://kira@example.test/Users/kira/Documents")!
         let provider = MockRemoteSearchProvider(entries: [
@@ -300,7 +305,6 @@ final class RemoteFindFilesTests: XCTestCase {
         XCTAssertTrue(results.allSatisfy { $0.fileURL.absoluteString.hasPrefix(root.absoluteString + "/") })
         XCTAssertTrue(results.allSatisfy { $0.filePath.hasPrefix("sftp://kira@example.test/") })
     }
-
     func testRemoteSearchRespectsNoSubdirectoriesAndModifiedDate() async throws {
         let root = URL(string: "sftp://kira@example.test/Users/kira")!
         let old = Date().addingTimeInterval(-120 * 86_400)
@@ -320,7 +324,6 @@ final class RemoteFindFilesTests: XCTestCase {
         let results = await collect(criteria: criteria, provider: provider)
         XCTAssertEqual(results.map(\.fileName), ["old.tmp"])
     }
-
     func testRemoteCleanupUsesSelectedRoot() async throws {
         let root = URL(string: "sftp://kira@example.test/Users/kira/Documents")!
         let old = Date().addingTimeInterval(-120 * 86_400)

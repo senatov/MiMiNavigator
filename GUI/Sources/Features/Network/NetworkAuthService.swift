@@ -41,7 +41,7 @@ enum NetworkAuthService {
         ]
     }
 
-    private static func deleteQuery(host: String) -> [CFString: Any] {
+    private static func identityQuery(host: String) -> [CFString: Any] {
         [
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: host,
@@ -60,19 +60,20 @@ enum NetworkAuthService {
     }
 
     private static func saveExact(_ creds: NetworkCredentials, for host: String) -> OSStatus {
-        let query = saveQuery(creds, host: host)
-        SecItemDelete(query as CFDictionary)
-        return SecItemAdd(query as CFDictionary, nil)
+        let attributes: [CFString: Any] = [kSecAttrAccount: creds.user, kSecValueData: Data(creds.password.utf8)]
+        let status = SecItemUpdate(identityQuery(host: host) as CFDictionary, attributes as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+        return SecItemAdd(saveQuery(creds, host: host) as CFDictionary, nil)
     }
 
     // MARK: - Save credentials to Keychain (MiMiNavigator's own entry)
-    static func save(_ creds: NetworkCredentials, for host: String) {
+    @concurrent static func save(_ creds: NetworkCredentials, for host: String) async -> Bool {
         let normalized = normalizedHost(host)
         let keys = keychainKeys(for: normalized)
 
         guard !keys.isEmpty else {
             log.warning("[Auth] no usable Keychain keys for \(host)")
-            return
+            return false
         }
 
         var savedKeys: [String] = []
@@ -94,6 +95,7 @@ enum NetworkAuthService {
         } else {
             log.warning("[Auth] failed to save credentials for \(normalized): \(lastError)")
         }
+        return !savedKeys.isEmpty
     }
 
     // MARK: - Load credentials — tries MiMiNavigator-owned hostname variants
@@ -102,7 +104,7 @@ enum NetworkAuthService {
     //   "kira-macpro.local"                (mDNS)
     //   "kira-macpro._smb._tcp.local"      (Bonjour full)
     //   "kira-macpro.fritz.box"            (DHCP/DNS)
-    static func load(for host: String) -> NetworkCredentials? {
+    @concurrent static func load(for host: String) async -> NetworkCredentials? {
         for key in keychainKeys(for: normalizedHost(host)) {
             if let creds = loadExact(for: key) {
                 log.debug("[Auth] found credentials via key='\(key)' user=\(creds.user)")
@@ -114,18 +116,18 @@ enum NetworkAuthService {
     }
 
     // MARK: - Delete all variants from Keychain
-    static func delete(for host: String) {
+    @concurrent static func delete(for host: String) async {
         for key in keychainKeys(for: normalizedHost(host)) {
-            let query = deleteQuery(host: key)
+            let query = identityQuery(host: key)
             SecItemDelete(query as CFDictionary)
         }
         log.info("[Auth] deleted credentials for \(host) (all variants)")
     }
 
     // MARK: - Build authenticated smb URL
-    static func authenticatedURL(host: NetworkHost) -> URL? {
+    static func authenticatedURL(host: NetworkHost) async -> URL? {
         let lookupHost = usableHost(host.hostName) ?? host.effectiveHostName
-        guard let creds = load(for: lookupHost) else { return host.mountURL }
+        guard let creds = await load(for: lookupHost) else { return host.mountURL }
         var c = URLComponents()
         c.scheme = host.serviceType == .afp ? "afp" : "smb"
         c.user = creds.user
@@ -139,13 +141,13 @@ enum NetworkAuthService {
     }
 
     @MainActor
-    static func authenticatedURL(for shareURL: URL) -> URL {
+    static func authenticatedURL(for shareURL: URL) async -> URL {
         guard let host = shareURL.host else { return shareURL }
-        if let creds = load(for: host) {
+        if let creds = await load(for: host) {
             return authenticatedURL(shareURL, user: creds.user, password: creds.password)
         }
         guard let server = configuredServer(for: shareURL) else { return shareURL }
-        let password = RemoteServerKeychain.loadPassword(for: server)
+        let password = await RemoteServerKeychain.loadPassword(for: server)
         guard !password.isEmpty else { return shareURL }
         return authenticatedURL(shareURL, user: server.user, password: password)
     }
@@ -188,9 +190,9 @@ enum NetworkAuthService {
     static func credentialStatus(for host: String) async -> String {
         var unknown = false
         for key in keychainKeys(for: host) {
-            var query = deleteQuery(host: key)
+            var query = identityQuery(host: key)
             query[kSecMatchLimit] = kSecMatchLimitOne
-            query[kSecUseAuthenticationUI] = kSecUseAuthenticationUISkip
+            query[kSecUseAuthenticationContext] = RemoteServerKeychain.nonInteractiveAuthenticationContext()
             let status = SecItemCopyMatching(query as CFDictionary, nil)
             if status == errSecSuccess { return "Saved" }
             if status != errSecItemNotFound { unknown = true }
@@ -207,7 +209,7 @@ enum NetworkAuthService {
             kSecReturnAttributes: true,
             kSecReturnData:       true,
             kSecMatchLimit:       kSecMatchLimitOne,
-            kSecUseAuthenticationUI: kSecUseAuthenticationUISkip
+            kSecUseAuthenticationContext: RemoteServerKeychain.nonInteractiveAuthenticationContext()
         ]
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,

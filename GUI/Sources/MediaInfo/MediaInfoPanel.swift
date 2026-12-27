@@ -156,9 +156,10 @@ final class MediaInfoPanel: NSObject, ObservableObject {
         currentCoordinates = coordinates ?? MediaInfoCoordinatesParser.extract(from: text)
     }
 
+    // MARK: - Close and Release Preview Resources
     func hide() {
         stopVideoPlayback()
-        panel?.orderOut(nil)
+        panel?.close()
     }
 
     func bringToFront() {

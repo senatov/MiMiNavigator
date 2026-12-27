@@ -28,7 +28,26 @@ enum RemoteServerKeychain {
         var entries: [String: PasswordIndexEntry]
     }
 
-    static var passwordMutationGeneration = 0
+    private static var pendingWrite: Task<Void, Never>?
+    private(set) static var passwordMutationGeneration = 0
+
+    // MARK: - Preserve Mutation Order Across Actor Suspensions
+    static func enqueueWrite(_ operation: @escaping @MainActor () async -> Void) {
+        passwordMutationGeneration &+= 1
+        let generation = passwordMutationGeneration
+        let previous = pendingWrite
+        pendingWrite = Task {
+            await previous?.value
+            await operation()
+            if generation == passwordMutationGeneration { pendingWrite = nil }
+        }
+    }
+
+    // MARK: - Drain Credential Changes Before Reads and Shutdown
+    static func waitForPendingWrites() async {
+        while let pendingWrite { await pendingWrite.value }
+    }
+
     private static var runtimePasswordCache: [String: String] = [:]
     private static let passwordIndexVersion = 2
     private static let passwordIndexFileName = "remote-password-index.json"
@@ -173,7 +192,7 @@ extension RemoteServerKeychain {
 
 extension RemoteServerKeychain {
 
-    static func passwordWriteQuery(_ password: String, for server: RemoteServer) -> [CFString: Any] {
+    nonisolated static func passwordWriteQuery(_ password: String, for server: RemoteServer) -> [CFString: Any] {
         [
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,
@@ -186,7 +205,7 @@ extension RemoteServerKeychain {
         ]
     }
 
-    static func passwordIdentityQuery(for server: RemoteServer) -> [CFString: Any] {
+    nonisolated static func passwordIdentityQuery(for server: RemoteServer) -> [CFString: Any] {
         [
             kSecClass: kSecClassInternetPassword,
             kSecAttrServer: server.host,
@@ -196,7 +215,7 @@ extension RemoteServerKeychain {
         ]
     }
 
-    static func passwordUpdateAttributes(_ password: String, for server: RemoteServer) -> [CFString: Any] {
+    nonisolated static func passwordUpdateAttributes(_ password: String, for server: RemoteServer) -> [CFString: Any] {
         [
             kSecValueData: Data(password.utf8),
             kSecAttrAccessible: keychainAccessibility(),
@@ -231,7 +250,7 @@ extension RemoteServerKeychain {
         ]
     }
 
-    static func passwordDeleteQuery(for server: RemoteServer) -> [CFString: Any] {
+    nonisolated static func passwordDeleteQuery(for server: RemoteServer) -> [CFString: Any] {
         passwordIdentityQuery(for: server)
     }
 }

@@ -23,10 +23,14 @@ final class MediaInfoPanelWindowDelegate: NSObject, NSWindowDelegate {
             controller.playerView = nil
             controller.previewImage = nil
             controller.previewMode = .none
+            controller.isAnimatedImagePreview = false
             controller.currentVideoURL = nil
             controller.currentURL = nil
             controller.currentCoordinates = nil
             controller.mediaFiles.removeAll()
+            controller.currentIndex = 0
+            controller.availableFormats = []
+            controller.availablePresets = []
             controller.rawText = ""
             controller.panel = nil
             controller.panelCreated = false

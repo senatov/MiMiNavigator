@@ -65,7 +65,7 @@ final class TitlebarChromeProbe: NSView {
 
     // MARK: - Apply Chrome
     private func applyChrome() {
-        guard let window, let frameView = window.contentView?.superview else { return }
+        guard let window, let frameView = window.contentView else { return }
         window.titlebarAppearsTransparent = true
         window.toolbar?.displayMode = .iconOnly
         window.toolbar?.sizeMode = .regular
@@ -86,9 +86,9 @@ final class TitlebarChromeProbe: NSView {
 
     // MARK: - Layout Outline
     private func layoutOutline() {
-        guard let window, let frameView = window.contentView?.superview, let outline else { return }
+        guard let window, let frameView = window.contentView, let outline else { return }
         let content = window.contentLayoutRect
-        let titlebarHeight = frameView.bounds.height - content.maxY
+        let titlebarHeight = window.frame.height - content.maxY
         outline.isHidden = content.isEmpty || titlebarHeight <= strokeWidth
         guard !outline.isHidden else { return }
         let y = frameView.isFlipped ? 0 : frameView.bounds.height - titlebarHeight

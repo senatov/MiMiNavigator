@@ -31,7 +31,6 @@ final class ScannerPublishTests: XCTestCase {
         XCTAssertEqual(appState.displayedLeftFiles[0].cachedChildCount, 42)
         XCTAssertEqual(appState.displayedLeftFiles[0].cachedDirectorySize, 4096)
     }
-
     // MARK: - Unavailable Size
     func testUnavailableDirectorySizeDoesNotRepublishRepeatedPatch() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -52,7 +51,6 @@ final class ScannerPublishTests: XCTestCase {
         XCTAssertEqual(appState.leftFilesVersion, initialVersion + 1)
         XCTAssertNil(appState.displayedLeftFiles[0].cachedDirectorySize)
     }
-
     // MARK: - Auto Fit Signature
     func testAutoFitSignatureUsesRenderedSize() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -68,7 +66,6 @@ final class ScannerPublishTests: XCTestCase {
         XCTAssertEqual(first, second)
         XCTAssertNotEqual(second, third)
     }
-
     // MARK: - Column Layout Defaults
     func testFreshLayoutMatchesSavedColumnSelection() throws {
         let bundle = try XCTUnwrap(Bundle.main.url(forResource: "DefaultMimiHome", withExtension: "bundle"))
@@ -81,7 +78,6 @@ final class ScannerPublishTests: XCTestCase {
             XCTAssertEqual(bundled.configuredVisibleColumns.map(\.id), layout.configuredVisibleColumns.map(\.id))
         }
     }
-
     // MARK: - Manual Name Width
     func testManualNameWidthReturnsWhenPanelHasSpaceAgain() {
         let layout = ColumnLayoutModel(panelSide: .left)
@@ -98,6 +94,14 @@ final class ScannerPublishTests: XCTestCase {
 // MARK: - Panel Recovery Tests
 @MainActor
 final class PanelRecoveryTests: XCTestCase {
+    // MARK: - Folder Artwork
+    func testDirectoryArtworkAtTwoScales() async throws {
+        let folder = CustomFile(path: FileManager.default.temporaryDirectory.path)
+        for scale: CGFloat in [1, 2] {
+            let image = await SmartIconService.rowIcon(for: folder, size: 24, displayScale: scale)
+            XCTAssertEqual(image?.size, NSSize(width: 24, height: 24))
+        }
+    }
     // MARK: - Restore the Last Existing Local Visit
     func testDisconnectedHistorySkipsRemoteAndDeletedFolders() throws {
         let key = "PanelReturn.\(UUID().uuidString)"
@@ -118,7 +122,6 @@ final class PanelRecoveryTests: XCTestCase {
         XCTAssertEqual(restored.currentPath, root)
         restored.flush()
     }
-
     // MARK: - Remote Paths Do Not Require Local Counterparts
     func testRemoteTabAndParentKeepServerIdentity() throws {
         let remote = try XCTUnwrap(URL(string: "sftp://test@example.test:2222/no-local-\(UUID().uuidString)/books"))
@@ -131,7 +134,6 @@ final class PanelRecoveryTests: XCTestCase {
         XCTAssertEqual(parent.user, remote.user)
         XCTAssertNil(DragDropTargetResolver.parentDestination(currentURL: try XCTUnwrap(URL(string: "sftp://test@example.test"))))
     }
-
     // MARK: - Failure Messages
     func testListingFailuresDistinguishAccessAndConnectivity() {
         XCTAssertEqual(PanelListingFailure.classify(CocoaError(.fileReadNoPermission)), .denied)
@@ -168,7 +170,6 @@ final class DirectoryTreeTests: XCTestCase {
         XCTAssertTrue(model.rows.isEmpty)
         XCTAssertTrue(model.expanded.isEmpty)
     }
-
     // MARK: - Recursive Link Safety
     func testSubtreeSkipsSymlinkLoopsAndHiddenFiles() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

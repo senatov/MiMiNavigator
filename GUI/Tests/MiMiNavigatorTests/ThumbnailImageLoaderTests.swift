@@ -1,7 +1,7 @@
 import AppKit
 import FileModelKit
 import SwiftUI
-import CoreGraphics
+import Synchronization
 import ImageIO
 import XCTest
 @testable import MiMiNavigator
@@ -85,6 +85,7 @@ final class ContextMenuIconTests: XCTestCase {
             TabContextMenu(tab: TabItem(url: URL(fileURLWithPath: "/tmp")), isOnlyTab: false, tabCount: 2,
                 onClose: {}, onCloseOthers: {}, onCloseToRight: {}, onDuplicate: { duplicated = true })
             MultiSelectionContextMenu(markedCount: 2, panelSide: .left) { _ in }
+            FileContextMenu(file: CustomFile(path: #filePath), panelSide: .left) { _ in }.moreFileOperationsMenu
             Menu(contextTitle: "Selection", systemImage: "checklist") {
                 Button(contextTitle: "Select by Mask…", systemImage: "text.magnifyingglass") {}
             }
@@ -98,12 +99,12 @@ final class ContextMenuIconTests: XCTestCase {
         let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: 40, y: 30), modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         let menu = try XCTUnwrap(host.hitTest(event.locationInWindow)?.menu(for: event) ?? host.menu(for: event))
-        for title in ["Close Tab", "Duplicate Tab", "File Operations", "Selection"] {
+        for title in ["Close Tab", "Duplicate Tab", "Open Location", "More Actions", "Selection"] {
             XCTAssertEqual(menu.item(withTitle: title)?.image?.isTemplate, false, title)
         }
         let selection = try XCTUnwrap(menu.item(withTitle: "Selection")?.submenu)
         XCTAssertEqual(selection.item(at: 0)?.image?.isTemplate, false)
-        let operations = try XCTUnwrap(menu.item(withTitle: "File Operations")?.submenu)
+        let operations = try XCTUnwrap(menu.item(withTitle: "More Actions")?.submenu)
         let alternates = menu.items.filter { $0.isAlternate && $0.keyEquivalentModifierMask == .option }
         XCTAssertEqual(alternates.map(\.title), operations.items.filter { !$0.isSeparatorItem }.map(\.title))
         for item in operations.items where !item.isSeparatorItem {
@@ -119,9 +120,9 @@ final class PanelResourceLifetimeTests: XCTestCase {
     // MARK: - Supersede a blocked GPS scan during repeated panel refreshes
     @MainActor
     func testGeoTagScanCancellation() async throws {
-        let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let started = Mutex(0), release = DispatchSemaphore(value: 0)
         let scans = PanelGeoTagScans { _ in
-            started.signal()
+            started.withLock { $0 += 1 }
             _ = release.wait(timeout: .now() + 3)
             return true
         }
@@ -130,10 +131,12 @@ final class PanelResourceLifetimeTests: XCTestCase {
         for _ in 0..<12 {
             scans.replace([file, file], side: .left, directory: "old") { _ in XCTFail("Stale GPS result") }
         }
-        XCTAssertEqual(started.wait(timeout: .now() + 2), .success)
+        for _ in 0..<200 where started.withLock({ $0 == 0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(started.withLock { $0 }, 1)
         var result: Set<String> = []
         scans.replace([file], side: .right, directory: "new") { result = $0 }
-        XCTAssertEqual(started.wait(timeout: .now() + 0.1), .timedOut)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(started.withLock { $0 }, 1)
         scans.replace([], side: .left, directory: "empty") { _ in XCTFail("Empty scan") }
         release.signal()
         release.signal()

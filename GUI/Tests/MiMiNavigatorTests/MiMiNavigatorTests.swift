@@ -12,9 +12,7 @@ import XCTest
 @testable import MiMiNavigator
 
 final class MiMiNavigatorTests: XCTestCase {
-
     // MARK: - Column Auto Fit
-
     func testAutoFitKeepsLongNameInsidePanel() {
         let fixedColumns: [FittedColumn] = [
             .init(id: .dateModified, width: 123),
@@ -36,7 +34,6 @@ final class MiMiNavigatorTests: XCTestCase {
             787
         )
     }
-
     func testChildCountColumnFollowsDirectoryPresenceWithoutChangingPreference() throws {
         let layout = ColumnLayoutModel(panelSide: .left)
         let index = try XCTUnwrap(layout.columns.firstIndex(where: { $0.id == .childCount }))
@@ -51,7 +48,6 @@ final class MiMiNavigatorTests: XCTestCase {
         layout.setContainsDirectories(true)
         XCTAssertFalse(layout.visibleColumns.contains(where: { $0.id == .childCount }))
     }
-
     func testPermissionsColumnFollowsAvailableDataWithoutChangingPreference() throws {
         let layout = ColumnLayoutModel(panelSide: .right)
         let index = try XCTUnwrap(layout.columns.firstIndex(where: { $0.id == .permissions }))
@@ -79,9 +75,7 @@ final class MiMiNavigatorTests: XCTestCase {
             ColumnID.kind.minHeaderWidth
         )
     }
-
     // MARK: - Cloud Link Alias
-
     func testCloudLinkAliasesUseThreeShortLatinWords() {
         let latinLetters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz")
         let aliasLetters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -100,7 +94,6 @@ final class MiMiNavigatorTests: XCTestCase {
             XCTAssertTrue(alias.unicodeScalars.allSatisfy(aliasLetters.contains))
         }
     }
-
     // MARK: - Transfer Validation
     func testRecursiveAndSiblingDrops() {
         let source = URL(fileURLWithPath: "/Users/test/books")
@@ -108,7 +101,6 @@ final class MiMiNavigatorTests: XCTestCase {
         XCTAssertFalse(DragDropManager.canTransfer(sourceURLs: [source], destination: source.appendingPathComponent("nested")))
         XCTAssertTrue(DragDropManager.canTransfer(sourceURLs: [source], destination: URL(fileURLWithPath: "/Users/test/bookshelf")))
     }
-
     // MARK: - Remote Recursion
     func testRemoteDescendantRequiresMatchingOrigin() throws {
         let source = try XCTUnwrap(URL(string: "sftp://a/books"))
@@ -117,19 +109,16 @@ final class MiMiNavigatorTests: XCTestCase {
         XCTAssertFalse(DragDropManager.canTransfer(sourceURLs: [source], destination: child))
         XCTAssertTrue(DragDropManager.canTransfer(sourceURLs: [source], destination: other))
     }
-
     func testDragDropRejectsTransferIntoSameDirectory() {
         let source = URL(fileURLWithPath: "/Users/test/Pictures/photo.jpg")
         let destination = URL(fileURLWithPath: "/Users/test/Pictures", isDirectory: true)
         XCTAssertTrue(DragDropManager.isNoOpTransfer(sourceURLs: [source], destination: destination))
     }
-
     func testDragDropAllowsTransferIntoDifferentDirectory() {
         let source = URL(fileURLWithPath: "/Users/test/Pictures/photo.jpg")
         let destination = URL(fileURLWithPath: "/Users/test/Archive", isDirectory: true)
         XCTAssertFalse(DragDropManager.isNoOpTransfer(sourceURLs: [source], destination: destination))
     }
-
     func testDragDropRequiresEverySourceToComeFromDestination() {
         let sources = [
             URL(fileURLWithPath: "/Users/test/Pictures/first.jpg"),
@@ -138,7 +127,6 @@ final class MiMiNavigatorTests: XCTestCase {
         let destination = URL(fileURLWithPath: "/Users/test/Pictures", isDirectory: true)
         XCTAssertFalse(DragDropManager.isNoOpTransfer(sourceURLs: sources, destination: destination))
     }
-
     func testRemoteDragDropDistinguishesServersWithIdenticalPaths() {
         let source = URL(string: "sftp://alice@first.example/tmp/report.txt")!
         let sameServer = URL(string: "sftp://alice@first.example/tmp")!
@@ -146,7 +134,6 @@ final class MiMiNavigatorTests: XCTestCase {
         XCTAssertTrue(DragDropManager.isNoOpTransfer(sourceURLs: [source], destination: sameServer))
         XCTAssertFalse(DragDropManager.isNoOpTransfer(sourceURLs: [source], destination: otherServer))
     }
-
     func testRemoteDropTargetKeepsPanelConnection() {
         let panel = URL(string: "sftp://bob@second.example/tmp")!
         let target = AppState.remoteURL(for: "/tmp/archive folder", relativeTo: panel)
@@ -261,6 +248,23 @@ final class MiMiNavigatorTests: XCTestCase {
 // MARK: - Panel History Snapshot Tests
 @MainActor
 final class PanelHistorySnapshotTests: XCTestCase {
+    // MARK: - Selection History Limits
+    func testSelectionHistoryLimitAndExpiry() {
+        let state = AppState()
+        for i in 0..<25 {
+            state.rememberSelectionURL(URL(fileURLWithPath: "/tmp/entry"), in: "/tmp/dir-\(i)", on: .left)
+        }
+        XCTAssertEqual(state.directorySelectionRestore[.left]?.count, 10)
+        XCTAssertNil(state.directorySelectionRestore[.left]?["/tmp/dir-0"])
+        let path = state.path(for: .left)
+        state.rememberSelectionURL(URL(fileURLWithPath: "/tmp/missing"), in: path, on: .left)
+        state.setLoading(.left, true)
+        state.restoreRememberedSelection(in: path, on: .left)
+        XCTAssertNotNil(state.directorySelectionRestore[.left]?[path])
+        state.setLoading(.left, false)
+        state.restoreRememberedSelection(in: path, on: .left)
+        XCTAssertNil(state.directorySelectionRestore[.left]?[path])
+    }
     // MARK: - Back, Forward, and Persistence
     func testPanelHistoryRestoresStateAfterBackForwardAndReload() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -311,7 +315,6 @@ final class FSEventsContinuityTests: XCTestCase {
         XCTAssertTrue(FSEventsDirectoryWatcher.requiresFullRescan([ordinary, dropped]))
         XCTAssertTrue(FSEventsDirectoryWatcher.requiresFullRescan([rootChanged]))
     }
-
     // MARK: - Broken Symbolic Link
     func testBrokenSymbolicLinkIsExistingEntry() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -324,7 +327,6 @@ final class FSEventsContinuityTests: XCTestCase {
         try FileManager.default.removeItem(at: link)
         XCTAssertFalse(FSEventsDirectoryWatcher.entryExists(at: link.path))
     }
-
     // MARK: - Live log feedback
     func testLogWritesDoNotRepublishTemporaryDirectory() {
         let watcher = FSEventsDirectoryWatcher { _ in }
@@ -341,7 +343,6 @@ final class FSEventsContinuityTests: XCTestCase {
             XCTAssertEqual(watcher.filteredEvents(paths: [log], flags: [renamed], watchedPath: folder).paths, [log])
         }
     }
-
     // MARK: - Watched Application Directory
     func testApplicationEventsRemainVisibleWhenBrowsingTheirDirectory() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -375,7 +376,6 @@ final class ThumbnailGridMetricsTests: XCTestCase {
             XCTAssertLessThanOrEqual(metrics.thumbnailSize + 16, metrics.columnWidth)
         }
     }
-
     // MARK: - Responsive Columns
     func testPanelWidthChangesColumnCount() {
         let narrow = ThumbnailGridMetrics(panelWidth: 240, preferredSize: 300, horizontalPadding: 20, columnSpacing: 8)

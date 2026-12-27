@@ -152,7 +152,6 @@ extension ConnToSrvrView {
             }
         }
 
-        RemoteServerKeychain.deletePassword(for: server)
         store.remove(server)
         onDisconnect?()
         selectFirst()

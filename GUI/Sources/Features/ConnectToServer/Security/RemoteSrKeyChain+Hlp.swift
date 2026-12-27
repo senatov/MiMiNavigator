@@ -14,11 +14,11 @@ import Security
 
 extension RemoteServerKeychain {
 
-    static func keychainLabel(for server: RemoteServer) -> String {
+    nonisolated static func keychainLabel(for server: RemoteServer) -> String {
         "MiMiNavigator-Remote: \(server.host):\(server.port)"
     }
 
-    static func keychainAccessibility() -> CFString {
+    nonisolated static func keychainAccessibility() -> CFString {
         kSecAttrAccessibleAfterFirstUnlock
     }
 

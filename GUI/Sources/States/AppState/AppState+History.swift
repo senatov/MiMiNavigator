@@ -42,11 +42,7 @@ extension AppState {
             }
             tabManager(for: panel).setActiveViewMode(snapshot.viewMode, rememberForDirectory: false)
             let targetPath = Self.pathString(for: url)
-            if let selectedPath = snapshot.selectedPath {
-                directorySelectionRestore[panel, default: [:]][targetPath] = Self.url(fromPathString: selectedPath)
-            } else {
-                directorySelectionRestore[panel]?.removeValue(forKey: targetPath)
-            }
+            rememberSelectionURL(snapshot.selectedPath.map { Self.url(fromPathString: $0) }, in: targetPath, on: panel)
         }
         isNavigatingFromHistory = true
         defer { isNavigatingFromHistory = false }

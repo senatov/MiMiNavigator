@@ -18,6 +18,7 @@ struct NetworkAuthSheet: View {
 
     @State private var username: String = ""
     @State private var password: String = ""
+    @State private var saveFailed = false
     @State private var isSaving: Bool = false
     @State private var isPasswordVisible: Bool = false
     @FocusState private var focusedField: Field?
@@ -36,53 +37,28 @@ struct NetworkAuthSheet: View {
         "Required"
     }
 
-    // MARK: - Pre-fill from Keychain; purge stale "No user account" ghost entries
-    private func isStaleSavedCredentials(_ creds: NetworkCredentials) -> Bool {
-        creds.user.isEmpty || creds.user.lowercased().contains("no user")
-    }
-
-    private func applySavedCredentials(_ creds: NetworkCredentials) {
-        username = creds.user
-        password = creds.password
-    }
-
-    private func prefill() {
-        if let saved = NetworkAuthService.load(for: host.hostName) {
-            if isStaleSavedCredentials(saved) {
-                NetworkAuthService.delete(for: host.hostName)
-                log.info("[Auth] purged stale Keychain entry for \(host.hostName)")
-            } else {
-                applySavedCredentials(saved)
-            }
-        }
-
-        isPasswordVisible = false
+    // MARK: - Prefill Untouched Fields
+    private func prefill() async {
+        focusedField = resolvedFocusField
+        guard let saved = await NetworkAuthService.load(for: host.hostName),
+              !Task.isCancelled, username.isEmpty, password.isEmpty, !isSaving else { return }
+        username = saved.user
+        password = saved.password
         focusedField = resolvedFocusField
     }
 
     // MARK: - Save + callback
-    private func scheduleAuthenticationCompletion() {
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            completeAuthentication()
-        }
-    }
-
-    private func completeAuthentication() {
-        isSaving = false
-        onAuthenticated()
-    }
-
     private func confirm() {
         let trimmedUsername = username.trimmedConfigurationInput
-        guard !trimmedUsername.isEmpty else { return }
-
+        guard !trimmedUsername.isEmpty, !isSaving else { return }
         username = trimmedUsername
         isSaving = true
         let creds = NetworkCredentials(user: trimmedUsername, password: password)
-        NetworkAuthService.save(creds, for: host.hostName)
-        log.info("[Auth] credentials confirmed for \(host.hostName)")
-        scheduleAuthenticationCompletion()
+        Task {
+            let saved = await NetworkAuthService.save(creds, for: host.hostName)
+            isSaving = false
+            if saved { onAuthenticated() } else { saveFailed = true }
+        }
     }
 
     // MARK: -
@@ -111,6 +87,10 @@ struct NetworkAuthSheet: View {
         .overlay(NetworkAuthSheetGlassStyle.sheetBorder)
         .clipShape(RoundedRectangle(cornerRadius: NetworkAuthSheetLayout.cornerRadius, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: NetworkAuthSheetLayout.cornerRadius, style: .continuous))
-        .onAppear { prefill() }
+        .disabled(isSaving)
+        .alert("Could not save credentials to Keychain", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .task(id: host.hostName) { await prefill() }
     }
 }
