@@ -194,8 +194,10 @@ struct ExternalToolInfoButton: View {
                 Image(systemName: "safari")
                     .font(.system(size: 11))
                     .foregroundStyle(Color.accentColor)
-                Link("https://brew.sh", destination: URL(string: "https://brew.sh")!)
-                    .font(.system(size: 11))
+                if let url = URL(string: "https://brew.sh") {
+                    Link("https://brew.sh", destination: url)
+                        .font(.system(size: 11))
+                }
             }
         }
     }

@@ -32,7 +32,7 @@ struct MediaInfoPanelView: View {
     }
 
     private var darkNavyValueColor: Color {
-        Color(nsColor: NSColor(red: 0.10, green: 0.15, blue: 0.55, alpha: 1.0))
+        Color(nsColor: #colorLiteral(red: 0.10, green: 0.15, blue: 0.55, alpha: 1.0))
     }
 
     private var sectionHeaderColor: Color {

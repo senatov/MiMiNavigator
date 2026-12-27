@@ -114,10 +114,14 @@ struct ExternalToolSetup: View {
                 .font(.callout)
             HStack {
                 #if arch(arm64)
-                Link("Get Homebrew (.pkg)", destination: URL(string: "https://github.com/Homebrew/brew/releases/latest")!)
-                    .buttonStyle(.borderedProminent)
+                if let url = URL(string: "https://github.com/Homebrew/brew/releases/latest") {
+                    Link("Get Homebrew (.pkg)", destination: url)
+                        .buttonStyle(.borderedProminent)
+                }
                 #endif
-                Link("Homebrew instructions", destination: URL(string: "https://brew.sh/")!)
+                if let url = URL(string: "https://brew.sh/") {
+                    Link("Homebrew instructions", destination: url)
+                }
             }
         } else if let accessIssue {
             Label(accessIssue, systemImage: "exclamationmark.triangle")

@@ -224,7 +224,7 @@ private extension FileConflictDialog {
         ),
         remainingCount: 5,
         onResolve: { decision in
-            print("resolved: \(decision)")
+            log.debug("[FileConflict] resolved: \(decision)")
         }
     )
     .padding(40)

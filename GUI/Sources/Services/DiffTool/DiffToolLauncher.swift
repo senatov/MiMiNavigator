@@ -262,7 +262,9 @@ enum DiffToolLauncher {
                 buttons: ["Open App Store", "Cancel"]
             )
             if choice == 0 {
-                NSWorkspace.shared.open(URL(string: "macappstore://apps.apple.com/app/id497799835")!)
+                if let url = URL(string: "macappstore://apps.apple.com/app/id497799835") {
+                    NSWorkspace.shared.open(url)
+                }
             }
             log.info("[Compare] offered Xcode via App Store")
         }

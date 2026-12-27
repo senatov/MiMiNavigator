@@ -127,7 +127,9 @@ struct SettingsDiffToolPane: View {
                         DiffToolLauncher.offerInstallKDiff3()
                     }
                     DownToolbarButtonView(title: "Beyond Compare↗", systemImage: "arrow.up.right.square", iconTint: .blue) {
-                        NSWorkspace.shared.open(URL(string: "https://www.scootersoftware.com/")!)
+                        if let url = URL(string: "https://www.scootersoftware.com/") {
+                            NSWorkspace.shared.open(url)
+                        }
                     }
                 }
                 .padding(10)

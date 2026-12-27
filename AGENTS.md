@@ -8,7 +8,7 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and S
 2. **NEVER add AI signatures in code** — No AI attribution comments or markers
 3. **Always run `Scripts/git_cleanup.zsh`** before any git commit
 4. **Use zsh only** — Never bash or default shell for MiMiNavigator work
-5. **Commit Packages/** changes in the private MiMiKits repository separately (cd into Packages dir first)
+5. **Commit `Packages/` changes separately** (cd into Packages dir first, each kit is an independent Swift package)
 6. **Git commit messages**: short English, lowercase, no slangy
 
 ## 🎯 Development Guidelines
@@ -41,6 +41,16 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and S
 - `⌘R` in Xcode or `Scripts/build_debug.zsh`
 - **Before a manual Xcode build**: run `zsh Scripts/stamp_version.zsh` to sync version from git tag; `Scripts/build_debug.zsh` already performs this step
 
+### Testing
+- Unit tests: test targets alongside packages in `Packages/`
+- UI interactions: verify in running Debug app (hit areas, accessibility)
+- Release builds: `Scripts/test_release_build.zsh`, `Scripts/verify_release_bundle.zsh`
+
+### Localization
+- Strings live in `GUI/Sources/Localization/L10n.swift` using `String(localized:)` with comments
+- Feature-specific strings may have their own L10n file (e.g. `FindFiles/FindFilesL10n.swift`)
+- Always provide `comment:` parameter for `String(localized:)`
+
 ### Version Management
 - `Scripts/refreshVersionFile.zsh` — main script: writes `curr_version.asc` + updates `MARKETING_VERSION` in pbxproj from git tag
 - `Scripts/stamp_version.zsh` — thin wrapper calling `refreshVersionFile.zsh`
@@ -59,11 +69,11 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and S
 | `CloudLinkShortener` | Shared Google Drive/Dropbox shortener using `mimiNavi` + 8 random Base62 characters |
 | Swift Package (dynamic) | `FavoritesKit`, `LogKit`, `NetworkKit` |
 
-### Private MiMiKits workflow
-- Put reusable domain and service fixes in the owning package under `Packages/`; do not duplicate them in the application as a binary-package workaround.
-- After committing private package source changes, update `Scripts/BinaryPackages/MiMiKits.revision` to that commit and run `zsh Scripts/rebuild_private_kits.zsh`. It rebuilds the XCFramework artifacts and compiles a source-free verification copy of MiMiNavigator against those exact binaries.
-- Treat a normal app build against the checked-in remote wrappers as insufficient evidence for uncommitted MiMiKits changes.
-- Keep `Packages/` and the main repository changes separate for review and commit them separately under the Git rule above.
+### Packages workflow
+- Each kit under `Packages/` is an independent Swift package (ArchiveKit, CacheKit, ExternalToolsKit, FavoritesKit, FileModelKit, FindFilesKit, LogKit, MediaMetadataKit, NetworkKit, RenameKit, ScannerKit)
+- Put reusable domain and service fixes in the owning package; do not duplicate them in the application
+- After committing package source changes, update the relevant revision pin in `Scripts/BinaryPackages/` and run `zsh Scripts/rebuild_private_kits.zsh`
+- Keep `Packages/` and the main repository changes separate for review and commit them separately
 
 ### Firmlink Handling
 macOS firmlinks (`/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, `/etc` ↔ `/private/etc`) cause:
@@ -90,9 +100,7 @@ macOS firmlinks (`/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, `/etc` �
 
 ### Cloud Share+Link
 - Google Drive and Dropbox use the shared `CloudLinkShortener`
-- Short aliases must remain `mimiNavi` + 8 random Base62 characters (spoo.me maximum: 16 total)
-- Do not use sequential, timestamp-based, filename-based, or short UUID-prefix aliases
-- Keep aliases URL-safe; punctuation such as `!` must not be introduced
+- Short aliases: `mimiNavi` + 8 random Base62 characters (spoo.me max 16 total)
 - Dropbox OAuth uses PKCE and Keychain refresh-token storage
 - Full design notes: `GUI/Docs/Cloud_Share_Link.md`
 
@@ -106,17 +114,26 @@ macOS firmlinks (`/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, `/etc` �
 
 ```
 GUI/Sources/
-├── App/                # Entry point, AppBuildInfo, AppToolbarContent
-├── States/AppState/    # Global state, selection, navigation, refresh
+├── App/                # Entry point, AppBuildInfo, AppToolbarContent, diagnostics
+├── States/AppState/    # Global state, selection, navigation, refresh, lifecycle
 ├── Features/
 │   ├── Panels/         # File panels, table, rows, ZebraBackgroundFill
 │   ├── Tabs/           # Tab system
-│   ├── Network/        # SMB/AFP discovery
+│   ├── Network/        # SMB/AFP discovery, Network Neighborhood
+│   ├── ConnectToServer/# SFTP/FTP connectivity
 │   ├── ConvertMedia/   # Convert Media dialog, service, ffmpeg/ImageIO/Lottie
-│   └── ConnectToServer/# SFTP/FTP connectivity
+│   ├── TransferRemote/ # Remote connection manager
+│   ├── Preview/        # Workspace preview pane
+│   ├── Progress/       # Progress panel
+│   ├── MultiRename/    # Batch rename
+│   ├── GitStatus/      # Git integration
+│   ├── GitHubStar/     # GitHub star prompt
+│   ├── FinderSidebar/  # Finder sidebar integration
+│   ├── Notifications/  # Notification center
+│   └── Popups/         # Popup windows
 ├── ContextMenu/
 │   ├── ActionsEnums/   # FileAction, DirectoryAction, etc.
-│   ├── Dialogs/        # RenameDialog, HIGAlertDialog, PackDialog, etc.
+│   ├── Dialogs/        # RenameDialog, HIGAlertDialog, PackDialog, FileConflictDialog, etc.
 │   ├── Menus/          # Context menus
 │   └── Services/
 │       ├── Coordinator/    # FileActionsHandler, DirectoryActionsHandler, ActiveDialog
@@ -125,21 +142,33 @@ GUI/Sources/
 │       └── GoogleDriveShare/# Google OAuth, upload API, shared CloudLinkShortener
 ├── Services/
 │   ├── Archive/        # VFS, extract, repack
-│   └── Scanner/        # DualDirectoryScanner, FSEventsDirectoryWatcher
-├── FindFiles/          # Search UI and engine
-├── ExternalTools/      # ExternalToolRegistry, install popover, Settings pane
-├── MediaInfo/          # Media info panel (VLC preview migration)
+│   ├── Scanner/        # DualDirectoryScanner, FSEventsDirectoryWatcher
+│   └── DiffTool/       # Diff tool launcher, registry
+├── FindFiles/          # Search UI, engine, junk scan, L10n
+├── ExternalTools/      # ExternalToolRegistry, install popover, doctor, Settings pane
+├── MediaInfo/          # Media info panel, preview, conversion
 ├── BreadCrumbNav/      # PathAutoCompleteField (NSPanel popup, click-outside dismiss)
 ├── HotKeys/            # Keyboard shortcuts
-└── Settings/           # Preferences UI
+├── Settings/           # Preferences UI (all panes)
+├── Localization/       # L10n strings
+├── Config/             # ColorTheme, StringAppleScript
+├── SplitLine/          # Custom split view
+├── Menus/              # Volumes dropdown
+├── AppDelegates/       # AppDelegate
+└── Update/             # Update checker, installer, GitHub release
 
-Packages/               # ignored maintainer checkout of github.com/senatov/MiMiKits
-├── ArchiveKit/
-├── FavoritesKit/
-├── FileModelKit/       # CustomFile model
-├── LogKit/
-├── NetworkKit/
-└── ScannerKit/
+Packages/               # Independent Swift packages (each has own Package.swift)
+├── ArchiveKit/         # Archive VFS, extract, repack
+├── CacheKit/           # Persistent cache store
+├── ExternalToolsKit/   # External tool catalog
+├── FavoritesKit/       # Favorites store, bookmarks, scanner
+├── FileModelKit/       # CustomFile model, media conversion presets
+├── FindFilesKit/       # Search engine, archive searcher, native zip reader
+├── LogKit/             # Logging (SwiftyBeaver wrapper)
+├── MediaMetadataKit/   # Media info report builder
+├── NetworkKit/         # Network discovery, share enumerator, device fingerprinter
+├── RenameKit/          # Rename operations
+└── ScannerKit/         # File scanner
 ```
 
 ## 🔧 Common Tasks
@@ -168,14 +197,14 @@ zsh Scripts/stamp_version.zsh
 
 - **Over-Engineering**: Adding "defensive" code not requested. Three similar lines > premature abstraction
 - **Guessing Before Reading**: Always read the file before suggesting changes
-- **Wrong shell**: Must use zsh, not bash
-- **Forgetting Packages/**: Private source changes need a separate commit and an updated MiMiKits revision pin
-- **Firmlinks**: Never trust `URL.resourceValues` for `/tmp`, `/var`, `/etc` — use FileManager fallback
 - **Scanner race conditions**: Always call `scanner.clearCooldown(for:)` before explicit `refreshFiles` after file operations
 - **Panel detection**: When both panels show same directory, `panelForPath` is ambiguous — pass `panel: PanelSide` explicitly
+- **Force unwrapping**: Avoid `URL(string:)!`, use optional binding instead
 
 ## Dependencies
 
-- **SwiftyBeaver** — logging
+- **SwiftyBeaver** — logging (via LogKit)
 - **Citadel** — SSH/SFTP (local Swift package; see [upstream provenance](Vendor/Citadel/UPSTREAM.md))
-- **p7zip** — archive formats (`brew install p7zip`)
+- **rlottie** — Lottie animations (Vendor/rlottie)
+- **TelegramRlottieRenderer** — Telegram-sticker-style Lottie rendering (Vendor/TelegramRlottieRenderer)
+- **p7zip** — external CLI tool for archive formats (`brew install p7zip`), managed via ExternalToolRegistry
