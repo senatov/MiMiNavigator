@@ -7,6 +7,24 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.3.5] - 2026-12-27
+
+### Changed
+
+- See connected, disconnected and failed sessions in the Connections menu. Each server has one action to connect, retry or disconnect.
+- Choose a breadcrumb typeface and style in Settings → Colors → BreadCrumb. The live previews follow your selection, with separate size controls for the path, Parent and hover text.
+- Open font and color panels near the control you clicked. The window title now highlights the build number.
+
+### Fixed
+
+- Move Keychain access and folder artwork loading off the main thread. Avoid duplicate navigation after connecting and close incomplete SFTP sessions.
+- Release media previews when dismissed and prevent a closing progress window from hiding the next operation.
+- Keep remembered selections bounded and show valid choices for disabled or custom Find Files filters.
+
+### Diagnostics
+
+- Record main queue delays, run loop activity and connection timings to help investigate intermittent stalls.
+
 ## [0.9.3.4] - 2026-12-22
 
 ### Changed
@@ -1683,7 +1701,9 @@ Each release should include:
 
 ---
 
-[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.3...HEAD
+[Unreleased]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.5...HEAD
+[0.9.3.5]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.4...v0.9.3.5
+[0.9.3.4]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.3...v0.9.3.4
 [0.9.3.3]: https://github.com/senatov/MiMiNavigator/compare/v0.9.3.0...v0.9.3.3
 [0.9.3.0]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.9...v0.9.3.0
 [0.9.2.9]: https://github.com/senatov/MiMiNavigator/compare/v0.9.2.8...v0.9.2.9

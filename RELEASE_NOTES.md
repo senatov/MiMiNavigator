@@ -1,3 +1,25 @@
+# MiMiNavigator v0.9.3.5
+
+Connect to saved servers without freezing the file panels while macOS retrieves credentials. Requires macOS 27 or later on Apple silicon.
+
+## Changed
+
+- See connected, disconnected and failed sessions in the Connections menu. Each server has one action to connect, retry or disconnect.
+- Choose a breadcrumb typeface and style in Settings → Colors → BreadCrumb. The live previews follow your selection, with separate size controls for the path, Parent and hover text.
+- Open font and color panels near the control you clicked. The window title now highlights the build number.
+
+## Fixed
+
+- Move Keychain access and folder artwork loading off the main thread. Avoid duplicate navigation after connecting and close incomplete SFTP sessions.
+- Release media previews when dismissed and prevent a closing progress window from hiding the next operation.
+- Keep remembered selections bounded and show valid choices for disabled or custom Find Files filters.
+
+## Diagnostics
+
+- Record main queue delays, run loop activity and connection timings to help investigate intermittent stalls.
+
+---
+
 # MiMiNavigator v0.9.3.4
 
 Distinct file-format icons and a consistent file browser, including the recent improvements from the rebuilt v0.9.3.3. Requires macOS 27 or later on Apple silicon.
