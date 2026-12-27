@@ -11,6 +11,8 @@ import SwiftUI
 // MARK: - SettingsColorsBreadcrumbPane
 struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
 
+    @State private var fontPanel = SettingsFontPanel()
+    private var breadcrumbFont = BreadcrumbFontPreference()
     @State private var store = ColorThemeStore.shared
 
     @AppStorage("color.parentEntry") private var hexParentEntry = ""
@@ -74,6 +76,17 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
             paneGroupBox {
                 VStack(spacing: 0) {
                     sectionHeader("Typography")
+                    rowLabel("Font:", help: "Choose the typeface for breadcrumb paths and the Parent label") {
+                        HStack {
+                            Button("Choose Font…") {
+                                fontPanel.show(font: breadcrumbFont.font(size: previewFontSize), onChange: selectFont)
+                            }
+                            Text(breadcrumbFont.font(size: previewFontSize).displayName ?? "System")
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Divider()
                     sliderRow("Font size", help: "Path text size in points (default 13 pt)",
                               value: fontSizeBinding, range: 9...16, step: 0.5,
                               displayFormat: "%.1f", unit: " pt") {
@@ -129,6 +142,8 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
                 hexHoverText = ""; hexHoverBackground = ""; hexHoverBorder = ""
                 hexBgActive   = ""; hexBgInactive   = ""
                 hexParentEntry = ""
+                fontPanel.close()
+                breadcrumbFont.name = ""
                 parentFontSize = 0
                 storedFontSize = 0
                 storedHoverFontSize = 0
@@ -138,6 +153,18 @@ struct SettingsColorsBreadcrumbPane: View, ColorPaneHelpers {
                 store.reloadOverrides()
             }
         }
+        .onChange(of: previewFontSize) { _, size in fontPanel.updateSize(size) }
+        .onDisappear { fontPanel.close() }
+    }
+
+    // MARK: - Select Font
+    private func selectFont(_ font: NSFont) {
+        breadcrumbFont.name = font.fontName
+        let size = min(16, max(9, (font.pointSize * 2).rounded() / 2))
+        fontPanel.updateSize(size)
+        storedFontSize = size
+        store.breadcrumbFontSize = size
+        store.reloadOverrides()
     }
 
     // MARK: - crumbPreview helper

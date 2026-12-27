@@ -6,6 +6,7 @@ import SwiftUI
 
 // MARK: - Parent Folder Button
 struct ParentFolderButton: View {
+    private var breadcrumbFont = BreadcrumbFontPreference()
     let panelSide: FavPanelSide
     @Environment(AppState.self) private var appState
     @Environment(DragDropManager.self) private var drag
@@ -41,7 +42,7 @@ struct ParentFolderButton: View {
                     .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : pulse)
                     .offset(y: hovering && !reduceMotion ? -1 : 0)
                 Text("Parent")
-                    .font(.system(size: size, weight: .medium))
+                    .font(Font(breadcrumbFont.font(size: size, weight: .medium)))
                     .lineLimit(1)
             }
             .padding(.horizontal, 8)

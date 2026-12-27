@@ -1,8 +1,8 @@
 import AppKit
 
-// MARK: - Tab Font Panel
+// MARK: - Settings Font Panel
 @MainActor
-final class TabFontPanel: NSObject, NSWindowDelegate {
+final class SettingsFontPanel: NSObject, NSWindowDelegate {
     private var font: NSFont?
     private var onChange: ((NSFont) -> Void)?
     private weak var previousTarget: AnyObject?
@@ -36,6 +36,15 @@ final class TabFontPanel: NSObject, NSWindowDelegate {
         self.font = converted
         sender.setSelectedFont(converted, isMultiple: false)
         onChange?(converted)
+    }
+
+    // MARK: - Synchronize Size
+    func updateSize(_ size: CGFloat) {
+        let manager = NSFontManager.shared
+        guard manager.target as AnyObject? === self, let font, font.pointSize != size else { return }
+        let resized = manager.convert(font, toSize: size)
+        self.font = resized
+        manager.setSelectedFont(resized, isMultiple: false)
     }
 
     // MARK: - Close

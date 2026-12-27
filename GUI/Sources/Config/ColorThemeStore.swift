@@ -292,6 +292,8 @@ final class ColorThemeStore {
         hexBreadcrumbVariable = ""
         hexBreadcrumbHoverText = ""; hexBreadcrumbHoverBackground = ""
         hexBreadcrumbHoverBorder = ""
+        UserDefaults.standard.removeObject(forKey: BreadcrumbFontPreference.key)
+        UserDefaults.standard.removeObject(forKey: "breadcrumb.parentFontSize")
         breadcrumbFontSize = 0
         breadcrumbHoverFontSize = 0
         breadcrumbVariableItalic = true

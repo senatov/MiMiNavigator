@@ -9,7 +9,7 @@ import SwiftUI
 // MARK: - Tabs Settings
 struct SettingsTabsPane: View {
     @State private var prefs = UserPreferences.shared
-    @State private var fontPanel = TabFontPanel()
+    @State private var fontPanel = SettingsFontPanel()
     private var tabFont = TabFontPreference()
     @AppStorage("tabs.appearance.separatorColor") private var separatorColor = TabAppearance.separatorColor
     @AppStorage("tabs.appearance.separatorWidth") private var separatorWidth = TabAppearance.separatorWidth

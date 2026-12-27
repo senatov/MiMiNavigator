@@ -11,6 +11,7 @@ import SwiftUI
 // MARK: - ExpandableSegmentButton
 
 struct ExpandableSegmentButton: View {
+    private var breadcrumbFont = BreadcrumbFontPreference()
 
     let segment: BreadCrumbView.DisplaySegment
     let textColor: Color      // breadcrumbText(Active|Inactive) from theme
@@ -48,7 +49,7 @@ struct ExpandableSegmentButton: View {
     private var displayFont: Font {
         let requestedSize = isHovered ? hoverFontSize : fontSize
         let resolvedSize = (requestedSize * 2).rounded() / 2
-        let base = Font.system(size: resolvedSize, weight: .light, design: .default)
+        let base = Font(breadcrumbFont.font(size: resolvedSize))
         return segment.isEnvironmentVariable && variableItalic ? base.italic() : base
     }
 
