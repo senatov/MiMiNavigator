@@ -92,7 +92,8 @@ macOS firmlinks (`/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, `/etc` �
 - DMG has background image + `/Applications` symlink (drag-to-install UX)
 - `Scripts/generate_dmg_background.zsh` — generates Retina background (requires Pillow)
 - Environment variables: `MIMI_TEAM_ID`, `MIMI_SIGN_IDENTITY`, `MIMI_KEYCHAIN_PROFILE`
-- Git push is opt-in: set `MIMI_PUBLISH_REFS=1` to enable, `MIMI_RELEASE_LOCAL_ONLY=1` for local-only
+- `MIMI_RELEASE_LOCAL_ONLY=1` — stop after notarization, skip GitHub publishing
+- Release script pushes git refs automatically — this is its designed behavior (exception to the general no-auto-push rule)
 - Version files (`curr_version.asc`, `release_date.asc`, `project.pbxproj`) are auto-restored on failure
 
 ### Context Menu Architecture
@@ -108,8 +109,9 @@ macOS firmlinks (`/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, `/etc` �
 - Full design notes: `GUI/Docs/Cloud_Share_Link.md`
 
 ### Git Workflow
-- Never git push automatically — only commit
-- Iakov pushes manually himself
+- Never git push automatically during development — only commit
+- Exception: `Scripts/notarize_release.zsh` pushes refs as part of the release pipeline (by design)
+- Iakov pushes manually himself during development
 - Commit message style: short English, e.g. `"fix rename: firmlink resolve, panel tracking"`
 - After every completed fix, include a detailed proposed commit message of 250-450 characters explaining the problem and what was changed.
 

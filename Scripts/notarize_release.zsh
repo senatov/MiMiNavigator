@@ -354,30 +354,20 @@ echo "[10/10] Uploading to GitHub release ${TAG}..."
 PUBLISHED_NOTES_FILE="${BUILD_DIR}/release-notes.md"
 print -r -- "${RELEASE_NOTES}" > "${PUBLISHED_NOTES_FILE}"
 
-# Git refs are never pushed automatically. Set MIMI_PUBLISH_REFS=1 to enable.
-if [[ "${MIMI_PUBLISH_REFS:-0}" == "1" ]]; then
-    if gh release view "${TAG}" &>/dev/null; then
-        if [[ "${REPUBLISH_EXISTING_RELEASE_REFS}" == "true" ]]; then
-            echo "   Publishing ${CURRENT_BRANCH} before moving the release tag..."
-            git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
-            if [[ "$(git rev-list -n 1 "${TAG}")" != "${HEAD_SHA}" ]]; then
-                echo "   Moving local ${TAG} to the notarized rebuild commit..."
-                git tag -fa "${TAG}" -m "release ${VERSION}"
-            fi
-            echo "   Publishing ${TAG} for the notarized rebuild commit..."
-            git push origin "refs/tags/${TAG}" "--force-with-lease=refs/tags/${TAG}:${ORIGINAL_REMOTE_TAG}"
-        fi
-    else
-        echo "   Publishing ${CURRENT_BRANCH} and ${TAG} after successful notarization..."
-        git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
-        git push origin "refs/tags/${TAG}"
-    fi
-else
-    echo "   Skipping git push (set MIMI_PUBLISH_REFS=1 to enable)."
-fi
-verify_published_source
-
+# Release pipeline pushes refs automatically — this is its designed behavior.
+# Set MIMI_RELEASE_LOCAL_ONLY=1 to skip publishing entirely.
 if gh release view "${TAG}" &>/dev/null; then
+    if [[ "${REPUBLISH_EXISTING_RELEASE_REFS}" == "true" ]]; then
+        echo "   Publishing ${CURRENT_BRANCH} before moving the release tag..."
+        git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
+        if [[ "$(git rev-list -n 1 "${TAG}")" != "${HEAD_SHA}" ]]; then
+            echo "   Moving local ${TAG} to the notarized rebuild commit..."
+            git tag -fa "${TAG}" -m "release ${VERSION}"
+        fi
+        echo "   Publishing ${TAG} for the notarized rebuild commit..."
+        git push origin "refs/tags/${TAG}" "--force-with-lease=refs/tags/${TAG}:${ORIGINAL_REMOTE_TAG}"
+    fi
+    verify_published_source
     echo "   Release ${TAG} exists, attempting upload..."
     if ! gh release upload "${TAG}" "${DMG}" --clobber; then
         echo "   ❌ Upload failed after notarization. Inspect the existing release before retrying."
@@ -389,7 +379,11 @@ if gh release view "${TAG}" &>/dev/null; then
         --title "${TAG} — MiMiNavigator (notarized)" \
         --notes-file "${PUBLISHED_NOTES_FILE}"
 else
-    echo "   Creating release ${TAG}..."
+    echo "   Publishing ${CURRENT_BRANCH} and ${TAG} after successful notarization..."
+    git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
+    git push origin "refs/tags/${TAG}"
+    verify_published_source
+    echo "   Creating release ${TAG} for existing remote tag..."
     gh release create "${TAG}" "${DMG}" \
         --target "${CURRENT_BRANCH}" \
         --title "${TAG} — MiMiNavigator (notarized)" \
