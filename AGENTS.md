@@ -91,6 +91,9 @@ macOS firmlinks (`/tmp` ↔ `/private/tmp`, `/var` ↔ `/private/var`, `/etc` �
 - `Scripts/notarize_release.zsh <version>` — full pipeline: build → sign → DMG → notarize → staple → GitHub
 - DMG has background image + `/Applications` symlink (drag-to-install UX)
 - `Scripts/generate_dmg_background.zsh` — generates Retina background (requires Pillow)
+- Environment variables: `MIMI_TEAM_ID`, `MIMI_SIGN_IDENTITY`, `MIMI_KEYCHAIN_PROFILE`
+- Git push is opt-in: set `MIMI_PUBLISH_REFS=1` to enable, `MIMI_RELEASE_LOCAL_ONLY=1` for local-only
+- Version files (`curr_version.asc`, `release_date.asc`, `project.pbxproj`) are auto-restored on failure
 
 ### Context Menu Architecture
 - `⌥ R-Menu` (Option+right-click) shows alternative operations (File Ops vs. File Type)

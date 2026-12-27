@@ -16,10 +16,10 @@
 
 set -euo pipefail
 
-# ── Credentials ───────────────────────────────────────────────────────────────
-TEAM_ID="G2V9T9AD95"
-SIGN_IDENTITY="Developer ID Application: Iakov Senatov (${TEAM_ID})"
-KEYCHAIN_PROFILE="MiMiNotary"
+# ── Credentials (from environment, with defaults) ─────────────────────────────
+TEAM_ID="${MIMI_TEAM_ID:-G2V9T9AD95}"
+SIGN_IDENTITY="${MIMI_SIGN_IDENTITY:-Developer ID Application: Iakov Senatov (${TEAM_ID})}"
+KEYCHAIN_PROFILE="${MIMI_KEYCHAIN_PROFILE:-MiMiNotary}"
 KEYCHAIN_PATH="${HOME}/Library/Keychains/login.keychain-db"
 
 # ── Args ──────────────────────────────────────────────────────────────────────
@@ -89,6 +89,19 @@ STAMP_BACKUP_DIR="$(mktemp -d /tmp/mimi_release_stamp.XXXXXX)"
 cp "${PROJECT_DIR}/GUI/Resources/curr_version.asc" "${STAMP_BACKUP_DIR}/curr_version.asc"
 cp "${PROJECT_DIR}/GUI/Resources/release_date.asc" "${STAMP_BACKUP_DIR}/release_date.asc"
 cp "${PROJECT_FILE}/project.pbxproj" "${STAMP_BACKUP_DIR}/project.pbxproj"
+
+# Restore version files on any failure before release succeeds
+restore_version_stamp() {
+    if [[ "${RELEASE_SUCCEEDED}" != "true" && -n "${STAMP_BACKUP_DIR}" && -d "${STAMP_BACKUP_DIR}" ]]; then
+        echo "   Restoring version files from backup..."
+        cp "${STAMP_BACKUP_DIR}/curr_version.asc" "${PROJECT_DIR}/GUI/Resources/curr_version.asc" 2>/dev/null || true
+        cp "${STAMP_BACKUP_DIR}/release_date.asc" "${PROJECT_DIR}/GUI/Resources/release_date.asc" 2>/dev/null || true
+        cp "${STAMP_BACKUP_DIR}/project.pbxproj" "${PROJECT_FILE}" 2>/dev/null || true
+        rm -rf "${STAMP_BACKUP_DIR}"
+    fi
+}
+trap restore_version_stamp EXIT
+
 RELEASE_BUILD="$(zsh Scripts/reserve_release_build.zsh "${PROJECT_FILE}/project.pbxproj")"
 echo "   Release ${VERSION} (build ${RELEASE_BUILD})"
 RELEASE_VERSION="${VERSION}" RELEASE_BUILD="${RELEASE_BUILD}" Scripts/refreshVersionFile.zsh
@@ -341,18 +354,30 @@ echo "[10/10] Uploading to GitHub release ${TAG}..."
 PUBLISHED_NOTES_FILE="${BUILD_DIR}/release-notes.md"
 print -r -- "${RELEASE_NOTES}" > "${PUBLISHED_NOTES_FILE}"
 
-if gh release view "${TAG}" &>/dev/null; then
-    if [[ "${REPUBLISH_EXISTING_RELEASE_REFS}" == "true" ]]; then
-        echo "   Publishing ${CURRENT_BRANCH} before moving the release tag..."
-        git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
-        if [[ "$(git rev-list -n 1 "${TAG}")" != "${HEAD_SHA}" ]]; then
-            echo "   Moving local ${TAG} to the notarized rebuild commit..."
-            git tag -fa "${TAG}" -m "release ${VERSION}"
+# Git refs are never pushed automatically. Set MIMI_PUBLISH_REFS=1 to enable.
+if [[ "${MIMI_PUBLISH_REFS:-0}" == "1" ]]; then
+    if gh release view "${TAG}" &>/dev/null; then
+        if [[ "${REPUBLISH_EXISTING_RELEASE_REFS}" == "true" ]]; then
+            echo "   Publishing ${CURRENT_BRANCH} before moving the release tag..."
+            git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
+            if [[ "$(git rev-list -n 1 "${TAG}")" != "${HEAD_SHA}" ]]; then
+                echo "   Moving local ${TAG} to the notarized rebuild commit..."
+                git tag -fa "${TAG}" -m "release ${VERSION}"
+            fi
+            echo "   Publishing ${TAG} for the notarized rebuild commit..."
+            git push origin "refs/tags/${TAG}" "--force-with-lease=refs/tags/${TAG}:${ORIGINAL_REMOTE_TAG}"
         fi
-        echo "   Publishing ${TAG} for the notarized rebuild commit..."
-        git push origin "refs/tags/${TAG}" "--force-with-lease=refs/tags/${TAG}:${ORIGINAL_REMOTE_TAG}"
+    else
+        echo "   Publishing ${CURRENT_BRANCH} and ${TAG} after successful notarization..."
+        git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
+        git push origin "refs/tags/${TAG}"
     fi
-    verify_published_source
+else
+    echo "   Skipping git push (set MIMI_PUBLISH_REFS=1 to enable)."
+fi
+verify_published_source
+
+if gh release view "${TAG}" &>/dev/null; then
     echo "   Release ${TAG} exists, attempting upload..."
     if ! gh release upload "${TAG}" "${DMG}" --clobber; then
         echo "   ❌ Upload failed after notarization. Inspect the existing release before retrying."
@@ -364,11 +389,7 @@ if gh release view "${TAG}" &>/dev/null; then
         --title "${TAG} — MiMiNavigator (notarized)" \
         --notes-file "${PUBLISHED_NOTES_FILE}"
 else
-    echo "   Publishing ${CURRENT_BRANCH} and ${TAG} after successful notarization..."
-    git push origin "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}"
-    git push origin "refs/tags/${TAG}"
-    verify_published_source
-    echo "   Creating release ${TAG} for existing remote tag..."
+    echo "   Creating release ${TAG}..."
     gh release create "${TAG}" "${DMG}" \
         --target "${CURRENT_BRANCH}" \
         --title "${TAG} — MiMiNavigator (notarized)" \
