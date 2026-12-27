@@ -12,6 +12,7 @@ final class SettingsFontPanel: NSObject, NSWindowDelegate {
 
     // MARK: - Show
     func show(font: NSFont, onChange: @escaping (NSFont) -> Void) {
+        let anchor = DialogPlacement.click ?? NSEvent.mouseLocation
         let manager = NSFontManager.shared
         guard let panel = manager.fontPanel(true) else { return }
         if manager.target as AnyObject? !== self {
@@ -25,6 +26,7 @@ final class SettingsFontPanel: NSObject, NSWindowDelegate {
         manager.target = self
         panel.delegate = self
         manager.setSelectedFont(font, isMultiple: false)
+        DialogPlacement.place(panel, near: anchor)
         manager.orderFrontFontPanel(nil)
         panel.makeKeyAndOrderFront(nil)
     }

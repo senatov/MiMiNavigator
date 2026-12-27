@@ -16,6 +16,7 @@ enum AuxiliaryWindowFramePolicy {
         designedSize: NSSize,
         relativeTo hostWindow: NSWindow? = NSApp.mainWindow
     ) {
+        let anchor = DialogPlacement.click
         let defaults = UserDefaults.standard
         let screenKey = "\(autosaveName).screenConfiguration"
         let currentScreens = screenConfiguration()
@@ -36,6 +37,7 @@ enum AuxiliaryWindowFramePolicy {
             window.setFrame(NSRect(origin: origin, size: size), display: true)
         }
         ensureVisible(window, preferredScreen: preferredScreen(for: hostWindow))
+        if let anchor { DialogPlacement.place(window, near: anchor) }
         window.setFrameAutosaveName(autosaveName)
         if !restored { window.saveFrame(usingName: autosaveName) }
         defaults.set(currentScreens, forKey: screenKey)

@@ -182,6 +182,7 @@ import LogKit
     private func installMainWindowMouseMonitor() {
         if let mainWindowMouseMonitor { NSEvent.removeMonitor(mainWindowMouseMonitor) }
         mainWindowMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            DialogPlacement.prepareColorPanel(for: event)
             self?.logInputRoute(event, kind: event.type == .leftMouseDown ? "left-down" : "right-down")
             guard let self, let mainWindow = event.window, mainWindow.isKeyWindow, self.isMainApplicationWindow(mainWindow) else { return event }
             log.debug("[WindowOrdering] repeated main window click detected")
