@@ -27,6 +27,8 @@ extension RemoteServerKeychain {
 
     // MARK: - Update or Insert on a Background Executor
     @concurrent nonisolated private static func writeItem(_ password: String, for server: RemoteServer) async -> OSStatus {
+        let trace = OperationTrace("keychain.write")
+        defer { trace.finish() }
         let identityQuery = passwordIdentityQuery(for: server)
         let updateAttributes = passwordUpdateAttributes(password, for: server)
         let updateStatus = SecItemUpdate(identityQuery as CFDictionary, updateAttributes as CFDictionary)
@@ -52,6 +54,8 @@ extension RemoteServerKeychain {
 
     // MARK: - Load Credentials Without Blocking the Main Actor
     static func loadPassword(for server: RemoteServer) async -> String {
+        let trace = OperationTrace("keychain.load")
+        defer { trace.finish() }
         while !Task.isCancelled {
             await waitForPendingWrites()
             guard !Task.isCancelled else { break }
@@ -82,6 +86,8 @@ extension RemoteServerKeychain {
     nonisolated private static func readPasswordItem(for server: RemoteServer)
         -> (status: OSStatus, data: Data?, usedLegacyLookup: Bool)
     {
+        let trace = OperationTrace("keychain.read")
+        defer { trace.finish() }
         let query = passwordReadQuery(for: server)
         var item: CFTypeRef?
         var status = SecItemCopyMatching(query as CFDictionary, &item)
@@ -137,7 +143,9 @@ extension RemoteServerKeychain {
 
     // MARK: - Delete on a Background Executor
     @concurrent nonisolated private static func deleteItem(for server: RemoteServer) async -> OSStatus {
-        SecItemDelete(passwordDeleteQuery(for: server) as CFDictionary)
+        let trace = OperationTrace("keychain.delete")
+        defer { trace.finish() }
+        return SecItemDelete(passwordDeleteQuery(for: server) as CFDictionary)
     }
 
     // MARK: - Publish Deletion

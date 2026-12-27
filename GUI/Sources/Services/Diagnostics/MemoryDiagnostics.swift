@@ -38,6 +38,7 @@ final class MemoryDiagnostics {
     // MARK: - Monitoring
     func start() {
         guard timer == nil else { return }
+        MainLoopDiagnostics.shared.start()
         ResponsivenessDiagnostics.shared.start()
         MenuTrackingDiagnostics.shared.start()
         #if DEBUG
@@ -61,6 +62,7 @@ final class MemoryDiagnostics {
 
     func stop() {
         ResponsivenessDiagnostics.shared.stop()
+        MainLoopDiagnostics.shared.stop()
         MenuTrackingDiagnostics.shared.stop()
         #if DEBUG
         WindowLifetimeDiagnostics.shared.stop()

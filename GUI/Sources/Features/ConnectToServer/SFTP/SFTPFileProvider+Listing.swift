@@ -21,6 +21,8 @@ extension SFTPFileProvider {
 
     @concurrent
     func searchEntries(_ path: String) async throws -> [RemoteSearchEntry] {
+        let trace = OperationTrace("sftp.list")
+        defer { trace.finish() }
         let sftp = try requireSFTPClient()
         let dirPath = normalizedListingRemotePath(path)
         let entries = try await sftp.listDirectory(atPath: dirPath)

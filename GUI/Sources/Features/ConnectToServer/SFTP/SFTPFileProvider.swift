@@ -97,6 +97,8 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
         log.debug("[SFTP] user=\(user) remotePath=\(remotePath)")
         log.debug("[SFTP] password provided=\(!password.isEmpty)")
 
+        let trace = OperationTrace("sftp.connect", includeMemory: true)
+        defer { trace.finish() }
         let normalizedRoot = normalizedRemoteRootPath(remotePath)
 
         do {
@@ -161,6 +163,8 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
     // MARK: - Close Session
     @concurrent
     func disconnect() async {
+        let trace = OperationTrace("sftp.disconnect", includeMemory: true)
+        defer { trace.finish() }
         let client = sshClient
         resetSession()
         guard let client, client.isConnected else { return }
