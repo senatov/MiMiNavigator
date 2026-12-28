@@ -8,11 +8,13 @@ import SwiftUI
 
 // MARK: - Git Status Badge
 struct GitStatusBadge: View {
+    @Environment(\.colorScheme) private var colorScheme
     let state: GitFileState
     var isRepositoryRoot = false
     var isDirectory = false
 
     var body: some View {
+        let color = isDirectory && colorScheme == .light ? directoryTint : tint
         HStack(spacing: 2) {
             if isRepositoryRoot {
                 Image(systemName: "arrow.triangle.branch")
@@ -21,33 +23,15 @@ struct GitStatusBadge: View {
                 Text(state.badge)
             }
         }
-            .font(.system(size: 9.5, weight: isDirectory ? .bold : .medium, design: .default))
-            .foregroundStyle(isDirectory ? Color.white : tint)
+            .font(.system(size: 9.5, weight: isDirectory ? .semibold : .medium, design: .default))
+            .foregroundStyle(color)
             .frame(minWidth: 14, minHeight: 13)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-                if isDirectory {
-                    Color.clear
-                        .glassEffect(.regular.tint(directoryTint), in: shape)
-                        // Keep status colors visible when inactive windows desaturate glass.
-                        .overlay {
-                            shape.fill(LinearGradient(
-                                colors: [directoryTint.opacity(0.68), directoryTint, directoryTint.opacity(0.92)],
-                                startPoint: .top, endPoint: .bottom
-                            ))
-                        }
-                        .overlay {
-                            shape.strokeBorder(
-                                LinearGradient(colors: [.white.opacity(0.65), .clear, .black.opacity(0.3)],
-                                               startPoint: .top, endPoint: .bottom),
-                                lineWidth: 0.8
-                            )
-                        }
-                        .shadow(color: directoryTint.opacity(0.35), radius: 0.7, y: 0.7)
-                } else {
-                    shape.fill(tint.opacity(0.09))
-                        .overlay { shape.strokeBorder(tint.opacity(0.28), lineWidth: 0.6) }
-                }
+                shape.fill(color.opacity(isDirectory ? 0.035 : 0.09))
+                    .overlay {
+                        shape.strokeBorder(color.opacity(isDirectory ? 0.14 : 0.28), lineWidth: 0.6)
+                    }
             }
             .help("Git: \(state.title)")
             .accessibilityLabel("Git status: \(state.title)")
