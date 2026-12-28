@@ -28,6 +28,7 @@ struct ExternalToolSetup: View {
     @State private var items: [ToolSetupItem] = []
     @State private var brew: String?
     private let tools: [ExternalTool]
+    private let purpose: String?
     private let homebrew: ExternalTool
     private let installer: @MainActor (ExternalTool) async -> String?
     @State private var accessIssue: String?
@@ -37,10 +38,12 @@ struct ExternalToolSetup: View {
 
     // MARK: - Setup inventory
     init(tools: [ExternalTool] = ExternalToolCatalog.optionalTools,
+         purpose: String? = nil,
          homebrew: ExternalTool = ExternalToolCatalog.brew,
          installer: @escaping @MainActor (ExternalTool) async -> String? = { await ExternalToolDoctor.shared.installMissing($0) }) {
         self.installer = installer
         self.tools = tools
+        self.purpose = purpose
         self.homebrew = homebrew
         _items = State(initialValue: ToolSetupItem.missing(from: tools))
         _brew = State(initialValue: homebrew.resolvedPath)
@@ -56,8 +59,12 @@ struct ExternalToolSetup: View {
                     Text("\(items.count) missing").foregroundStyle(.secondary)
                 }
             }
-            Text("Choose the features you need. Browsing files, ZIP and TAR already work. You can return here in Settings → External Tools.")
-                .fixedSize(horizontal: false, vertical: true)
+            if let purpose {
+                Text(purpose).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Choose the features you need. Browsing files, ZIP and TAR already work. You can return here in Settings → External Tools.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if items.isEmpty {
                 Label("All optional tools are available.", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
@@ -184,8 +191,8 @@ private struct ToolSetupRow: View {
                 Text("Installation failed. Try the command in Terminal, then click Re-check.\n\(failure)")
                     .font(.caption).textSelection(.enabled)
             }
-            if let formula = item.tool.brewFormula {
-                let command = "brew install \(formula)"
+            if item.tool.brewFormula != nil {
+                let command = item.tool.installHint
                 HStack {
                     Text(command).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     Button("Copy") {
@@ -194,6 +201,10 @@ private struct ToolSetupRow: View {
                     }
                     .controlSize(.small)
                     .accessibilityLabel("Copy \(item.name) install command")
+                    if item.tool.installCommand != nil, let website = item.tool.websiteURL, let url = URL(string: website) {
+                        Link("Download", destination: url)
+                            .accessibilityLabel("Download \(item.name)")
+                    }
                 }
             } else {
                 Text("Download the macOS tools from RARLAB. Put the executable in ~/.local/bin and click Re-check.")

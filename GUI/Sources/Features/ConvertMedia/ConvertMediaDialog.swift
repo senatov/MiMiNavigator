@@ -6,6 +6,7 @@
 // Description: Convert Media dialog — glass-panel style matching Network Neighborhood.
 
 import AppKit
+import ExternalToolsKit
 import FileModelKit
 import SwiftUI
 
@@ -16,6 +17,8 @@ struct ConvertMediaDialog: View {
     var onNavigate: ((URL) -> Void)?
     var onDismiss: (() -> Void)?
 
+    @State var showSupergifSetup = false
+    @State private var missingSupergifTools = Self.supergifTools.filter { !$0.isInstalled }
     @State var targetFormat: MediaFormat
     @State var targetPreset: MediaConversionPreset
     @State var outputName: String
@@ -27,6 +30,12 @@ struct ConvertMediaDialog: View {
     @State var windowObserverTokens: [NSObjectProtocol] = []
 
     let sourceFormat: MediaFormat?
+
+    private static let supergifTools = [ExternalToolCatalog.supergif, ExternalToolCatalog.ffmpeg, ExternalToolCatalog.ffprobe]
+
+    var canSetUpSupergif: Bool {
+        sourceFormat?.isVideo == true && targetPreset.supergifRate != nil && !missingSupergifTools.isEmpty
+    }
 
     enum Layout {
         static let minWidth: CGFloat = 400
@@ -126,7 +135,11 @@ struct ConvertMediaDialog: View {
         .contentShape(RoundedRectangle(cornerRadius: Layout.outerCornerRadius, style: .continuous))
         .higAutoFocusTextField()
         .background(windowConfigurator)
+        .sheet(isPresented: $showSupergifSetup, onDismiss: refreshSupergifTools) {
+            ExternalToolSetup(tools: Self.supergifTools, purpose: "Install Supergif and the FFmpeg tools it uses to convert short videos to GIF.")
+        }
         .onAppear {
+            refreshSupergifTools()
             isNameFieldFocused = true
         }
         .onDisappear {
@@ -136,5 +149,10 @@ struct ConvertMediaDialog: View {
             onCancel()
             return .handled
         }
+    }
+
+    // MARK: - Refresh optional GIF tools
+    private func refreshSupergifTools() {
+        missingSupergifTools = Self.supergifTools.filter { !$0.isInstalled }
     }
 }

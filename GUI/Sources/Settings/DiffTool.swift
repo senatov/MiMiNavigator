@@ -18,14 +18,11 @@ struct DiffTool: Identifiable, Codable, Equatable {
     var isEnabled: Bool
 
     var processName: String {
-        if id == "intellij", intellijInstallPath?.hasSuffix(".app") == false {
-            return URL(fileURLWithPath: appPath).deletingPathExtension().lastPathComponent
-        }
         return URL(fileURLWithPath: displayPath).deletingPathExtension().lastPathComponent
     }
 
     var resolvedBinary: String {
-        if id == "intellij", let launcher = intellijLauncherPath { return launcher }
+        if zedCask != nil { return "\(displayPath)/Contents/MacOS/cli" }
         guard let installedPath else { return appPath }
         guard installedPath.hasSuffix(".app") else { return installedPath }
         let directory = "\(installedPath)/Contents/MacOS"
@@ -51,7 +48,12 @@ struct DiffTool: Identifiable, Codable, Equatable {
     }
 
     private var installedPath: String? {
-        if id == "intellij" { return intellijInstallPath }
+        if zedCask != nil {
+            let name = id == "zed" ? "Zed.app" : "Zed Preview.app"
+            return ([appPath] + Self.applicationCandidates(named: name)).first {
+                FileManager.default.isExecutableFile(atPath: "\($0)/Contents/MacOS/cli")
+            }
+        }
         if FileManager.default.fileExists(atPath: appPath) { return appPath }
         guard appPath.hasSuffix(".app") else { return nil }
         let appName = URL(fileURLWithPath: appPath).lastPathComponent
@@ -73,36 +75,19 @@ struct DiffTool: Identifiable, Codable, Equatable {
         return paths.filter { seen.insert($0).inserted }
     }
 
-    private var intellijInstallPath: String? {
-        intellijCandidates.first { FileManager.default.fileExists(atPath: $0) }
-    }
-
-    private var intellijLauncherPath: String? {
-        let candidates = [
-            "/usr/local/bin/idea",
-            "/opt/homebrew/bin/idea",
-            "\(NSHomeDirectory())/bin/idea",
-        ]
-        if let launcher = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
-            return launcher
+    var zedCask: String? {
+        switch id {
+        case "zed": "zed"
+        case "zed-preview": "zed@preview"
+        default: nil
         }
-        guard let app = intellijInstallPath, app.hasSuffix(".app") else { return nil }
-        let directory = "\(app)/Contents/MacOS"
-        return ["idea", "IntelliJ IDEA"]
-            .map { "\(directory)/\($0)" }
-            .first { FileManager.default.isExecutableFile(atPath: $0) }
-    }
-
-    private var intellijCandidates: [String] {
-        let appNames = ["IntelliJ IDEA CE.app", "IntelliJ IDEA.app", "IntelliJ IDEA Ultimate.app"]
-        return appNames.flatMap(Self.applicationCandidates) + [
-            "/usr/local/bin/idea",
-            "/opt/homebrew/bin/idea",
-        ]
     }
 
     // MARK: - Build Arguments
     func buildArgs(left: String, right: String) -> [String] {
+        if zedCask != nil, arguments == #"--diff "%left" "%right""# {
+            return ["--diff", left, right]
+        }
         let expanded = arguments
             .replacingOccurrences(of: "%left", with: left)
             .replacingOccurrences(of: "%right", with: right)
@@ -172,13 +157,18 @@ extension DiffTool {
         appPath: "/Applications/Meld.app",
         arguments: "\"%left\" \"%right\"",
         scope: .both, isBuiltIn: true, isEnabled: true)
-    static let intellij = DiffTool(
-        id: "intellij", name: "IntelliJ IDEA",
-        appPath: "/Applications/IntelliJ IDEA CE.app",
-        arguments: "diff \"%left\" \"%right\"",
+    static let zed = DiffTool(
+        id: "zed", name: "Zed",
+        appPath: "/Applications/Zed.app",
+        arguments: #"--diff "%left" "%right""#,
+        scope: .both, isBuiltIn: true, isEnabled: true)
+    static let zedPreview = DiffTool(
+        id: "zed-preview", name: "Zed Preview",
+        appPath: "/Applications/Zed Preview.app",
+        arguments: #"--diff "%left" "%right""#,
         scope: .both, isBuiltIn: true, isEnabled: true)
     static let allBuiltIns: [DiffTool] = [
         .kdiff3, .beyondCompare, .fileMerge,
-        .kaleidoscope, .araxis, .bbEdit, .meld, .intellij,
+        .kaleidoscope, .araxis, .bbEdit, .meld, .zed, .zedPreview,
     ]
 }

@@ -177,6 +177,10 @@ extension ConvertMediaDialog {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
+            if canSetUpSupergif {
+                Button("Set Up Supergif…") { showSupergifSetup = true }
+                    .controlSize(.small)
+            }
         }
         .padding(.horizontal, Layout.hPad + 4)
     }

@@ -44,8 +44,8 @@ final class DiffToolRegistry {
         // Auto priority
         let priority: [String]
         switch scope {
-        case .filesOnly: priority = ["kdiff3","bc","kscope","araxis","intellij","filemerge","bbedit"]
-        case .dirsOnly, .both: priority = ["kdiff3","bc","kscope","araxis","intellij"]
+        case .filesOnly: priority = ["kdiff3","bc","kscope","araxis","zed","zed-preview","filemerge","bbedit"]
+        case .dirsOnly, .both: priority = ["kdiff3","bc","kscope","araxis","zed","zed-preview"]
         }
         for id in priority {
             if let t = available.first(where: { $0.id == id }) { return t }
@@ -119,7 +119,7 @@ final class DiffToolRegistry {
     private func load() {
         if let data = MiMiDefaults.shared.data(forKey: listKey),
            var saved = try? JSONDecoder().decode([DiffTool].self, from: data) {
-            saved.removeAll { $0.id == "diffmerge" }
+            saved.removeAll { $0.id == "diffmerge" || ($0.isBuiltIn && $0.id == "intellij") }
             for builtin in DiffTool.allBuiltIns {
                 if !saved.contains(where: { $0.id == builtin.id }) { saved.append(builtin) }
             }
@@ -127,6 +127,7 @@ final class DiffToolRegistry {
         } else {
             tools = DiffTool.allBuiltIns
         }
+        if activeToolID == "intellij" { setActiveTool(id: "auto") }
         if activeToolID == "diffmerge" {
             activeToolID = "kdiff3"
             MiMiDefaults.shared.set(activeToolID, forKey: activeKey)

@@ -205,9 +205,9 @@ final class ExternalToolDoctor {
     // MARK: - Repair
 
     // MARK: - Install a missing item from the setup sheet
-    func installMissing(_ tool: ExternalTool) async -> String? {
+    func installMissing(_ tool: ExternalTool, cask: Bool = false) async -> String? {
         guard !isRepairing, !isChecking else { return "Another tool operation is running." }
-        return await performInstallation(tool, reinstall: false)
+        return await performInstallation(tool, reinstall: false, cask: cask)
     }
 
     // MARK: - Offer actionable instructions in the window that requested repair
@@ -226,7 +226,7 @@ final class ExternalToolDoctor {
     }
 
     // MARK: - Verify the actual executable after Homebrew exits
-    private func performInstallation(_ tool: ExternalTool, reinstall: Bool) async -> String? {
+    private func performInstallation(_ tool: ExternalTool, reinstall: Bool, cask: Bool = false) async -> String? {
         guard let brewPath = ExternalToolCatalog.brew.resolvedPath, let formula = tool.brewFormula else {
             return "Install Homebrew from https://brew.sh first."
         }
@@ -236,7 +236,7 @@ final class ExternalToolDoctor {
         defer { isRepairing = wasRepairing }
         let verb = reinstall ? "reinstall" : "install"
         log.info("[ExternalTools] \(verb) \(formula)")
-        let result = await run(brewPath, arguments: [verb, formula], installing: true)
+        let result = await run(brewPath, arguments: cask ? [verb, "--cask", formula] : [verb, formula], installing: true)
         ExternalToolRegistry.shared.refreshAll(force: true)
         for component in ExternalToolCatalog.optionalTools where component.brewFormula == formula {
             reports[component.id] = await diagnose(component)
@@ -244,6 +244,7 @@ final class ExternalToolDoctor {
         guard result.exitCode == 0 else {
             return "Homebrew exit \(result.exitCode)\n" + String(result.combinedOutput.suffix(500))
         }
+        if cask, !tool.isInstalled { return "\(tool.name) executable was not found after installation." }
         if let issue = reports.values.first(where: { $0.tool.brewFormula == formula && !$0.kind.isUsable }) {
             return "\(issue.tool.name): \(issue.summary)"
         }

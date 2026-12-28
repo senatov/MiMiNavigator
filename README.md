@@ -77,7 +77,7 @@ Optional memory and thread graphs in **Settings → General → Toolbar graphs**
 Select an external tool in **Settings → Diff Tool**. MiMiNavigator sends files and directories to mature comparison applications rather than implementing a separate synchronization engine.
 
 - [KDiff3](https://apps.kde.org/kdiff3/) for file and directory comparison.
-- [IntelliJ IDEA](https://www.jetbrains.com/help/idea/comparing-files-and-folders.html) for code and folders.
+- [Zed and Zed Preview](https://zed.dev/) for files and recursive directory comparisons. Install either channel from **Settings → Diff Tool**.
 - FileMerge / `opendiff` with Xcode Command Line Tools.
 
 See [Diff tools setup](GUI/Docs/DiffTools_Setup.md).
@@ -143,7 +143,7 @@ On first launch, **Set Up External Tools** lists optional programs. Install indi
 
 - Archive formats: `sevenzip`, `unar`, `lz4`, `zstd`, `lzop`. Basic ZIP and TAR work with macOS tools.
 - RAR: download the official macOS package from [RARLAB](https://www.rarlab.com/download.htm), place its executable in `~/.local/bin` or `/usr/local/bin`, and re-check. RAR is not bundled and is subject to its own license.
-- Media: FFmpeg (includes ffprobe), Supergif and gifski. WebP sticker conversion uses cwebp; TGS/Lottie rendering uses the bundled rlottie helper. Git and sshpass are optional.
+- Media: FFmpeg (includes ffprobe), [Supergif](https://github.com/jordanful/supergif) and gifski. Choose **Set Up Supergif…** in **Convert Media** for a video-to-GIF preset, or install it under **Settings → External Tools**. Supergif handles clips up to 30 seconds and uses FFmpeg and ffprobe. For manual installation, run `brew install jordanful/tap/supergif ffmpeg`. WebP sticker conversion uses cwebp; TGS/Lottie rendering uses the bundled rlottie helper. Git and sshpass are optional.
 - On a shared Mac, ask the Homebrew owner to install missing formulas from their account. MiMiNavigator does not try to take over Homebrew ownership or require their password.
 
 If Homebrew is absent, use its [official instructions](https://brew.sh). GUI Git clients and comparison apps are configured independently in Settings.

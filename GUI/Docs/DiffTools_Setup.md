@@ -13,7 +13,8 @@ configured path and the standard macOS application domains, including:
 - `/System/Applications`
 - the corresponding `Utilities` directories
 
-The resolved path shown in Settings is also the path used to launch the tool.
+Settings shows the resolved application or executable path. The Zed presets
+launch the CLI inside the resolved application bundle.
 Availability is refreshed when the Diff Tools pane opens and whenever
 MiMiNavigator becomes active, so an application installed while Settings is open
 does not require a restart.
@@ -56,74 +57,18 @@ to KDiff3 and supports file and directory comparison.
 KDiff3 window is positioned **dynamically over the MiMiNavigator main window**
 via AppleScript after launch. Window coordinates from the config file are ignored.
 
-## Files and Directories → IntelliJ IDEA
+## Files and Directories → Zed and Zed Preview
 
-IntelliJ IDEA can be used as an optional external file and directory diff
-viewer. JetBrains documents the command-line diff syntax as:
-
-```zsh
-idea diff <path1> <path2> [<path3>]
-```
-
-For folder comparison, JetBrains documents the same form:
+Open **Settings → Diff Tool**. Use **Install…** next to either channel to install it through Homebrew, then select that channel under **Active tool**. You can also install from [Zed Downloads](https://zed.dev/download) or from Terminal.
 
 ```zsh
-<path to IntelliJ IDEA executable file> diff <path_1> <path_2>
+brew install --cask zed
+brew install --cask zed@preview
 ```
 
-MiMiNavigator uses this mode only as an external viewer. It does not bundle
-IntelliJ IDEA and does not require it for normal file-manager operation.
+The presets launch the bundled CLI with `--diff` to compare files or recursively compare directories. Zed displays directory differences in a single Multi Diff view. The Compare action requires a Zed build with `--diff` support.
 
-### Installation
-
-Recommended installation methods:
-
-- JetBrains Toolbox App: install IntelliJ IDEA and let Toolbox manage updates.
-- Standalone macOS disk image: download IntelliJ IDEA from JetBrains, mount the
-  DMG, and drag the app into `/Applications`.
-- Homebrew cask, when preferred for local development machines:
-
-```zsh
-brew install --cask intellij-idea-ce
-```
-
-MiMiNavigator detects these common locations:
-
-- `/Applications/IntelliJ IDEA CE.app`
-- `/Applications/IntelliJ IDEA.app`
-- `/Applications/IntelliJ IDEA Ultimate.app`
-- `~/Applications/IntelliJ IDEA CE.app`
-- `~/Applications/IntelliJ IDEA.app`
-
-It also accepts existing command-line launchers at `/usr/local/bin/idea`,
-`/opt/homebrew/bin/idea`, or `~/bin/idea`.
-
-### License and Cost
-
-JetBrains changed IntelliJ IDEA distribution starting with IntelliJ IDEA 2025.3:
-the product is unified, the former Community Edition functionality remains free
-for non-commercial and commercial use, and the extended Ultimate tooling is
-available through a paid subscription after the trial. For MiMiNavigator diff
-integration, the free core functionality is enough.
-
-### Launch Behavior
-
-MiMiNavigator launches the built-in IntelliJ preset through macOS `open`:
-
-```zsh
-open -n /Applications/IntelliJ\ IDEA\ CE.app --args diff <left> <right>
-```
-
-The `-n` flag asks macOS to create a fresh IntelliJ instance for the compare
-session. This avoids routing a new compare request into an old JetBrains process
-that can remain alive after the diff window is closed.
-
-Official JetBrains references:
-
-- [Compare files from the command line](https://www.jetbrains.com/help/idea/command-line-differences-viewer.html)
-- [Diff Viewer for folders](https://www.jetbrains.com/help/idea/differences-viewer-for-folders.html)
-- [Install IntelliJ IDEA](https://www.jetbrains.com/help/idea/installation-guide.html)
-- [Unified IntelliJ IDEA announcement](https://blog.jetbrains.com/idea/2025/12/intellij-idea-unified-release/)
+See the [Zed CLI reference](https://zed.dev/docs/reference/cli).
 
 ## Homebrew Tool Refresh
 
