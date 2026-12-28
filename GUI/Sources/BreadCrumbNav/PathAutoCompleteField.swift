@@ -150,6 +150,7 @@ struct PathAutoCompleteField: View {
         return (resolved.expanded as NSString).expandingTildeInPath
     }
 
+    // MARK: - Apply Suggestions
     private func applySuggestions(_ matches: [String], prefix: String, directoryURL: URL) {
         let recentItems = recentDirectories().map {
             AutoCompleteItem(
@@ -166,9 +167,12 @@ struct PathAutoCompleteField: View {
                 matchPrefix: prefix
             )
         }
-        let items = recentItems + childItems
+        // Keep matching children in the completion group so they can provide inline completions.
+        var seen = Set(childItems.map(\.file.id))
+        let uniqueRecentItems = recentItems.filter { seen.insert($0.file.id).inserted }
+        let items = uniqueRecentItems + childItems
         log.debug(
-            "[PathAutoComplete] suggestions base='\(directoryURL.path)' prefix='\(prefix)' recent=\(recentItems.count) children=\(childItems.count)"
+            "[PathAutoComplete] suggestions base='\(directoryURL.path)' prefix='\(prefix)' recent=\(uniqueRecentItems.count) children=\(childItems.count)"
         )
         suggestions = items
         selectedIndex = 0

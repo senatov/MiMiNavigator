@@ -37,6 +37,7 @@ final class PanelHistorySequenceTests: XCTestCase {
         defer { MiMiDefaults.shared.removeObject(forKey: storageKey) }
         let history = PanelNavigationHistory(panel: .left, storageKey: storageKey)
         for directory in [first, second, first, third] { history.navigateTo(directory) }
+        XCTAssertEqual(history.recentDirectories(limit: 3), [third, first, second])
         XCTAssertEqual(history.goBack(), first)
         XCTAssertEqual(history.goBack(), second)
         XCTAssertEqual(history.goBack(), first)

@@ -250,26 +250,8 @@ extension CntMenuCoord {
         }
     }
 
-    /// Opens Terminal at directory path
+    // MARK: - Open in Terminal
     private func openInTerminal(_ file: CustomFile) {
-        let path = file.isDirectory ? file.urlValue.path : file.urlValue.deletingLastPathComponent().path
-        log.debug("\(#function) path='\(path)'")
-
-        let script = """
-            tell application "Terminal"
-                activate
-                do script "cd '\(path.replacingOccurrences(of: "'", with: "'\\''"))'"
-            end tell
-            """
-
-        if let appleScript = NSAppleScript(source: script) {
-            var error: NSDictionary?
-            appleScript.executeAndReturnError(&error)
-            if let error = error {
-                log.error("\(#function) AppleScript FAILED: \(error)")
-            } else {
-                log.debug("\(#function) Terminal opened")
-            }
-        }
+        openTerminal(at: file.isDirectory ? file.urlValue : file.urlValue.deletingLastPathComponent())
     }
 }

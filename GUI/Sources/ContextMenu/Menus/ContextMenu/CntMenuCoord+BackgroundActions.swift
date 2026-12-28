@@ -224,26 +224,24 @@ extension CntMenuCoord {
 
     // MARK: - Terminal
 
-    /// Open Terminal at specified path
     func openTerminal(at url: URL) {
-        log.debug("\(#function) path='\(url.path)'")
-
-        let path = url.path
-        let script = """
-            tell application "Terminal"
-                activate
-                do script "cd '\(path.replacingOccurrences(of: "'", with: "'\\''"))'"
-            end tell
-            """
-
-        if let appleScript = NSAppleScript(source: script) {
-            var error: NSDictionary?
-            appleScript.executeAndReturnError(&error)
-            if let error = error {
-                log.error("\(#function) AppleScript FAILED: \(error)")
-            } else {
-                log.debug("\(#function) Terminal opened")
+        let workspace = NSWorkspace.shared
+        guard let application = workspace.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
+            log.error("[Terminal] Terminal.app not found")
+            InAppNoticeCenter.shared.showError(title: "Open in Terminal Failed", message: "Terminal.app was not found.")
+            return
+        }
+        let directory = URL(fileURLWithPath: url.path, isDirectory: true)
+        log.debug("[Terminal] opening directory='\(directory.path)'")
+        workspace.open([directory], withApplicationAt: application, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                log.error("[Terminal] open failed: \(error.localizedDescription)")
+                Task { @MainActor in
+                    InAppNoticeCenter.shared.showError(title: "Open in Terminal Failed", message: error.localizedDescription)
+                }
+                return
             }
+            log.info("[Terminal] open request accepted directory='\(directory.path)'")
         }
     }
 }

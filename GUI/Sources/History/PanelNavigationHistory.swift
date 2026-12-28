@@ -235,7 +235,11 @@ final class PanelNavigationHistory {
 
     // MARK: - Recent Directories
     func recentDirectories(limit: Int = 4) -> [URL] {
-        Array(history.reversed().prefix(limit))
+        var seen = Set<String>()
+        let uniqueDirectories = history.reversed().filter {
+            seen.insert(AppState.pathString(for: $0.standardizedFileURL)).inserted
+        }
+        return Array(uniqueDirectories.prefix(limit))
     }
 
     /// Jump to specific path in history (for dropdown menu)
