@@ -34,6 +34,7 @@ enum AutomationPermissionChecker {
     static let targetBundleIDs: [(id: String, name: String)] = [
         ("com.apple.systemevents", "System Events"),
         ("com.apple.finder", "Finder"),
+        ("com.apple.Terminal", "Terminal"),
         ("com.apple.dt.FileMerge", "FileMerge"),
     ]
 
@@ -44,6 +45,7 @@ enum AutomationPermissionChecker {
     private static let prewarmScripts: [String: String] = [
         "com.apple.systemevents": "tell application \"System Events\" to get name of current user",
         "com.apple.finder": "tell application \"Finder\" to get name of startup disk",
+        "com.apple.Terminal": "tell application \"Terminal\" to get name",
         "com.apple.dt.FileMerge": "tell application \"FileMerge\" to get name",
     ]
 
@@ -121,7 +123,7 @@ enum AutomationPermissionChecker {
             aeProbeRequest(bundleID: bundleID)
             return
         }
-        // ensure target is running (Finder/SysEvents usually are, FileMerge maybe not)
+        // ensure target is running (Finder/SysEvents usually are, Terminal/FileMerge maybe not)
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         if running.isEmpty {
             guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {

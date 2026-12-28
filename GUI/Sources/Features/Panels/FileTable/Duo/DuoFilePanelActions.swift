@@ -163,19 +163,8 @@
         // MARK: - Console
         func performConsole() {
             log.debug("performConsole - Console button pressed")
-            let dir = appState.pathURL(for: appState.focusedPanel)?.path ?? "/"
-            let escaped = dir.replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-            let src = """
-                tell application "Terminal"
-                    launch
-                    activate
-                    do script "cd \\\"\(escaped)\\\" && clear"
-                end tell
-                """
-            var err: NSDictionary?
-            NSAppleScript(source: src)?.executeAndReturnError(&err)
-            if let err { log.error("[Console] AppleScript err: \(err)") }
+            guard let directory = appState.pathURL(for: appState.focusedPanel) else { return }
+            CntMenuCoord.shared.openTerminal(at: directory)
         }
 
         // MARK: - Exit

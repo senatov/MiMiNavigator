@@ -225,23 +225,40 @@ extension CntMenuCoord {
     // MARK: - Terminal
 
     func openTerminal(at url: URL) {
-        let workspace = NSWorkspace.shared
-        guard let application = workspace.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
-            log.error("[Terminal] Terminal.app not found")
-            InAppNoticeCenter.shared.showError(title: "Open in Terminal Failed", message: "Terminal.app was not found.")
-            return
-        }
-        let directory = URL(fileURLWithPath: url.path, isDirectory: true)
-        log.debug("[Terminal] opening directory='\(directory.path)'")
-        workspace.open([directory], withApplicationAt: application, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if let error {
+        let directory = url.path
+        // An explicit command replaces the profile startup command for this window only.
+        let source = """
+            on run argv
+                set targetPath to quoted form of (item 1 of argv)
+                tell application "Terminal"
+                    do script ("cd -- " & targetPath & " && clear")
+                    activate
+                end tell
+            end run
+            """
+        Task.detached {
+            do {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                process.arguments = ["-e", source, directory]
+                process.standardOutput = FileHandle.nullDevice
+                let errors = Pipe()
+                process.standardError = errors
+                try process.run()
+                let output = errors.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                guard process.terminationStatus == 0 else {
+                    throw NSError(domain: "Terminal", code: Int(process.terminationStatus), userInfo: [
+                        NSLocalizedDescriptionKey: String(decoding: output, as: UTF8.self)
+                    ])
+                }
+                log.info("[Terminal] opened directory='\(directory)'")
+            } catch {
                 log.error("[Terminal] open failed: \(error.localizedDescription)")
-                Task { @MainActor in
+                await MainActor.run {
                     InAppNoticeCenter.shared.showError(title: "Open in Terminal Failed", message: error.localizedDescription)
                 }
-                return
             }
-            log.info("[Terminal] open request accepted directory='\(directory.path)'")
         }
     }
 }
