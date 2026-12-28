@@ -2,12 +2,13 @@ import SwiftUI
 
 // MARK: - File Row Git Status Badge
 struct FileRowGitStatusBadge: View {
+    let isDirectory: Bool
     let state: GitFileState
     let repositoryRoot: URL
     let isRepositoryRoot: Bool
 
     var body: some View {
-        GitStatusBadge(state: state, isRepositoryRoot: isRepositoryRoot)
+        GitStatusBadge(state: state, isRepositoryRoot: isRepositoryRoot, isDirectory: isDirectory)
             .contentShape(Rectangle())
             .highPriorityGesture(TapGesture(count: 2).onEnded { openPreferredClient() })
             .help("Git: \(state.title). Double-click to open preferred Git client. Right-click for Git actions.")

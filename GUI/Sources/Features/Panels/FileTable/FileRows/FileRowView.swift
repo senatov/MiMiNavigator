@@ -78,6 +78,7 @@ struct FileRowView: View {
                     .truncationMode(.middle)
                 if let gitState, let repositoryRoot = gitStatusStore.repositoryRoot(for: file.urlValue, in: file.urlValue.deletingLastPathComponent()) {
                     FileRowGitStatusBadge(
+                        isDirectory: file.isDirectory,
                         state: gitState,
                         repositoryRoot: repositoryRoot,
                         isRepositoryRoot: file.urlValue.standardizedFileURL == repositoryRoot.standardizedFileURL
