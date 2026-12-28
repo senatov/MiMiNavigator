@@ -26,7 +26,7 @@ extension FileOpsService {
                 throw CocoaError(.fileWriteNoPermission)
             }
             do {
-                if AppState.isAppManagedNetworkMountPath(file) {
+                if AppState.requiresImmediateDelete(file) {
                     try fileManager.removeItem(at: file)
                 } else {
                     if let trashURL = try await FileRecycleService.recycle(file) {

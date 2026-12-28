@@ -62,10 +62,7 @@ extension FileOpsEngine {
     }
 
     private func canRecycleInBatch(_ url: URL) -> Bool {
-        !AppLogger.isProtectedLogFile(url)
-            && !AppState.isAppManagedNetworkMountPath(url)
-            && !url.path.contains("/Library/CloudStorage/")
-            && !url.path.contains("/Library/Mobile Documents/")
+        !AppLogger.isProtectedLogFile(url) && !AppState.requiresImmediateDelete(url)
     }
 
     func trashItem(url: URL, progress: FileOpProgress) async {
@@ -93,9 +90,8 @@ extension FileOpsEngine {
             return
         }
         let itemSize = fileSize(url: url)
-        let isAppManagedItem = AppState.isAppManagedNetworkMountPath(url)
-        let result = isAppManagedItem
-            ? await deleteAppManagedItem(url: url, progress: progress).map { nil }
+        let result = AppState.requiresImmediateDelete(url)
+            ? await deleteImmediately(url: url, progress: progress).map { nil }
             : await recycleItem(url)
         switch result {
         case .success(let trashedURL):
@@ -112,14 +108,8 @@ extension FileOpsEngine {
         }
     }
 
-    private func deleteAppManagedItem(url: URL, progress: FileOpProgress) async -> Result<Void, Error> {
-        progress.updateStatusOnly("Preparing delete: \(url.lastPathComponent)")
-        let isDirectory = isDirectory(url: url)
-        guard isDirectory else {
-            progress.updateStatusOnly("Deleting file: \(url.lastPathComponent)")
-            return await Self.removeItemOffMainActor(url)
-        }
-        progress.updateStatusOnly("Deleting directory: \(url.lastPathComponent)")
+    private func deleteImmediately(url: URL, progress: FileOpProgress) async -> Result<Void, Error> {
+        progress.updateStatusOnly("Deleting: \(url.lastPathComponent)")
         return await Self.removeItemOffMainActor(url)
     }
 

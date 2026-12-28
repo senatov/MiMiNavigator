@@ -154,15 +154,16 @@ final class BatchOpsCoord {
 
         log.info("[BatchOperationCoordinator] initiateDelete: \(files.count) files")
 
-        let isRemote = AppState.isRemotePath(appState.url(for: sourcePanel))
-        guard isRemote || FileOperationConfirmation.isRequired(for: files.count) else {
-            executeDelete(files: files, sourcePanel: sourcePanel, appState: appState, historyOnly: true)
+        let source = appState.url(for: sourcePanel)
+        let forceConfirm = AppState.isRemotePath(source) || AppState.isOSMountedRemotePath(source)
+        guard !forceConfirm && !FileOperationConfirmation.isRequired(for: files.count) else {
+            CntMenuCoord.shared.activeDialog = .batchDeleteConfirmation(
+                files: files,
+                sourcePanel: sourcePanel
+            )
             return
         }
-        CntMenuCoord.shared.activeDialog = .batchDeleteConfirmation(
-            files: files,
-            sourcePanel: sourcePanel
-        )
+        executeDelete(files: files, sourcePanel: sourcePanel, appState: appState, historyOnly: true)
     }
 
     // MARK: - Execute Delete

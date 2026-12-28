@@ -32,15 +32,17 @@ extension CntMenuCoord {
     func requestDelete(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         let items = files.filter { !ParentDirectoryEntry.isParentEntry($0) }
         guard !items.isEmpty else { return }
-        guard FileOperationConfirmation.isRequired(for: items.count) else {
-            Task {
-                await ProgressPanel.runFileOperation(inBackground: false, historyOnly: true, operation: .delete) {
-                    await performDelete(files: items, sourcePanel: sourcePanel, appState: appState)
-                }
-            }
+        let panelURL = appState.url(for: sourcePanel)
+        let forceConfirm = AppState.isRemotePath(panelURL) || AppState.isOSMountedRemotePath(panelURL)
+        guard !forceConfirm && !FileOperationConfirmation.isRequired(for: items.count) else {
+            activeDialog = .deleteConfirmation(files: items, sourcePanel: sourcePanel)
             return
         }
-        activeDialog = .deleteConfirmation(files: items, sourcePanel: sourcePanel)
+        Task {
+            await ProgressPanel.runFileOperation(inBackground: false, historyOnly: true, operation: .delete) {
+                await performDelete(files: items, sourcePanel: sourcePanel, appState: appState)
+            }
+        }
     }
 
     /// Delete files to trash.
