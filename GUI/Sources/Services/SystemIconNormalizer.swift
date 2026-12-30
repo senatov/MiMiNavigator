@@ -10,7 +10,6 @@ import AppKit
 enum SystemIconNormalizer {
     static let logicalSize = NSSize(width: 18, height: 18)
     private static let alphaThreshold: UInt8 = 20
-    private static let occupancy: CGFloat = 0.90
     // MARK: - Normalize
     @MainActor
     static func normalize(_ image: NSImage, size: NSSize = logicalSize, displayScale: CGFloat? = nil) -> NSImage {
@@ -92,9 +91,15 @@ enum SystemIconNormalizer {
         return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
     }
     // MARK: - Destination Geometry
+    /// Centers the cropped artwork 1:1 in the canvas. Any resample at row-icon
+    /// sizes visibly softens edges on 1x displays, so only shrink when the crop
+    /// defensively exceeds the canvas (it cannot after alphaBounds, but stay safe).
     static func fittedDestinationRect(for sourceBounds: CGRect, pixelDimension: Int = 36) -> CGRect {
-        let available = CGFloat(pixelDimension) * occupancy
-        let scale = min(available / sourceBounds.width, available / sourceBounds.height)
+        let scale = min(
+            1.0,
+            CGFloat(pixelDimension) / max(sourceBounds.width, 1),
+            CGFloat(pixelDimension) / max(sourceBounds.height, 1)
+        )
         let width = (sourceBounds.width * scale).rounded()
         let height = (sourceBounds.height * scale).rounded()
         return CGRect(

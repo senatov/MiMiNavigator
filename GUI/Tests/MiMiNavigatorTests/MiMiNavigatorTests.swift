@@ -157,19 +157,28 @@ final class MiMiNavigatorTests: XCTestCase {
         XCTAssertEqual(SmartIconService.archiveIconAssetName(for: "rar", isEncrypted: true), "ArchiveEncrypted")
     }
 
-    func testSystemIconNormalizerFillsRetinaCanvasWithoutDistortion() {
+    func testSystemIconNormalizerKeepsCroppedArtworkPixelExact() {
         let square = SystemIconNormalizer.fittedDestinationRect(
             for: CGRect(x: 10, y: 10, width: 16, height: 16),
             pixelDimension: 36
         )
-        XCTAssertEqual(square.width, 32, accuracy: 1)
-        XCTAssertEqual(square.height, 32, accuracy: 1)
+        XCTAssertEqual(square.width, 16, accuracy: 0.01)
+        XCTAssertEqual(square.height, 16, accuracy: 0.01)
+        XCTAssertEqual(square.midX, 18, accuracy: 0.01)
+        XCTAssertEqual(square.midY, 18, accuracy: 0.01)
         let wide = SystemIconNormalizer.fittedDestinationRect(
             for: CGRect(x: 10, y: 10, width: 16, height: 8),
             pixelDimension: 36
         )
-        XCTAssertEqual(wide.width, 32, accuracy: 1)
-        XCTAssertEqual(wide.height, 16, accuracy: 1)
+        XCTAssertEqual(wide.width, 16, accuracy: 0.01)
+        XCTAssertEqual(wide.height, 8, accuracy: 0.01)
+        XCTAssertEqual(wide.midX, 18, accuracy: 0.01)
+        let oversized = SystemIconNormalizer.fittedDestinationRect(
+            for: CGRect(x: 0, y: 0, width: 40, height: 40),
+            pixelDimension: 36
+        )
+        XCTAssertEqual(oversized.width, 36, accuracy: 0.01)
+        XCTAssertEqual(oversized.height, 36, accuracy: 0.01)
     }
 
     func testSearchMatcherIgnoresCaseAndWhitespace() {

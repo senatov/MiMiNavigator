@@ -26,7 +26,10 @@ struct AsyncSmartIconView: View {
         ZStack(alignment: .bottomTrailing) {
             Group {
                 if let icon {
-                    Image(nsImage: icon).resizable().scaledToFit()
+                    Image(nsImage: icon)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
                 } else {
                     Image(systemName: file.isDirectory ? "folder.fill" : "doc")
                         .symbolRenderingMode(.hierarchical)
