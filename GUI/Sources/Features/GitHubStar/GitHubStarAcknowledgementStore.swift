@@ -14,7 +14,7 @@ import Observation
 @Observable
 final class GitHubStarAcknowledgementStore {
     static let shared = GitHubStarAcknowledgementStore()
-    static let repositoryURL = URL(string: "https://github.com/senatov/MiMiNavigator")!
+    static let repositoryURL: URL? = URL(string: "https://github.com/senatov/MiMiNavigator")
     static let markerPath = "~/.mimi/github_star.bin"
 
     private static let promptDateKey = "GitHubStarPromptLastShownAt"

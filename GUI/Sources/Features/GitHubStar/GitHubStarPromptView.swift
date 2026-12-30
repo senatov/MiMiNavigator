@@ -104,7 +104,11 @@ struct GitHubStarPromptView: View {
     // MARK: - Open Repository
 
     private func openRepository() {
-        NSWorkspace.shared.open(GitHubStarAcknowledgementStore.repositoryURL)
+        guard let repositoryURL = GitHubStarAcknowledgementStore.repositoryURL else {
+            log.error("[GitHubStar] repositoryURL is nil")
+            return
+        }
+        NSWorkspace.shared.open(repositoryURL)
     }
 
     // MARK: - Acknowledge Star

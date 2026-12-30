@@ -39,7 +39,7 @@ private enum UpdateInstallerError: LocalizedError {
 enum UpdateInstaller {
     private static let expectedTeamID = "G2V9T9AD95"
     private static let expectedBundleID = "Senatov.MiMiNavigator"
-    private static let productPageURL = URL(string: "https://miminavi.tech/#download")!
+    private static let productPageURL: URL? = URL(string: "https://miminavi.tech/#download")
     private static let helperLogURL = FileManager.default.temporaryDirectory.appendingPathComponent("MiMiNavigatorUpdateHelper.log")
 
     // MARK: - Install
@@ -66,7 +66,11 @@ enum UpdateInstaller {
                 try AppDelegate.updateShutdown.start {
                     try launchInstaller(helperURL: helperURL, stagedAppURL: stagedAppURL, currentAppURL: currentAppURL)
                     UpdateAssetIdentityStore.stageInstallation(release: release, asset: asset, appURL: stagedAppURL)
-                    NSWorkspace.shared.open(productPageURL)
+                    if let productPageURL {
+                        NSWorkspace.shared.open(productPageURL)
+                    } else {
+                        log.warning("[UpdateInstaller] productPageURL is nil, skipping open")
+                    }
                     status("Restarting MiMiNavigator...")
                 }
             }

@@ -77,8 +77,11 @@ enum FinderIntegration {
         log.debug("[FinderIntegration] revealLogFile")
         
         let fm = FileManager.default
-        let logsDir = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Logs", isDirectory: true)
+        guard let libraryDir = fm.urls(for: .libraryDirectory, in: .userDomainMask).first else {
+            log.error("[FinderIntegration] libraryDirectory unavailable")
+            return
+        }
+        let logsDir = libraryDir.appendingPathComponent("Logs", isDirectory: true)
         let logFileURL = logsDir.appendingPathComponent("MiMiNavigator.log", isDirectory: false)
         
         if fm.fileExists(atPath: logFileURL.path) {

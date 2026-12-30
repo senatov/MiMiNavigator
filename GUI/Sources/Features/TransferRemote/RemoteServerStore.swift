@@ -17,8 +17,11 @@ final class RemoteServerStore {
     private(set) var servers: [RemoteServer] = []
 
     private let storageDirectoryURL: URL = {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("MiMiNavigator", isDirectory: true)
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            log.error("[RemoteStore] applicationSupportDirectory unavailable, using temp")
+            return FileManager.default.temporaryDirectory.appendingPathComponent("MiMiNavigator", isDirectory: true)
+        }
+        return base.appendingPathComponent("MiMiNavigator", isDirectory: true)
     }()
 
     private let fileURL: URL

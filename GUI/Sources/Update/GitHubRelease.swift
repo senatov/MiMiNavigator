@@ -39,7 +39,7 @@ struct GitHubRelease: Codable {
 }
 
 struct GitHubAsset: Codable {
-    private static let updateServiceURL = URL(string: "https://miminavi.tech")!
+    private static let updateServiceURL: URL? = URL(string: "https://miminavi.tech")
     let id: Int?
     let name: String
     let browserDownloadURL: String
@@ -61,7 +61,8 @@ struct GitHubAsset: Codable {
         ISO8601DateFormatter().date(from: updatedAt ?? createdAt ?? "")
     }
     var downloadURL: URL? {
-        guard let url = URL(string: browserDownloadURL, relativeTo: Self.updateServiceURL)?.absoluteURL,
+        guard let baseURL = Self.updateServiceURL,
+              let url = URL(string: browserDownloadURL, relativeTo: baseURL)?.absoluteURL,
               url.scheme == "https" else { return nil }
         return url
     }

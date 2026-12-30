@@ -10,7 +10,7 @@ import Foundation
 // MARK: - Cloud Link Setup Coordinator
 @MainActor
 enum CloudLinkSetupCoordinator {
-    static let tinyURLSetupURL = URL(string: "https://tinyurl.com/app/dev")!
+    static let tinyURLSetupURL: URL? = URL(string: "https://tinyurl.com/app/dev")
     private static let googleGuideKey = "cloudLink.setupGuide.googleDriveShown"
     private static let dropboxGuideKey = "cloudLink.setupGuide.dropboxShown"
     private static let tinyURLGuideKey = "cloudLink.setupGuide.tinyURLShown"

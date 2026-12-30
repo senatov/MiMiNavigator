@@ -25,9 +25,9 @@ final class UpdateChecker: ObservableObject {
     @Published var installStatus: String?
     @Published var error: String?
 
-    private var apiURL: URL {
+    private var apiURL: URL? {
         let macOSMajor = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
-        return URL(string: "https://miminavi.tech/api/github/release?project=navigator&channel=latest&macos=\(macOSMajor)")!
+        return URL(string: "https://miminavi.tech/api/github/release?project=navigator&channel=latest&macos=\(macOSMajor)")
     }
     
     var currentVersion: String {
@@ -41,6 +41,11 @@ final class UpdateChecker: ObservableObject {
     // MARK: - Check for Updates
     func checkForUpdates() async {
         guard !isChecking, !isInstalling, !Task.isCancelled else { return }
+        guard let apiURL else {
+            log.error("[Update] invalid API URL")
+            error = "Invalid update service URL"
+            return
+        }
         log.info("[Update] check started current=\(currentVersion) url=\(apiURL.absoluteString)")
         isChecking = true
         latestRelease = nil

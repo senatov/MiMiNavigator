@@ -52,9 +52,14 @@ actor DirectorySizeService {
 
     // MARK: - Init
     private init() {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
         let dir = base.appendingPathComponent("MiMiNavigator", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        } catch {
+            log.error("[DirectorySizeService] failed to create cache directory: \(error.localizedDescription)")
+        }
         legacyCacheURL = dir.appendingPathComponent("dirsize.cache")
         Task { await self.migrateLegacyDiskCache() }
         self.registerVolumeMountObserver()
@@ -156,21 +161,10 @@ actor DirectorySizeService {
         return mtime.timeIntervalSince1970
     }
 
-    private func cacheKey(for url: URL) -> String {
-        url.path
-    }
-
-    private func inFlightTask(for path: String) -> Task<DirectorySizeScanResult, Never>? {
-        inFlightTasks[path]
-    }
-
-    private func setInFlightTask(_ task: Task<DirectorySizeScanResult, Never>, for path: String) {
-        inFlightTasks[path] = task
-    }
-
-    private func clearInFlightTask(for path: String) {
-        inFlightTasks[path] = nil
-    }
+    private func cacheKey(for url: URL) -> String { url.path }
+    private func inFlightTask(for path: String) -> Task<DirectorySizeScanResult, Never>? { inFlightTasks[path] }
+    private func setInFlightTask(_ task: Task<DirectorySizeScanResult, Never>, for path: String) { inFlightTasks[path] = task }
+    private func clearInFlightTask(for path: String) { inFlightTasks[path] = nil }
 
     private func makeSizeTask(for url: URL, cancellation: DirectorySizeCancellationState) -> Task<DirectorySizeScanResult, Never> {
         Task { [weak self] () -> DirectorySizeScanResult in

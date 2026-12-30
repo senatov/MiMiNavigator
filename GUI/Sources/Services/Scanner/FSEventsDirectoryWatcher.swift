@@ -187,8 +187,8 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
     // MARK: - Handle Events
     private func handleEvents(paths: [String], flags: [FSEventStreamEventFlags]) {
         let watched = watchedPath
-        if Self.requiresFullRescan(flags) {
-            let flagDetails = Self.describeFlags(flags)
+        if FSEventsFlagDescriber.requiresFullRescan(flags) {
+            let flagDetails = FSEventsFlagDescriber.describe(flags)
             log.warning("[FSEvents] continuity flag received; full rescan for '\(watched)' flags=\(flagDetails) pathCount=\(paths.count)")
             onPatch(makeFullRescanPatch(watchedPath: watched, childCounts: [:]))
             return
@@ -220,38 +220,6 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             watchedPath: watched,
             needsFullRescan: false
         ))
-    }
-
-    // MARK: - Describe Flags
-    private static func describeFlags(_ flags: [FSEventStreamEventFlags]) -> String {
-        var descriptions: [String] = []
-        for flag in flags {
-            var parts: [String] = []
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs) != 0 { parts.append("MustScanSubDirs") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagUserDropped) != 0 { parts.append("UserDropped") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagKernelDropped) != 0 { parts.append("KernelDropped") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagRootChanged) != 0 { parts.append("RootChanged") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated) != 0 { parts.append("Created") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemRemoved) != 0 { parts.append("Removed") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemModified) != 0 { parts.append("Modified") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemRenamed) != 0 { parts.append("Renamed") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir) != 0 { parts.append("IsDir") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsFile) != 0 { parts.append("IsFile") }
-            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsSymlink) != 0 { parts.append("IsSymlink") }
-            descriptions.append(parts.isEmpty ? "0x\(String(flag, radix: 16))" : parts.joined(separator: "|"))
-        }
-        return descriptions.joined(separator: ",")
-    }
-
-    // MARK: - Continuity Flags
-    static func requiresFullRescan(_ flags: [FSEventStreamEventFlags]) -> Bool {
-        let rescanFlags = FSEventStreamEventFlags(
-            kFSEventStreamEventFlagMustScanSubDirs
-                | kFSEventStreamEventFlagUserDropped
-                | kFSEventStreamEventFlagKernelDropped
-                | kFSEventStreamEventFlagRootChanged
-        )
-        return flags.contains { $0 & rescanFlags != 0 }
     }
 
     // MARK: - Self-Generated Event Filtering

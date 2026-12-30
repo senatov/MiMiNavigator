@@ -221,7 +221,11 @@ struct SettingsCloudLinkPane: View {
     // MARK: - Open TinyURL Setup Page
 
     private func openTinyURLSetupPage() {
-        NSWorkspace.shared.open(CloudLinkSetupCoordinator.tinyURLSetupURL)
+        guard let url = CloudLinkSetupCoordinator.tinyURLSetupURL else {
+            log.error("[Settings] tinyURLSetupURL is nil")
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 }
 
