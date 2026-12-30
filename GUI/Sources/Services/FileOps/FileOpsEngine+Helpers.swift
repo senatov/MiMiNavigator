@@ -40,13 +40,21 @@ extension FileOpsEngine {
         if fm.fileExists(atPath: url.path, isDirectory: &isDirectory) {
             return isDirectory.boolValue
         }
-        return (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+        let result = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+        if !result {
+            log.debug("[FileOpsEngine] isDirectory fallback failed path='\(url.path)'")
+        }
+        return result
     }
 
 
 
     func fileSize(url: URL) -> Int64 {
-        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            log.warning("[FileOpsEngine] fileSize failed path='\(url.path)' returning 0")
+            return 0
+        }
+        return Int64(size)
     }
 
 
@@ -58,7 +66,10 @@ extension FileOpsEngine {
     func availableSpace(at destination: URL) async -> Int64? {
         await Task.detached(priority: .utility) {
             guard let attributes = try? FileManager.default.attributesOfFileSystem(forPath: destination.path),
-                  let freeBytes = attributes[.systemFreeSize] as? NSNumber else { return nil }
+                  let freeBytes = attributes[.systemFreeSize] as? NSNumber else {
+                log.warning("[FileOpsEngine] availableSpace failed path='\(destination.path)'")
+                return nil
+            }
             return freeBytes.int64Value
         }.value
     }
@@ -108,11 +119,24 @@ extension FileOpsEngine {
 
 
     func cleanupEmptyDirs(plan: FileOpPlan) {
+        var removedCount = 0
+        var failedCount = 0
         plan.flatList.filter(\.isDirectory)
             .sorted { $0.relativePath.components(separatedBy: "/").count > $1.relativePath.components(separatedBy: "/").count }
             .forEach { entry in
                 let contents = (try? fm.contentsOfDirectory(atPath: entry.url.path)) ?? []
-                if contents.isEmpty { try? fm.removeItem(at: entry.url) }
+                if contents.isEmpty {
+                    do {
+                        try fm.removeItem(at: entry.url)
+                        removedCount += 1
+                    } catch {
+                        failedCount += 1
+                        log.warning("[FileOpsEngine] cleanupEmptyDirs failed path='\(entry.url.path)' error=\(error.localizedDescription)")
+                    }
+                }
             }
+        if removedCount > 0 || failedCount > 0 {
+            log.info("[FileOpsEngine] cleanupEmptyDirs removed=\(removedCount) failed=\(failedCount)")
+        }
     }
 }

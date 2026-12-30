@@ -59,12 +59,20 @@ enum DirectorySizeNativeCalculator {
                 options: []
             )
         else {
+            log.warning("[DirectorySizeService] shallowSize failed to list directory: '\(url.path)'")
             return DirectorySizeService.unavailableSize
         }
+        var failedCount = 0
         for child in children {
-            guard let values = try? child.resourceValues(forKeys: keys) else { continue }
+            guard let values = try? child.resourceValues(forKeys: keys) else {
+                failedCount += 1
+                continue
+            }
             guard values.isRegularFile == true else { continue }
             total += Int64(values.fileSize ?? 0)
+        }
+        if failedCount > 0 {
+            log.debug("[DirectorySizeService] shallowSize path='\(url.path)' children=\(children.count) failedResourceValues=\(failedCount)")
         }
         return total
     }
@@ -87,7 +95,7 @@ enum DirectorySizeNativeCalculator {
         maximumDuration: TimeInterval
     ) -> DirectorySizeScanResult {
         guard FileManager.default.isReadableFile(atPath: url.path) else {
-            log.debug("[DirectorySizeService] skipping unreadable directory: \(url.path)")
+            log.warning("[DirectorySizeService] directorySize skipped unreadable: '\(url.path)'")
             return .unavailable
         }
         return fullRecursive(
@@ -122,7 +130,7 @@ enum DirectorySizeNativeCalculator {
         mode: String
     ) -> DirectorySizeScanResult {
         guard FileManager.default.isReadableFile(atPath: url.path) else {
-            log.debug("[DirectorySizeService] fullRecursive skipped unreadable: \(url.path)")
+            log.warning("[DirectorySizeService] fullRecursive skipped unreadable: '\(url.path)' mode=\(mode)")
             return .unavailable
         }
         var total: Int64 = 0
@@ -138,13 +146,17 @@ enum DirectorySizeNativeCalculator {
                 includingPropertiesForKeys: Array(keys),
                 options: options,
                 errorHandler: { fileURL, error in
-                    if (error as NSError).code != NSFileReadNoPermissionError {
-                        log.warning("[DirectorySizeService] enumerate error: \(fileURL.path) error=\(error.localizedDescription)")
+                    let nsError = error as NSError
+                    if nsError.code != NSFileReadNoPermissionError {
+                        log.warning("[DirectorySizeService] enumerate error path='\(fileURL.path)' code=\(nsError.code) domain=\(nsError.domain) error=\(error.localizedDescription)")
+                    } else {
+                        log.debug("[DirectorySizeService] enumerate permission denied path='\(fileURL.path)'")
                     }
                     return true
                 }
             )
         else {
+            log.warning("[DirectorySizeService] enumerator creation failed path='\(url.path)' mode=\(mode)")
             return .unavailable
         }
         var countedFiles = 0
@@ -155,6 +167,8 @@ enum DirectorySizeNativeCalculator {
         var visitedEntries = 0
         var isFinished = false
         let startedAt = Date()
+        var lastProgressLog = startedAt
+        let progressLogInterval: TimeInterval = 2.0
         while !isFinished {
             let batch = autoreleasepool {
                 var accumulation = SizeScanBatch()
@@ -168,10 +182,17 @@ enum DirectorySizeNativeCalculator {
                         accumulation.append(accumulatedSize(from: values, path: fileURL.path))
                     } else {
                         accumulation.resourceValueFailures += 1
+                        if resourceValueFailures <= 5 || resourceValueFailures % 100 == 0 {
+                            log.warning("[DirectorySizeService] resourceValues failed path='\(fileURL.path)' count=\(resourceValueFailures)")
+                        }
                         if let statSize = statLogicalSize(path: fileURL.path) {
                             accumulation.statFallbacks += 1
                             accumulation.countedFiles += 1
                             accumulation.total += statSize
+                        } else {
+                            if statFallbacks <= 5 {
+                                log.warning("[DirectorySizeService] stat fallback failed path='\(fileURL.path)'")
+                            }
                         }
                     }
                 }
@@ -186,15 +207,24 @@ enum DirectorySizeNativeCalculator {
             visitedEntries += batch.visitedEntries
             isFinished = batch.reachedEnd
 
+            let now = Date()
+            if now.timeIntervalSince(lastProgressLog) >= progressLogInterval && !isFinished {
+                lastProgressLog = now
+                let elapsed = String(format: "%.1f", now.timeIntervalSince(startedAt))
+                log.info("[DirectorySizeService] progress mode=\(mode) path='\(url.path)' entries=\(visitedEntries) files=\(countedFiles) elapsed=\(elapsed)s")
+            }
+
             if cancellation.isCancelled {
                 log.debug("[DirectorySizeService] fullRecursive cancelled mode=\(mode) path='\(url.path)' entries=\(visitedEntries) elapsed=\(String(format: "%.3f", Date().timeIntervalSince(startedAt)))s")
                 return .cancelled
             }
             if !isFinished && (visitedEntries >= maximumEntryCount || Date().timeIntervalSince(startedAt) >= maximumDuration) {
                 let elapsed = String(format: "%.1f", Date().timeIntervalSince(startedAt))
+                let reason = visitedEntries >= maximumEntryCount ? "entryLimit" : "timeLimit"
                 log.warning(
                     "[DirectorySizeService] scan budget exceeded mode=\(mode) path='\(url.path)' "
-                        + "entries=\(visitedEntries) elapsed=\(elapsed)s"
+                        + "reason=\(reason) entries=\(visitedEntries)/\(maximumEntryCount) elapsed=\(elapsed)s/\(maximumDuration)s "
+                        + "files=\(countedFiles) skippedDirs=\(skippedDirs) skippedSymlinks=\(skippedSymlinks) rvFail=\(resourceValueFailures) statFallbacks=\(statFallbacks)"
                 )
                 return .budgetExceeded
             }

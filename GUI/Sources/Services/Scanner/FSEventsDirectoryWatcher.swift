@@ -74,13 +74,21 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
     @discardableResult
     func watch(path: String, showHiddenFiles: Bool) -> Bool {
         stop()
-        guard !path.isEmpty else { return false }
+        guard !path.isEmpty else {
+            log.warning("[FSEvents] watch called with empty path")
+            return false
+        }
         watchedPath = path
         // FSEvents reports the filesystem spelling, including /private for /tmp.
         streamPath = path
         if let resolvedPath = realpath(path, nil) {
             streamPath = String(cString: resolvedPath)
             free(resolvedPath)
+            if streamPath != path {
+                log.debug("[FSEvents] path resolved '\(path)' -> '\(streamPath)'")
+            }
+        } else {
+            log.warning("[FSEvents] realpath failed for '\(path)' using original")
         }
         visibilityPolicy = FileScannerVisibilityPolicy(directoryURL: URL(fileURLWithPath: path), showHiddenFiles: showHiddenFiles)
         var context = FSEventStreamContext(
@@ -112,7 +120,7 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             Self.latency,
             flags
         ) else {
-            log.error("[FSEvents] stream creation failed for '\(path)'")
+            log.error("[FSEvents] stream creation failed for '\(path)' resolved='\(streamPath)'")
             return false
         }
         FSEventStreamSetDispatchQueue(newStream, callbackQueue)
@@ -121,11 +129,11 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             pendingLock.withLock { isStopped = true }
             FSEventStreamInvalidate(newStream)
             FSEventStreamRelease(newStream)
-            log.error("[FSEvents] stream start failed for '\(path)'")
+            log.error("[FSEvents] stream start failed for '\(path)' resolved='\(streamPath)'")
             return false
         }
         stream = newStream
-        log.info("[FSEvents] watching '\(path)'")
+        log.info("[FSEvents] watching '\(path)' resolved='\(streamPath)' showHidden=\(showHiddenFiles) latency=\(Self.latency)s")
         return true
     }
 
@@ -180,19 +188,27 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
     private func handleEvents(paths: [String], flags: [FSEventStreamEventFlags]) {
         let watched = watchedPath
         if Self.requiresFullRescan(flags) {
-            log.warning("[FSEvents] continuity flag received; full rescan for '\(watched)'")
+            let flagDetails = Self.describeFlags(flags)
+            log.warning("[FSEvents] continuity flag received; full rescan for '\(watched)' flags=\(flagDetails) pathCount=\(paths.count)")
             onPatch(makeFullRescanPatch(watchedPath: watched, childCounts: [:]))
             return
         }
         let filtered = filteredEvents(paths: paths, flags: flags, watchedPath: streamPath)
-        guard !filtered.paths.isEmpty else { return }
+        guard !filtered.paths.isEmpty else {
+            log.debug("[FSEvents] all events filtered out watched='\(watched)' originalCount=\(paths.count)")
+            return
+        }
         var classification = classifyEvents(filtered.paths, watchedPath: streamPath)
         if classification.watchedDirectoryChanged && classification.directChildren.isEmpty {
-            log.info("[FSEvents] watched directory changed; full rescan for '\(watched)'")
+            log.info("[FSEvents] watched directory changed; full rescan for '\(watched)' childCountUpdates=\(classification.childCountUpdates.count)")
             onPatch(makeFullRescanPatch(watchedPath: watched, childCounts: classification.childCountUpdates))
             return
         }
-        guard !classification.directChildren.isEmpty || !classification.childCountUpdates.isEmpty else { return }
+        guard !classification.directChildren.isEmpty || !classification.childCountUpdates.isEmpty else {
+            log.debug("[FSEvents] no direct changes watched='\(watched)' filteredCount=\(filtered.paths.count)")
+            return
+        }
+        log.debug("[FSEvents] patch watched='\(watched)' directChildren=\(classification.directChildren.count) childCountUpdates=\(classification.childCountUpdates.count)")
         let changes = collectDirectChanges(
             classification.directChildren,
             childCounts: &classification.childCountUpdates
@@ -204,6 +220,27 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             watchedPath: watched,
             needsFullRescan: false
         ))
+    }
+
+    // MARK: - Describe Flags
+    private static func describeFlags(_ flags: [FSEventStreamEventFlags]) -> String {
+        var descriptions: [String] = []
+        for flag in flags {
+            var parts: [String] = []
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs) != 0 { parts.append("MustScanSubDirs") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagUserDropped) != 0 { parts.append("UserDropped") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagKernelDropped) != 0 { parts.append("KernelDropped") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagRootChanged) != 0 { parts.append("RootChanged") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated) != 0 { parts.append("Created") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemRemoved) != 0 { parts.append("Removed") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemModified) != 0 { parts.append("Modified") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemRenamed) != 0 { parts.append("Renamed") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir) != 0 { parts.append("IsDir") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsFile) != 0 { parts.append("IsFile") }
+            if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsSymlink) != 0 { parts.append("IsSymlink") }
+            descriptions.append(parts.isEmpty ? "0x\(String(flag, radix: 16))" : parts.joined(separator: "|"))
+        }
+        return descriptions.joined(separator: ",")
     }
 
     // MARK: - Continuity Flags
@@ -287,6 +324,8 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
     ) -> (added: [CustomFile], removed: [String]) {
         var added: [CustomFile] = []
         var removed: [String] = []
+        var skippedInvisible = 0
+        var failedCreation = 0
         for path in paths {
             guard Self.entryExists(at: path) else {
                 removed.append(path)
@@ -295,6 +334,7 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             let url = URL(fileURLWithPath: path)
             if !visibilityPolicy.includes(url) {
                 removed.append(path)
+                skippedInvisible += 1
                 continue
             }
             if isDirectory(path), let count = directoryEntryCount(at: path) {
@@ -302,7 +342,13 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             }
             if let file = makeCustomFile(url: url) {
                 added.append(file)
+            } else {
+                failedCreation += 1
+                log.warning("[FSEvents] failed to create CustomFile for '\(path)'")
             }
+        }
+        if skippedInvisible > 0 || failedCreation > 0 {
+            log.debug("[FSEvents] collectDirectChanges total=\(paths.count) added=\(added.count) removed=\(removed.count) skippedInvisible=\(skippedInvisible) failedCreation=\(failedCreation)")
         }
         return (added, removed)
     }
@@ -318,7 +364,11 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
         if let values = try? url.resourceValues(forKeys: Self.resourceKeys) {
             return CustomFile(url: url, resourceValues: values, includeFinderMetadata: true)
         }
-        guard !isDirectory(url.path) else { return nil }
+        log.debug("[FSEvents] makeCustomFile resourceValues failed path='\(url.path)' trying fallback")
+        guard !isDirectory(url.path) else {
+            log.warning("[FSEvents] makeCustomFile failed for directory path='\(url.path)'")
+            return nil
+        }
         return CustomFile(name: url.lastPathComponent, path: url.path)
     }
 

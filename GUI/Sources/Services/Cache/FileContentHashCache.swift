@@ -36,11 +36,28 @@ actor FileContentHashCache {
 
     // MARK: - Compare
     func contentsEqual(_ firstURL: URL, _ secondURL: URL) async -> Bool? {
-        guard let firstIdentity = identity(for: firstURL), let secondIdentity = identity(for: secondURL) else { return nil }
-        guard firstIdentity.size == secondIdentity.size else { return false }
+        guard let firstIdentity = identity(for: firstURL) else {
+            log.debug("[FileHash] contentsEqual first identity nil path='\(firstURL.path)'")
+            return nil
+        }
+        guard let secondIdentity = identity(for: secondURL) else {
+            log.debug("[FileHash] contentsEqual second identity nil path='\(secondURL.path)'")
+            return nil
+        }
+        guard firstIdentity.size == secondIdentity.size else {
+            log.debug("[FileHash] contentsEqual size mismatch first=\(firstIdentity.size) second=\(secondIdentity.size)")
+            return false
+        }
         async let firstDigest = digest(for: firstURL, identity: firstIdentity)
         async let secondDigest = digest(for: secondURL, identity: secondIdentity)
-        guard let first = await firstDigest, let second = await secondDigest else { return nil }
+        guard let first = await firstDigest else {
+            log.warning("[FileHash] contentsEqual first digest nil path='\(firstURL.path)'")
+            return nil
+        }
+        guard let second = await secondDigest else {
+            log.warning("[FileHash] contentsEqual second digest nil path='\(secondURL.path)'")
+            return nil
+        }
         return first == second
     }
 
@@ -57,21 +74,36 @@ actor FileContentHashCache {
             log.debug("[FileHash] persistent hit path='\(url.lastPathComponent)' size=\(expectedIdentity.size)")
             return record.digest
         }
+        if let store, (try? await store.entry(namespace: namespace, key: key)) != nil {
+            log.debug("[FileHash] persistent stale/miss path='\(url.lastPathComponent)' size=\(expectedIdentity.size)")
+        }
         let digest = await Task.detached(priority: .userInitiated) { Self.computeDigest(url) }.value
-        guard let digest, identity(for: url) == expectedIdentity else { return nil }
+        guard let digest else {
+            log.warning("[FileHash] computeDigest failed path='\(url.path)' size=\(expectedIdentity.size)")
+            return nil
+        }
+        guard identity(for: url) == expectedIdentity else {
+            log.warning("[FileHash] identity changed during hashing path='\(url.path)' expected=\(expectedIdentity.size)")
+            return nil
+        }
         let record = HashRecord(
             digest: digest,
             size: expectedIdentity.size,
             modificationTime: expectedIdentity.modificationTime
         )
         if let payload = try? JSONEncoder().encode(record) {
-            try? await store?
-                .set(
+            do {
+                try await store?.set(
                     namespace: namespace,
                     key: key,
                     payload: payload,
                     expiresAt: Date().addingTimeInterval(30 * 24 * 60 * 60)
                 )
+            } catch {
+                log.warning("[FileHash] failed to store digest path='\(url.lastPathComponent)' error=\(error.localizedDescription)")
+            }
+        } else {
+            log.warning("[FileHash] failed to encode record path='\(url.lastPathComponent)'")
         }
         return digest
     }
@@ -82,22 +114,32 @@ actor FileContentHashCache {
             values.isRegularFile == true,
             let size = values.fileSize,
             let date = values.contentModificationDate
-        else { return nil }
+        else {
+            log.debug("[FileHash] identity failed path='\(url.path)' notRegularFileOrMissingMetadata")
+            return nil
+        }
         return FileIdentity(size: UInt64(size), modificationTime: date.timeIntervalSince1970)
     }
 
     // MARK: - Hashing
     nonisolated private static func computeDigest(_ url: URL) -> Data? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        guard let handle = try? FileHandle(forReadingFrom: url) else {
+            log.warning("[FileHash] computeDigest cannot open file path='\(url.path)'")
+            return nil
+        }
         defer { try? handle.close() }
         var hasher = SHA256()
         do {
             while let chunk = try handle.read(upToCount: 1_048_576), !chunk.isEmpty {
-                if Task.isCancelled { return nil }
+                if Task.isCancelled {
+                    log.debug("[FileHash] computeDigest cancelled path='\(url.path)'")
+                    return nil
+                }
                 hasher.update(data: chunk)
             }
             return Data(hasher.finalize())
         } catch {
+            log.warning("[FileHash] computeDigest read error path='\(url.path)' error=\(error.localizedDescription)")
             return nil
         }
     }

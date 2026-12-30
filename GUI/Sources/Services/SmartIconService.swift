@@ -51,12 +51,21 @@ enum SmartIconService {
             return icon(for: file, size: size, displayScale: displayScale)
         }
         let key = cacheKey(for: file, size: size, displayScale: displayScale)
-        if let cached = iconCache.object(forKey: key) { return cached }
+        if let cached = iconCache.object(forKey: key) {
+            return cached
+        }
+        log.debug("[SmartIcon] rowIcon cache miss path='\(url.path)' dir=\(file.isDirectory)")
         let pixels = max(1, Int((size * displayScale).rounded()))
         let artwork = await IconRenderer.shared.render(url: url, directory: file.isDirectory, pixels: pixels)
-        guard !Task.isCancelled else { return nil }
+        guard !Task.isCancelled else {
+            log.debug("[SmartIcon] rowIcon cancelled path='\(url.path)'")
+            return nil
+        }
         let iconSize = NSSize(width: size, height: size)
-        guard let artwork else { return remoteIcon(for: file, size: iconSize, displayScale: displayScale) }
+        guard let artwork else {
+            log.warning("[SmartIcon] rowIcon render failed path='\(url.path)' dir=\(file.isDirectory) pixels=\(pixels)")
+            return remoteIcon(for: file, size: iconSize, displayScale: displayScale)
+        }
         let image = NSImage(cgImage: artwork, size: iconSize)
         let result = file.isDirectory && file.isOSHiddenOnly
             ? OSHiddenIconComposer.compose(url: url, size: iconSize, artwork: image)
@@ -71,11 +80,22 @@ enum SmartIconService {
 
         // MARK: - Render file or directory
         func render(url: URL, directory: Bool, pixels: Int) -> CGImage? {
-            guard !Task.isCancelled, FileManager.default.fileExists(atPath: url.path) else { return nil }
+            guard !Task.isCancelled else {
+                log.debug("[SmartIcon] IconRenderer cancelled path='\(url.path)'")
+                return nil
+            }
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                log.warning("[SmartIcon] IconRenderer file not found path='\(url.path)'")
+                return nil
+            }
             let image = directory
                 ? NSWorkspace.shared.icon(forFile: url.path)
                 : SmartIconService.fileTypeIcon(for: url.pathExtension.lowercased(), localURL: url)
-            return SystemIconNormalizer.sourceImage(from: image, pixels: pixels)
+            let result = SystemIconNormalizer.sourceImage(from: image, pixels: pixels)
+            if result == nil {
+                log.warning("[SmartIcon] IconRenderer sourceImage failed path='\(url.path)' dir=\(directory) pixels=\(pixels)")
+            }
+            return result
         }
     }
 
@@ -88,20 +108,24 @@ enum SmartIconService {
         displayScale: CGFloat = NSScreen.main?.backingScaleFactor ?? 2
     ) -> NSImage {
         let started = ContinuousClock.now
+        let sizedKey = cacheKey(for: file, size: size, displayScale: displayScale)
+        let cacheHit = content.kind == .unknown && !content.isEncrypted && iconCache.object(forKey: sizedKey) != nil
         defer {
             let elapsed = started.duration(to: .now)
             if elapsed >= .milliseconds(100) {
-                log.warning("[SmartIcon] slow icon directory=\(file.isDirectory) extension=\(file.urlValue.pathExtension) elapsed=\(elapsed)")
+                let path = file.urlValue.path
+                let ext = file.urlValue.pathExtension
+                log.warning("[SmartIcon] slow icon path='\(path)' dir=\(file.isDirectory) ext='\(ext)' symlink=\(file.isSymbolicLink) archive=\(file.isArchiveFile) cacheHit=\(cacheHit) elapsed=\(elapsed)")
             }
         }
         let iconSize = NSSize(width: size, height: size)
-        let sizedKey = cacheKey(for: file, size: size, displayScale: displayScale)
         if content.kind == .unknown, !content.isEncrypted, let cached = iconCache.object(forKey: sizedKey) {
             return cached
         }
         let url = file.urlValue
         let workspace = NSWorkspace.shared
         if !url.isFileURL || !FileManager.default.fileExists(atPath: url.path) {
+            log.debug("[SmartIcon] remote/missing file path='\(url.path)' isFileURL=\(url.isFileURL)")
             let icon = remoteIcon(for: file, size: iconSize, displayScale: displayScale)
             // A missing local file must not seed the extension cache with a placeholder.
             if !url.isFileURL {
@@ -189,14 +213,25 @@ enum SmartIconService {
     // MARK: - Document artwork before application icons
     private static func fileTypeIcon(for ext: String, localURL: URL? = nil) -> NSImage {
         let workspace = NSWorkspace.shared
-        if let icon = FileFormatArtwork.registeredIcon(for: ext) { return icon }
-        if let special = specialTypeIcon(for: ext) { return special }
-        if let localURL, let icon = FileFormatArtwork.specificFileIcon(for: localURL) { return icon }
+        if let icon = FileFormatArtwork.registeredIcon(for: ext) {
+            log.debug("[SmartIcon] fileTypeIcon ext='\(ext)' source=registeredArtwork")
+            return icon
+        }
+        if let special = specialTypeIcon(for: ext) {
+            log.debug("[SmartIcon] fileTypeIcon ext='\(ext)' source=specialType")
+            return special
+        }
+        if let localURL, let icon = FileFormatArtwork.specificFileIcon(for: localURL) {
+            log.debug("[SmartIcon] fileTypeIcon ext='\(ext)' source=specificFile path='\(localURL.path)'")
+            return icon
+        }
         if let type = UTType(filenameExtension: ext), !type.isDynamic,
            let appURL = workspace.urlForApplication(toOpen: type),
            !isGenericHandler(appURL: appURL, forExtension: ext) {
+            log.debug("[SmartIcon] fileTypeIcon ext='\(ext)' source=associatedApp app='\(appURL.lastPathComponent)'")
             return workspace.icon(forFile: appURL.path)
         }
+        log.debug("[SmartIcon] fileTypeIcon ext='\(ext)' source=labelledFallback")
         return FileFormatArtwork.labelled(workspace.icon(for: .data), extension: ext)
     }
 
