@@ -40,6 +40,7 @@ extension ConnToSrvrView {
             log.warning("[ConnToSrvr] invalid URL for '\(draft.host)'")
             return
         }
+        log.info("[ConnToSrvr] connectAction draft.remotePath='\(draft.remotePath)' connectionURL='\(url.absoluteString)'")
 
         logConnectionAttempt(url: url)
 
@@ -51,6 +52,7 @@ extension ConnToSrvrView {
     }
 
     func finishRemoteConnect(url: URL) async {
+        log.info("[ConnToSrvr] finishRemoteConnect url='\(url.absoluteString)' draft.remotePath='\(draft.remotePath)' draft.id=\(draft.id)")
         await connectionManager.connect(to: draft, password: password)
         guard !Task.isCancelled else {
             isConnecting = false
@@ -95,9 +97,7 @@ extension ConnToSrvrView {
         draft.user = draft.user.trimmedConfigurationInput
         draft.remotePath = draft.remotePath.trimmedConfigurationInput
         draft.privateKeyPath = draft.privateKeyPath.trimmedConfigurationInput
-        log.debug(
-            "[ConnToSrvr] saveAction host=\(draft.host) id=\(draft.id) keepPassword=\(keepPassword) hasPassword=\(!password.isEmpty) connectOnStart=\(draft.connectOnStart)"
-        )
+        log.debug("[ConnToSrvr] saveAction host=\(draft.host) id=\(draft.id) remotePath='\(draft.remotePath)' keepPassword=\(keepPassword) hasPassword=\(!password.isEmpty) connectOnStart=\(draft.connectOnStart)")
 
         if draft.name.isEmpty {
             draft.name = draft.host

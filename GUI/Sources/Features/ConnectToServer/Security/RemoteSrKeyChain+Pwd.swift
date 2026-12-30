@@ -66,7 +66,7 @@ extension RemoteServerKeychain {
             let result = await readPasswordInBackground(for: server)
             let elapsed = start.duration(to: .now)
             if elapsed > .milliseconds(250) {
-                log.warning("[Keychain] slow background read elapsed=\(elapsed) status=\(result.status)")
+                log.warning("[Keychain] slow background read elapsed=\(elapsed) status=\(result.status) endpoint='\(endpointKey(for: server))' legacy=\(result.usedLegacyLookup)")
             }
             guard !Task.isCancelled else { break }
             guard generation == passwordMutationGeneration else { continue }
@@ -90,12 +90,19 @@ extension RemoteServerKeychain {
         defer { trace.finish() }
         let query = passwordReadQuery(for: server)
         var item: CFTypeRef?
+        let exactStart = ContinuousClock.now
         var status = SecItemCopyMatching(query as CFDictionary, &item)
+        let exactElapsed = exactStart.duration(to: .now)
         var usedLegacyLookup = false
         if status == errSecItemNotFound, server.remoteProtocol != .s3 {
             let legacyQuery = legacyPasswordReadQuery(for: server)
+            let legacyStart = ContinuousClock.now
             status = SecItemCopyMatching(legacyQuery as CFDictionary, &item)
             usedLegacyLookup = true
+            log.debug("[Keychain] legacy fallback elapsed=\(legacyStart.duration(to: .now)) status=\(status) endpoint='\(endpointKey(for: server))'")
+        }
+        if exactElapsed > .milliseconds(250) {
+            log.debug("[Keychain] exact read elapsed=\(exactElapsed) status=\(status) endpoint='\(endpointKey(for: server))'")
         }
         return (status, item as? Data, usedLegacyLookup)
     }

@@ -57,8 +57,7 @@ final class RemoteConnectionManager {
     private func finishConnectAttempt(for server: RemoteServer, source: String) {
         let key = connectionKey(for: server)
         let removed = connectInFlightKeys.remove(key) != nil
-        log.debug(
-            "[RemoteConnectionManager] finish connect source=\(source) server=\(server.displayName) removed=\(removed) key=\(key)")
+        log.debug("[RemoteConnectionManager] finish connect source=\(source) server=\(server.displayName) removed=\(removed) key=\(key)")
     }
 
     // MARK: - Password Lookup
@@ -84,6 +83,7 @@ final class RemoteConnectionManager {
 
     private func startPath(for server: RemoteServer) -> String {
         let normalizedPath = Self.normalizeRemotePath(server.remotePath)
+        log.debug("[Connect] startPath remotePath='\(server.remotePath)' normalized='\(normalizedPath)'")
         return normalizedPath.isEmpty ? "/" : normalizedPath
     }
 
@@ -112,9 +112,7 @@ final class RemoteConnectionManager {
 
             guard supportsAutoConnectOnStart(for: server.remoteProtocol) else {
                 let detail = unsupportedProtocolDetail(for: server)
-                log.info(
-                    "[RemoteConnectionManager] auto-connect disabled for \(server.displayName): protocol=\(server.remoteProtocol.rawValue) is not supported in this build"
-                )
+                log.info("[RemoteConnectionManager] auto-connect disabled for \(server.displayName): protocol=\(server.remoteProtocol.rawValue) unsupported")
                 updateServerResult(server, result: .error, errorDetail: detail)
                 continue
             }
@@ -126,7 +124,6 @@ final class RemoteConnectionManager {
     }
 
     private func connectOnStartIfPossible(server: RemoteServer) async {
-
         guard !requiresDeferredStartupConnect(for: server) else {
             log.info("[RemoteConnectionManager] auto-connect deferred for \(server.displayName): startup connection prerequisites not met")
             return
@@ -175,9 +172,7 @@ final class RemoteConnectionManager {
         guard server.remoteProtocol == .smb else { return false }
         guard Self.firstSMBShareComponent(in: server.remotePath) == nil else { return false }
 
-        log.info(
-            "[RemoteConnectionManager] auto-connect deferred for \(server.displayName): SMB remote path must include a share name, path='\(server.remotePath.isEmpty ? "/" : server.remotePath)'"
-        )
+        log.info("[RemoteConnectionManager] auto-connect deferred for \(server.displayName): SMB path needs share name, path='\(server.remotePath.isEmpty ? "/" : server.remotePath)'")
         return true
     }
 
@@ -187,12 +182,13 @@ final class RemoteConnectionManager {
 
     // MARK: - Connect
     func connect(to server: RemoteServer, password: String, activatesPanel: Bool = true) async {
-        log.info("\(#function) \(server.displayName) via \(server.remoteProtocol.rawValue)")
+        log.info("\(#function) \(server.displayName) via \(server.remoteProtocol.rawValue) remotePath='\(server.remotePath)' activatesPanel=\(activatesPanel) passwordEmpty=\(password.isEmpty)")
 
         guard beginConnectAttempt(for: server, source: #function) else { return }
         defer { finishConnectAttempt(for: server, source: #function) }
 
         if let existingConnection = connection(for: server) {
+            log.info("[Connect] reuse existing id=\(existingConnection.id.uuidString.prefix(8)) currentPath='\(existingConnection.currentPath)' mountPath='\(existingConnection.provider.mountPath)' requestedPath='\(server.remotePath)'")
             setActive(id: existingConnection.id, activatesPanel: activatesPanel)
             return
         }
@@ -215,10 +211,10 @@ final class RemoteConnectionManager {
     private func connectWithNewProvider(
         _ provider: any RemoteFileProvider, to server: RemoteServer, password: String, activatesPanel: Bool
     ) async {
+        let trace = OperationTrace("conn:\(server.displayName)", includeMemory: true)
+        defer { trace.finish() }
         do {
-            log.debug(
-                "[RemoteConnectionManager] provider.connect host=\(server.host) port=\(server.port) user=\(server.remoteURLUser) proto=\(server.remoteProtocol.rawValue)"
-            )
+            log.debug("[RemoteConnectionManager] provider.connect host=\(server.host) port=\(server.port) user=\(server.remoteURLUser) proto=\(server.remoteProtocol.rawValue) remotePath='\(server.remotePath)'")
             try await provider.connect(
                 host: server.host,
                 port: server.port,
@@ -228,6 +224,7 @@ final class RemoteConnectionManager {
             )
 
             let connection = makeConnection(server: server, provider: provider)
+            log.info("[Connect] established id=\(connection.id.uuidString.prefix(8)) currentPath='\(connection.currentPath)' mountPath='\(provider.mountPath)'")
             appendConnectedServer(connection, originalServer: server, activatesPanel: activatesPanel)
         } catch {
             handleConnectionFailure(error, server: server)
@@ -235,13 +232,9 @@ final class RemoteConnectionManager {
     }
 
     private func makeConnection(server: RemoteServer, provider: any RemoteFileProvider) -> RemoteConnection {
-        RemoteConnection(
-            id: UUID(),
-            server: server,
-            provider: provider,
-            connectedAt: Date(),
-            currentPath: startPath(for: server)
-        )
+        let connection = RemoteConnection(id: UUID(), server: server, provider: provider, connectedAt: Date(), currentPath: startPath(for: server))
+        log.debug("[Connect] makeConnection server.remotePath='\(server.remotePath)' → currentPath='\(connection.currentPath)'")
+        return connection
     }
 
     private func appendConnectedServer(
@@ -263,8 +256,7 @@ final class RemoteConnectionManager {
         updateServerResult(server, result: result, errorDetail: detailedErrorDescription(error))
 
         if result == .authFailed {
-            log.warning(
-                "[RemoteConnectionManager] authentication failed for \(server.displayName); stored password may be missing or invalid")
+            log.warning("[RemoteConnectionManager] authentication failed for \(server.displayName); stored password may be missing or invalid")
         }
 
         log.error("[RemoteConnectionManager] connect FAILED host=\(server.host):\(server.port)")
@@ -375,12 +367,15 @@ final class RemoteConnectionManager {
     }
 
     private func notifyConnectionActivated(_ connection: RemoteConnection) {
+        let storePath = RemoteServerStore.shared.servers.first(where: { $0.id == connection.server.id })?.remotePath
+        log.info("[Connect] notifyActivated id=\(connection.id.uuidString.prefix(8)) server.remotePath='\(connection.server.remotePath)' currentPath='\(connection.currentPath)' mountPath='\(connection.provider.mountPath)' store.remotePath='\(storePath ?? "<missing>")'")
         onConnectionActivated?(connection)
     }
 
     private func updateServerResult(_ server: RemoteServer, result: ConnectionResult, errorDetail: String?) {
         log.debug("\(#function) \(server.displayName) → \(result.rawValue)")
-
+        let storePath = RemoteServerStore.shared.servers.first(where: { $0.id == server.id })?.remotePath
+        log.debug("[Connect] updateServerResult incoming remotePath='\(server.remotePath)' store remotePath='\(storePath ?? "<missing>")' result=\(result.rawValue)")
         var updated = server
         if result == .success {
             updated.lastConnected = Date()

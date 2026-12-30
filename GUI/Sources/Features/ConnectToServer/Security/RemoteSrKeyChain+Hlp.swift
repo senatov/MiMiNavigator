@@ -29,14 +29,14 @@ extension RemoteServerKeychain {
         return context
     }
 
-    static func endpointKey(for server: RemoteServer) -> String {
+    nonisolated static func endpointKey(for server: RemoteServer) -> String {
         let host = server.host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let user = server.user.trimmingCharacters(in: .whitespacesAndNewlines)
         let path = server.remotePath.trimmingCharacters(in: .whitespacesAndNewlines)
         return "\(server.remoteProtocol.rawValue)|\(host)|\(server.port)|\(user)|\(path)"
     }
 
-    static func endpointDescription(for server: RemoteServer) -> String {
+    nonisolated static func endpointDescription(for server: RemoteServer) -> String {
         let account = server.remoteProtocol == .s3 ? "" : "\(server.user)@"
         return "\(server.remoteProtocol.rawValue.uppercased())://\(account)\(server.host):\(server.port)"
     }

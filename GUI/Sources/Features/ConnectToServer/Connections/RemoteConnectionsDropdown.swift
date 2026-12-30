@@ -71,6 +71,8 @@ struct RemoteConnectionsDropdown: View {
 
     // MARK: - Connect
     private func connectServer(_ server: RemoteServer) {
+        let freshStorePath = store.servers.first(where: { $0.id == server.id })?.remotePath
+        log.info("[DropdownConnect] connect server='\(server.displayName)' remotePath='\(server.remotePath)' store.remotePath='\(freshStorePath ?? "<missing>")'")
         showConnectProgress(server: server)
         let progress = ProgressPanel.shared
         let presentation = progress.presentationID
@@ -106,6 +108,11 @@ struct RemoteConnectionsDropdown: View {
         pp.appendLog("Session established with \(server.host):\(server.port)")
         pp.appendLog("Remote path: \(server.remotePath.isEmpty ? "/" : server.remotePath)")
         pp.finish(success: true, message: "Connected — \(server.displayName)")
+        if let conn = manager.connection(for: server) {
+            log.info("[DropdownConnect] success \(server.displayName) connection currentPath='\(conn.currentPath)' mountPath='\(conn.provider.mountPath)' server.remotePath='\(server.remotePath)'")
+        } else {
+            log.warning("[DropdownConnect] success \(server.displayName) but connection(for:) returned nil remotePath='\(server.remotePath)'")
+        }
         log.info("[DropdownConnect] success \(server.displayName)")
         navigateActivePanel(to: server)
     }
@@ -161,7 +168,16 @@ struct RemoteConnectionsDropdown: View {
 
     // MARK: - Navigate Active Panel
     private func navigateActivePanel(to server: RemoteServer) {
-        guard let conn = manager.connection(for: server) else { return }
+        guard let conn = manager.connection(for: server) else {
+            let byID = manager.connections.first(where: { $0.server.id == server.id })
+            log.warning("[DropdownConnect] navigateActivePanel no match for '\(server.displayName)' remotePath='\(server.remotePath)' byID=\(byID != nil) connections=\(manager.connections.count)")
+            if let byID {
+                log.info("[DropdownConnect] navigateActivePanel falling back to id match currentPath='\(byID.currentPath)' mountPath='\(byID.provider.mountPath)'")
+                manager.setActive(id: byID.id)
+            }
+            return
+        }
+        log.info("[DropdownConnect] navigateActivePanel '\(server.displayName)' → setActive id=\(conn.id.uuidString.prefix(8)) currentPath='\(conn.currentPath)' mountPath='\(conn.provider.mountPath)'")
         manager.setActive(id: conn.id)
     }
 

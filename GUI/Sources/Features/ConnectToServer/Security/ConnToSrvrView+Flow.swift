@@ -22,10 +22,10 @@ extension ConnToSrvrView {
 
     func reuseExistingConnectionIfPossible(url: URL) -> Bool {
         guard let existing = connectionManager.connection(for: draft) else {
+            log.info("[ConnToSrvr] no existing connection for draft remotePath='\(draft.remotePath)' connections=\(connectionManager.connections.count)")
             return false
         }
-
-        log.info("[ConnToSrvr] reusing existing connection to \(draft.host)")
+        log.info("[ConnToSrvr] reusing existing connection to \(draft.host) id=\(existing.id.uuidString.prefix(8)) currentPath='\(existing.currentPath)' mountPath='\(existing.provider.mountPath)' draft.remotePath='\(draft.remotePath)' url='\(url.absoluteString)'")
         connectionManager.setActive(id: existing.id)
         onConnect?(url, password)
         return true
