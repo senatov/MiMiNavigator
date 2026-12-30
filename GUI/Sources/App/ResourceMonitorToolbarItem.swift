@@ -71,6 +71,8 @@ final class ResourceMonitorModel {
 
     // MARK: - Sample Memory
     @objc private func sampleMemory() {
+        let activity = DiagnosticActivity.shared.begin("mem:sample")
+        defer { DiagnosticActivity.shared.end(activity, outcome: "done") }
         let memory = MemoryDiagnostics.captureMemory()
         guard memory.footprintBytes > 0 else { return }
         memoryLabel = MemoryDiagnostics.wholeMemoryLabel(bytes: memory.footprintBytes)
@@ -85,6 +87,8 @@ final class ResourceMonitorModel {
 
     // MARK: - Sample Threads
     @objc private func sampleThreads() {
+        let activity = DiagnosticActivity.shared.begin("mem:threads")
+        defer { DiagnosticActivity.shared.end(activity, outcome: "done") }
         let threadCount = MemoryDiagnostics.captureThreadCount()
         guard threadCount > 0 else { return }
         threadLabel = "\(threadCount)"

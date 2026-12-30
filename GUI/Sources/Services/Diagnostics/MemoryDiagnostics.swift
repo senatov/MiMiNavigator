@@ -53,7 +53,11 @@ final class MemoryDiagnostics {
             MainActor.assumeIsolated {
                 guard let events = self?.memoryPressureSource?.data else { return }
                 AIWorkload.pressure = !events.intersection([.warning, .critical]).isEmpty
-                if AIWorkload.pressure { self?.trimCaches(checkpoint: "pressure.trimmed") }
+                if AIWorkload.pressure {
+                    let activity = DiagnosticActivity.shared.begin("mem:pressure")
+                    self?.trimCaches(checkpoint: "pressure.trimmed")
+                    DiagnosticActivity.shared.end(activity, outcome: "done")
+                }
             }
         }
         memoryPressureSource = source
@@ -99,8 +103,10 @@ final class MemoryDiagnostics {
     }
 
     @objc private func periodicCheckpoint() {
+        let activity = DiagnosticActivity.shared.begin("mem:periodic")
         checkpoint("idle.periodic")
         trimCachesIfIdle()
+        DiagnosticActivity.shared.end(activity, outcome: "done")
     }
 
     // CoreGraphics defines kCGAnyInputEventType as (CGEventType)(~0). Swift omits the macro.
