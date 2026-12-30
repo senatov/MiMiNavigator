@@ -43,6 +43,14 @@ struct ConnToSrvrView: View {
     @State var isDividerDragging: Bool = false
     @State var isDividerCursorActive: Bool = false
 
+    // MARK: - Unsaved Changes Guard
+
+    @State var pendingExit: ConnToSrvrPendingExit?
+    @State var showUnsavedChangesAlert: Bool = false
+    @State var pendingAutoConnect: Bool = false
+    @State var appliedPassword: String = ""
+    @State var appliedKeepPassword: Bool = true
+
     enum FormField: Hashable {
         case name, host, port, remotePath, user, password, keyPath
     }
@@ -114,6 +122,13 @@ struct ConnToSrvrView: View {
         )
         .background { WindowMaterialBackground(tint: dialogBgColor) { dialogBgColor }.ignoresSafeArea() }
         .inAppNoticeHost(scope: .connectToServer)
+        .alert(L10n.ConnectToServer.unsavedChangesTitle, isPresented: $showUnsavedChangesAlert) {
+            Button { resolveUnsavedChanges(save: true) } label: { Text(L10n.ConnectToServer.saveChanges) }
+            Button(role: .destructive) { resolveUnsavedChanges(save: false) } label: { Text(L10n.ConnectToServer.discardChanges) }
+            Button(role: .cancel) { cancelUnsavedChanges() } label: { Text(L10n.Button.cancel) }
+        } message: {
+            Text(L10n.ConnectToServer.unsavedChangesMessage)
+        }
         .onAppear(perform: handleAppear)
         .onDisappear(perform: handleDisappear)
         .onChange(of: selectedID) { _, newValue in

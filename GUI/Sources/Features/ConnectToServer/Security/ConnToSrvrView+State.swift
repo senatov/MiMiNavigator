@@ -18,12 +18,16 @@ extension ConnToSrvrView {
         draft = server
         password = ""
         keepPassword = false
+        appliedPassword = ""
+        appliedKeepPassword = false
         nameWasManuallyEdited = !server.name.isEmpty && server.name != server.host
         passwordLoadTask = Task { @MainActor in
             let savedPassword = await RemoteServerKeychain.loadPassword(for: server)
             guard !Task.isCancelled else { return }
             password = savedPassword
             keepPassword = !savedPassword.isEmpty
+            appliedPassword = savedPassword
+            appliedKeepPassword = keepPassword
             passwordLoadTask = nil
             log.debug("[ConnToSrvr] applyServerToDraft host=\(server.host) hasSavedPassword=\(!savedPassword.isEmpty)")
             if connectWhenReady { connectAction() }
@@ -42,6 +46,8 @@ extension ConnToSrvrView {
         draft = RemoteServer()
         password = ""
         keepPassword = true
+        appliedPassword = ""
+        appliedKeepPassword = true
         log.debug("[ConnToSrvr] reset draft state")
         nameWasManuallyEdited = false
     }
@@ -91,6 +97,25 @@ extension ConnToSrvrView {
         draft.port = endpoint.port ?? RemoteProtocol.s3.defaultPort
         if draft.name.isEmpty || draft.name == host { draft.name = hostname }
         return true
+    }
+
+    // MARK: - Shared Disconnect Notices
+    /// Single source for the disconnect banner — was duplicated in
+    /// disconnectAction and disconnectServerAction.
+    func showDisconnectingBanner(for displayName: String) {
+        InAppNoticeCenter.shared.showBanner(
+            title: "Disconnecting \(displayName)…",
+            message: "The panel is being restored now. The remote session will close in the background.",
+            scope: .main, systemImage: "externaldrive.badge.minus", tint: .blue
+        )
+    }
+
+    // MARK: - Shared Disconnected Toast
+    func showDisconnectedToast(for displayName: String) {
+        InAppNoticeCenter.shared.showToast(
+            "Disconnected from \(displayName)",
+            scope: .main, systemImage: "checkmark.circle.fill", tint: .green
+        )
     }
 
 }

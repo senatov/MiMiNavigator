@@ -213,4 +213,12 @@ enum L10n {
             String(localized: "Delete \(count) files?", comment: "Confirm batch delete")
         }
     }
+
+    // MARK: - Connect to Server
+    enum ConnectToServer {
+        static let unsavedChangesTitle = String(localized: "Unsaved Changes", comment: "Connect to Server: unsaved-changes alert title")
+        static let unsavedChangesMessage = String(localized: "The form has unsaved changes. Save them before continuing?", comment: "Connect to Server: unsaved-changes alert message")
+        static let saveChanges = String(localized: "Save", comment: "Connect to Server: save button in unsaved-changes alert")
+        static let discardChanges = String(localized: "Discard Changes", comment: "Connect to Server: discard button in unsaved-changes alert")
+    }
 }

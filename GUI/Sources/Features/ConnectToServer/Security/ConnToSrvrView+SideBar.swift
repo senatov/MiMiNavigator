@@ -51,9 +51,8 @@ extension ConnToSrvrView {
         .contentShape(Rectangle())
         .onTapGesture {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                selectedID = server.id
+                requestSelection(server.id)
             }
-            handleSelectionChange(server.id)
         }
         .contextMenu {
             Button {

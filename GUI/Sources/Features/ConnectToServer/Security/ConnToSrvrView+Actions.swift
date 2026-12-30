@@ -25,7 +25,9 @@ extension ConnToSrvrView {
         else {
             return
         }
-        applyServerToDraft(server)
+        let autoConnect = pendingAutoConnect
+        pendingAutoConnect = false
+        applyServerToDraft(server, connectWhenReady: autoConnect)
         log.debug("\(#function) switched to server '\(server.displayName)'")
     }
 
@@ -105,6 +107,8 @@ extension ConnToSrvrView {
 
         persistPasswordIfNeeded()
         persistDraftBookmark()
+        appliedPassword = password
+        appliedKeepPassword = keepPassword
 
         selectedID = draft.id
         log.info("[ConnToSrvr] bookmark saved host=\(draft.host) id=\(draft.id)")
@@ -126,22 +130,11 @@ extension ConnToSrvrView {
 
         log.info("[ConnToSrvr] disconnecting from \(draft.host)")
         let displayName = connection.displayName
-        InAppNoticeCenter.shared.showBanner(
-            title: "Disconnecting \(displayName)…",
-            message: "The panel is being restored now. The remote session will close in the background.",
-            scope: .main,
-            systemImage: "externaldrive.badge.minus",
-            tint: .blue
-        )
+        showDisconnectingBanner(for: displayName)
         onDisconnect?()
         Task {
             await connectionManager.disconnect(id: connection.id)
-            InAppNoticeCenter.shared.showToast(
-                "Disconnected from \(displayName)",
-                scope: .main,
-                systemImage: "checkmark.circle.fill",
-                tint: .green
-            )
+            showDisconnectedToast(for: displayName)
         }
     }
 
@@ -159,8 +152,7 @@ extension ConnToSrvrView {
     }
 
     func connectServerAction(server: RemoteServer) {
-        selectedID = server.id
-        applyServerToDraft(server, connectWhenReady: true)
+        requestConnect(to: server)
     }
 
     func disconnectServerAction(server: RemoteServer) {
@@ -177,22 +169,11 @@ extension ConnToSrvrView {
         }
 
         let displayName = connection.displayName
-        InAppNoticeCenter.shared.showBanner(
-            title: "Disconnecting \(displayName)…",
-            message: "The panel is being restored now. The remote session will close in the background.",
-            scope: .main,
-            systemImage: "externaldrive.badge.minus",
-            tint: .blue
-        )
+        showDisconnectingBanner(for: displayName)
         onDisconnect?()
         Task {
             await connectionManager.disconnect(id: connection.id)
-            InAppNoticeCenter.shared.showToast(
-                "Disconnected from \(displayName)",
-                scope: .main,
-                systemImage: "checkmark.circle.fill",
-                tint: .green
-            )
+            showDisconnectedToast(for: displayName)
         }
     }
 

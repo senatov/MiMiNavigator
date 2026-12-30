@@ -79,7 +79,7 @@ extension ConnToSrvrView {
 
     var sidebarFooterToolbar: some View {
         HStack(spacing: 2) {
-            Button(action: addNewServer) {
+            Button(action: requestNewServer) {
                 Image(systemName: "plus")
                     .foregroundStyle(.secondary)
                     .frame(width: 24, height: 20)
