@@ -311,9 +311,9 @@ final class FSEventsContinuityTests: XCTestCase {
         let ordinary = FSEventStreamEventFlags(kFSEventStreamEventFlagItemModified)
         let dropped = FSEventStreamEventFlags(kFSEventStreamEventFlagUserDropped)
         let rootChanged = FSEventStreamEventFlags(kFSEventStreamEventFlagRootChanged)
-        XCTAssertFalse(FSEventsDirectoryWatcher.requiresFullRescan([ordinary]))
-        XCTAssertTrue(FSEventsDirectoryWatcher.requiresFullRescan([ordinary, dropped]))
-        XCTAssertTrue(FSEventsDirectoryWatcher.requiresFullRescan([rootChanged]))
+        XCTAssertFalse(FSEventsFlagDescriber.requiresFullRescan([ordinary]))
+        XCTAssertTrue(FSEventsFlagDescriber.requiresFullRescan([ordinary, dropped]))
+        XCTAssertTrue(FSEventsFlagDescriber.requiresFullRescan([rootChanged]))
     }
     // MARK: - Broken Symbolic Link
     func testBrokenSymbolicLinkIsExistingEntry() throws {
