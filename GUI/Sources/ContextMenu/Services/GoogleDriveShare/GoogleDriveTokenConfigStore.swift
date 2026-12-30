@@ -45,6 +45,10 @@ enum GoogleDriveTokenConfigStore {
     // MARK: - Delete
 
     static func delete() {
-        try? FileManager.default.removeItem(at: cacheURL)
+        do {
+            try FileManager.default.removeItem(at: cacheURL)
+        } catch {
+            log.debug("[CloudLink] failed to delete token cache: \(error.localizedDescription)")
+        }
     }
 }

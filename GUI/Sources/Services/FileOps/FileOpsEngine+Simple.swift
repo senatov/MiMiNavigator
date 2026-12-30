@@ -63,7 +63,13 @@ extension FileOpsEngine {
             case .move: try fm.moveItem(at: source, to: target)
             case .delete: try fm.removeItem(at: source)
             }
-            let size = Int64((try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            let size: Int64
+            if let fileSize = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                size = Int64(fileSize)
+            } else {
+                log.debug("[FileOpsEngine] performIO size lookup failed for '\(source.path)' after \(operation.title)")
+                size = 0
+            }
             return .ok(size)
         } catch {
             return .fail(FileOperationDiagnostics.make(operation: operation, source: source, target: target, error: error))

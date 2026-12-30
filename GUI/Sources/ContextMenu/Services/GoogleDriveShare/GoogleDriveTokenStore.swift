@@ -26,7 +26,11 @@ enum GoogleDriveTokenStore {
         guard let data = item as? Data else { return nil }
         let token = String(data: data, encoding: .utf8)
         if let token {
-            try? CloudLinkCredentialsStore.setToken(token, for: .googleDriveRefreshToken)
+            do {
+                try CloudLinkCredentialsStore.setToken(token, for: .googleDriveRefreshToken)
+            } catch {
+                log.warning("[CloudLink] failed to cache Google Drive token: \(error.localizedDescription)")
+            }
         }
         return token
     }

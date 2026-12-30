@@ -26,7 +26,11 @@ enum TinyURLTokenStore {
         guard let data = item as? Data else { return nil }
         let token = String(data: data, encoding: .utf8)
         if let token {
-            try? CloudLinkCredentialsStore.setToken(token, for: .tinyURLAPIToken)
+            do {
+                try CloudLinkCredentialsStore.setToken(token, for: .tinyURLAPIToken)
+            } catch {
+                log.warning("[CloudLink] failed to cache TinyURL token: \(error.localizedDescription)")
+            }
         }
         return token
     }
