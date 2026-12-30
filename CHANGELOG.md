@@ -7,6 +7,17 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.3.6] - 2026-12-30
+
+### Changed
+
+- MiMiNavigator now asks macOS to close windows on quit to reduce work when reopening the app.
+
+### Diagnostics
+
+- When a folder total looks incomplete, the log now identifies directories that could not be read and failures to retrieve file sizes.
+- Main queue delay reports now include memory and thread monitoring activity. Cloud token storage and temporary file cleanup failures also leave a diagnostic record.
+
 ## [0.9.3.5] - 2026-12-27
 
 ### Changed

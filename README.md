@@ -70,7 +70,7 @@ ZIP and TAR use macOS tools. Other formats may need 7-Zip, unar or compression f
 
 The default keyboard layout follows Total Commander/Norton Commander. Reserved macOS shortcuts cannot be assigned; refer to [keyboard shortcuts](GUI/Docs/Keyboard_Shortcuts.md).
 
-Optional memory and thread graphs in **Settings → General → Toolbar graphs** show in-process resource usage. The Pre-Release badge opens recent operation notices. Diagnostics and error reporting are described in [Runtime diagnostics](GUI/Docs/Diagnostics.md); error reports can be reviewed before the user publishes them.
+If a folder total looks too small, check the [directory size log entries](GUI/Docs/Diagnostics.md#incomplete-folder-sizes) for unreadable subfolders. Optional memory and thread graphs in **Settings → General → Toolbar graphs** show in-process resource usage. The Pre-Release badge opens recent operation notices. Diagnostics and error reporting are described in [Runtime diagnostics](GUI/Docs/Diagnostics.md); error reports can be reviewed before the user publishes them.
 
 ## Comparison and synchronization
 
