@@ -123,13 +123,20 @@ enum DeletePreviewEstimator {
         if fm.fileExists(atPath: url.path, isDirectory: &isDirectory) {
             return isDirectory.boolValue
         }
-        return (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        guard let result = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory else {
+            log.debug("[DeletePreview] isDirectory fallback failed path='\(url.path)'")
+            return false
+        }
+        return result
     }
     private static func fileSize(_ url: URL, fm: FileManager) -> Int64 {
         if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
             return Int64(size)
         }
-        let attributes = try? fm.attributesOfItem(atPath: url.path)
-        return (attributes?[.size] as? NSNumber)?.int64Value ?? 0
+        guard let attributes = try? fm.attributesOfItem(atPath: url.path) else {
+            log.debug("[DeletePreview] fileSize all methods failed path='\(url.path)'")
+            return 0
+        }
+        return (attributes[.size] as? NSNumber)?.int64Value ?? 0
     }
 }

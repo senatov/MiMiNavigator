@@ -132,7 +132,11 @@ final class S3FileProvider: RemoteFileProvider, Sendable {
             try await downloadToLocal(remotePath: remotePath, localPath: destination.path, recursive: false)
             return destination
         } catch {
-            try? FileManager.default.removeItem(at: temporary)
+            do {
+                try FileManager.default.removeItem(at: temporary)
+            } catch {
+                log.warning("[S3] failed to cleanup temp directory '\(temporary.path)': \(error.localizedDescription)")
+            }
             throw error
         }
     }

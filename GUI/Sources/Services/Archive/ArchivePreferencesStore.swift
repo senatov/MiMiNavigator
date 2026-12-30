@@ -11,7 +11,11 @@ final class ArchivePreferencesStore: ObservableObject {
     private let storageDirectoryURL: URL = {
         let url = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".mimi", isDirectory: true)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        } catch {
+            log.error("[ArchivePrefs] failed to create storage directory: \(error.localizedDescription)")
+        }
         return url
     }()
 

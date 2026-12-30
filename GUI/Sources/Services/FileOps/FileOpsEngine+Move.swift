@@ -107,6 +107,7 @@ extension FileOpsEngine {
             try FileManager.default.moveItem(at: source, to: target)
             return true
         } catch {
+            log.warning("[FileOpsEngine] atomic move failed source='\(source.path)' target='\(target.path)' error=\(error.localizedDescription)")
             return false
         }
     }
@@ -114,9 +115,14 @@ extension FileOpsEngine {
 
 
     nonisolated static func isSameVolume(source: URL, target: URL) -> Bool {
-        let sourceVolume = try? source.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier
-        let targetVolume = try? target.deletingLastPathComponent().resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier
-        guard let sourceVolume, let targetVolume else { return false }
+        guard let sourceVolume = try? source.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier else {
+            log.debug("[FileOpsEngine] isSameVolume source volume unavailable path='\(source.path)'")
+            return false
+        }
+        guard let targetVolume = try? target.deletingLastPathComponent().resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier else {
+            log.debug("[FileOpsEngine] isSameVolume target volume unavailable path='\(target.path)'")
+            return false
+        }
         return sourceVolume.isEqual(targetVolume)
     }
 }

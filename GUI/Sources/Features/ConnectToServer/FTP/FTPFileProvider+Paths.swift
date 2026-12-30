@@ -93,7 +93,11 @@ extension FTPFileProvider {
         let localURL = temporaryDirectory.appendingPathComponent(fileName)
 
         if FileManager.default.fileExists(atPath: localURL.path) {
-            try? FileManager.default.removeItem(at: localURL)
+            do {
+                try FileManager.default.removeItem(at: localURL)
+            } catch {
+                log.warning("[FTP] failed to remove existing temp file '\(localURL.path)': \(error.localizedDescription)")
+            }
         }
 
         return localURL

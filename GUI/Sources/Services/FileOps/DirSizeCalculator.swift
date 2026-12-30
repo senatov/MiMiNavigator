@@ -173,7 +173,11 @@ enum DirSizeCalculator {
     }
 
     private static func fileSize(at url: URL, fm: FileManager) -> Int64 {
-        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            log.debug("[DirSizeCalculator] fileSize failed path='\(url.path)'")
+            return 0
+        }
+        return Int64(size)
     }
 
     private static func isServiceMetadataItem(_ url: URL) -> Bool {
@@ -193,7 +197,11 @@ enum DirSizeCalculator {
         ".apdisk"
     ]
     private static func isPackage(at url: URL, fm: FileManager) -> Bool {
-        (try? url.resourceValues(forKeys: [.isPackageKey]).isPackage) ?? false
+        guard let result = try? url.resourceValues(forKeys: [.isPackageKey]).isPackage else {
+            log.debug("[DirSizeCalculator] isPackage failed path='\(url.path)'")
+            return false
+        }
+        return result
     }
     /// Total size of all files inside a package/directory (for progress estimation)
     private static func directoryTotalSize(at dirURL: URL, fm: FileManager) -> Int64 {
@@ -201,11 +209,21 @@ enum DirSizeCalculator {
                 at: dirURL,
                 includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey],
                 options: []
-        ) else { return 0 }
+        ) else {
+            log.debug("[DirSizeCalculator] enumerator creation failed path='\(dirURL.path)'")
+            return 0
+        }
         var total: Int64 = 0
+        var failedCount = 0
         for case let fileURL as URL in enumerator {
-            let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-            total += size
+            if let size = try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                total += Int64(size)
+            } else {
+                failedCount += 1
+            }
+        }
+        if failedCount > 0 {
+            log.debug("[DirSizeCalculator] directoryTotalSize path='\(dirURL.path)' failedEntries=\(failedCount)")
         }
         return total
     }
