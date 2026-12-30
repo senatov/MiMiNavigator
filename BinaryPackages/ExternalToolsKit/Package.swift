@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "ExternalToolsKit", targets: ["ExternalToolsKitDependencies"])],
     dependencies: [.package(path: "../LogKit")],
     targets: [
-        .binaryTarget(name: "ExternalToolsKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-4c106900343aadde/ExternalToolsKit.xcframework.zip", checksum: "d31d8382de3038f912ac413aee4e7e103ea3df4742126dbcc48260bd4ef512fe"),
+        .binaryTarget(name: "ExternalToolsKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-d92a129e9c6c3df8/ExternalToolsKit.xcframework.zip", checksum: "d1d36d061f8b678781e1b582bf7507375b3eb581789c73700574a12b2a902371"),
         .target(name: "ExternalToolsKitDependencies", dependencies: ["ExternalToolsKit", .product(name: "LogKit", package: "LogKit")])
     ]
 )
