@@ -8,6 +8,7 @@
 
 import Foundation
 
+// MARK: - MediaInfoPanelSection
 struct MediaInfoPanelSection: Identifiable, Equatable {
     let title: String
     let rows: [MediaInfoPanelRow]
@@ -15,7 +16,9 @@ struct MediaInfoPanelSection: Identifiable, Equatable {
     var id: String { title }
 }
 
+// MARK: - MediaInfoPanelRow
 struct MediaInfoPanelRow: Identifiable, Equatable {
+    // MARK: - ValueStyle
     enum ValueStyle: Equatable {
         case primary
         case path
@@ -30,6 +33,7 @@ struct MediaInfoPanelRow: Identifiable, Equatable {
     var id: String { "\(label)|\(value)" }
 }
 
+// MARK: - MediaInfoPanelTextParser
 enum MediaInfoPanelTextParser {
     static func parse(_ rawText: String) -> [MediaInfoPanelSection] {
         var sections: [MediaInfoPanelSection] = []
@@ -93,6 +97,7 @@ enum MediaInfoPanelTextParser {
     }
 }
 
+// MARK: - MediaInfoCoordinatesParser
 enum MediaInfoCoordinatesParser {
     static func extract(from text: String) -> (Double, Double)? {
         if let range = text.range(of: "ll=") {

@@ -9,6 +9,7 @@
 import Foundation
 import FileModelKit
 
+// MARK: - FileTransferOperation
 /// Represents a pending file transfer operation
 struct FileTransferOperation: Identifiable, Equatable {
     let id = UUID()
@@ -38,6 +39,7 @@ struct FileTransferOperation: Identifiable, Equatable {
     }
 }
 
+// MARK: - FileTransferAction
 /// Result of the confirmation dialog
 enum FileTransferAction: Equatable {
     case move

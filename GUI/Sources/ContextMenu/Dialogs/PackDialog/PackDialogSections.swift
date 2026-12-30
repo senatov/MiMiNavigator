@@ -6,6 +6,7 @@
 
 import SwiftUI
 
+// MARK: - PackDialogStyle
 enum PackDialogStyle {
     static let outerCornerRadius: CGFloat = 14
 
@@ -20,6 +21,7 @@ enum PackDialogStyle {
     }
 }
 
+// MARK: - PackArchiveNameField
 struct PackArchiveNameField: View {
     let label: String
     let placeholder: String
@@ -36,6 +38,7 @@ struct PackArchiveNameField: View {
     }
 }
 
+// MARK: - PackDestinationSelector
 struct PackDestinationSelector: View {
     @Binding var destinationMode: ArchivePreferencesStore.DestinationMode
     let resolvedDestination: URL
@@ -113,6 +116,7 @@ struct PackDestinationSelector: View {
     }
 }
 
+// MARK: - PackFormatPicker
 struct PackFormatPicker: View {
     @Binding var selectedFormat: ArchiveFormat
     let selectableFormats: [ArchiveFormat]
@@ -142,6 +146,7 @@ struct PackFormatPicker: View {
     }
 }
 
+// MARK: - PackCompressionPicker
 struct PackCompressionPicker: View {
     let format: ArchiveFormat
     @Binding var compressionLevel: CompressionLevel
@@ -168,6 +173,7 @@ struct PackCompressionPicker: View {
     }
 }
 
+// MARK: - PackPasswordSection
 struct PackPasswordSection: View {
     @Binding var usePassword: Bool
     @Binding var password: String
@@ -238,6 +244,7 @@ struct PackPasswordSection: View {
     }
 }
 
+// MARK: - PackDeleteSourceToggle
 struct PackDeleteSourceToggle: View {
     let mode: PackDialogMode
     @Binding var deleteSourceFiles: Bool

@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+// MARK: - HotKeySettingsView
 struct HotKeySettingsView: View {
     @State private var store = HotKeyStore.shared
     @State private var conflictAlert: ConflictInfo?

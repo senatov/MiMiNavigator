@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 
+// MARK: - DragState
 struct DragState {
     var startPoint: NSPoint?
     var didStart: Bool

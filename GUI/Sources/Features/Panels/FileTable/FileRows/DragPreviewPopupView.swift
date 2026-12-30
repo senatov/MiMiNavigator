@@ -11,6 +11,7 @@ import FileModelKit
 import Foundation
 import SwiftUI
 
+// MARK: - DragPreviewPopupView
 struct DragPreviewPopupView: View {
     let files: [CustomFile]
     let panelSide: FavPanelSide
@@ -38,6 +39,7 @@ struct DragPreviewPopupView: View {
         return formatter
     }()
 
+    // MARK: - PreviewRow
     private struct PreviewRow: Identifiable {
         let id: String
         let name: String

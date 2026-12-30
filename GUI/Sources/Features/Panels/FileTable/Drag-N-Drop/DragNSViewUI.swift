@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 
+// MARK: - DragNSViewUI
 struct DragNSViewUI {
     static let dragThreshold: CGFloat = 5.0
     static let dragStartTolerance: CGFloat = 10.0

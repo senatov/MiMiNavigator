@@ -1,5 +1,6 @@
 import SwiftUI
 
+// MARK: - FileOperationDiagnosticDialog
 struct FileOperationDiagnosticDialog: View {
     let info: FileOperationDiagnosticInfo
     let onClose: () -> Void

@@ -8,6 +8,7 @@
 
 import SwiftUI
 
+// MARK: - DuoPanelTopMenuBarSection
 /// Top menu bar section for dual-panel view
 struct DuoPanelTopMenuBarSection: View {
     @Binding var isFinderSidebarVisible: Bool

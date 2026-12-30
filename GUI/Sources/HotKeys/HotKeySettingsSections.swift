@@ -6,6 +6,7 @@
 
 import SwiftUI
 
+// MARK: - ConflictInfo
 struct ConflictInfo {
     let newAction: HotKeyAction
     let existingAction: HotKeyAction
@@ -13,11 +14,13 @@ struct ConflictInfo {
     let modifiers: HotKeyModifiers
 }
 
+// MARK: - BindingGroup
 struct BindingGroup {
     let category: HotKeyCategory
     let bindings: [HotKeyBinding]
 }
 
+// MARK: - HotKeyTopToolbar
 struct HotKeyTopToolbar: View {
     let store: HotKeyStore
     @Binding var filterText: String
@@ -93,6 +96,7 @@ struct HotKeyTopToolbar: View {
     }
 }
 
+// MARK: - HotKeyFilterField
 struct HotKeyFilterField: View {
     @Binding var text: String
 
@@ -131,6 +135,7 @@ struct HotKeyFilterField: View {
     }
 }
 
+// MARK: - HotKeyCategorySidebar
 struct HotKeyCategorySidebar: View {
     let store: HotKeyStore
     @Binding var selectedCategory: HotKeyCategory?
@@ -200,6 +205,7 @@ struct HotKeyCategorySidebar: View {
     }
 }
 
+// MARK: - HotKeyBindingsList
 struct HotKeyBindingsList: View {
     let groups: [BindingGroup]
     let hoveredAction: HotKeyAction?
@@ -270,6 +276,7 @@ struct HotKeyBindingsList: View {
     }
 }
 
+// MARK: - HotKeyBindingRow
 struct HotKeyBindingRow: View {
     let binding: HotKeyBinding
     let isHovered: Bool
@@ -345,6 +352,7 @@ struct HotKeyBindingRow: View {
     }
 }
 
+// MARK: - HotKeyFooterBar
 struct HotKeyFooterBar: View {
     let store: HotKeyStore
     let onResetAll: () -> Void

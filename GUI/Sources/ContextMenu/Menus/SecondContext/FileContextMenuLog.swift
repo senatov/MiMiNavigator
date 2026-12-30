@@ -9,6 +9,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - FileContextMenuLog
 enum FileContextMenuLog {
     static func logFavoriteRemoved(path: String) {
         log.info("[Favorites] directory removed via context menu")

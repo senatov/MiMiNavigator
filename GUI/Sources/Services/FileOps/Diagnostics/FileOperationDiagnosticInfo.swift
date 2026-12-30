@@ -1,5 +1,6 @@
 import Foundation
 
+// MARK: - FileOperationDiagnosticInfo
 struct FileOperationDiagnosticInfo: Sendable {
     let title: String
     let summary: String

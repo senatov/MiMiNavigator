@@ -8,6 +8,7 @@
 
 import UniformTypeIdentifiers
 
+// MARK: - FileContextMenuConfig
 enum FileContextMenuConfig {
     static let videoExtensions: Set<String> = [
         "mp4", "mov", "mkv", "avi", "wmv", "flv", "webm", "m4v", "3gp", "asf",

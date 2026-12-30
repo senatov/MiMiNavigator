@@ -7,6 +7,7 @@
 
 import Foundation
 
+// MARK: - PanelBackgroundAction
 /// Represents context actions available when clicking on empty panel area
 enum PanelBackgroundAction: String, CaseIterable, Identifiable {
     // Navigation

@@ -10,6 +10,7 @@ import Foundation
 import MediaMetadataKit
 import FileModelKit
 
+// MARK: - MediaInfoGetter
 final class MediaInfoGetter: @unchecked Sendable {
     @MainActor
     func getMediaInfoToFile(

@@ -7,6 +7,7 @@
 
 import Foundation
 
+// MARK: - SafeJSONStorage
 enum SafeJSONStorage {
     private static let backupDirectoryName = "backup"
     private static let backupInterval: TimeInterval = 5 * 60

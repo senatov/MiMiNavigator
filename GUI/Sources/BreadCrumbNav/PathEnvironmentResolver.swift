@@ -8,13 +8,16 @@
 
 import Foundation
 
+// MARK: - PathEnvironmentResolver
 enum PathEnvironmentResolver {
+    // MARK: - Expansion
     struct Expansion {
         let original: String
         let expanded: String
         let containsVariable: Bool
     }
 
+    // MARK: - FirstVariable
     private struct FirstVariable {
         let token: String
         let value: String
@@ -154,6 +157,7 @@ enum PathEnvironmentResolver {
     }
 }
 
+// MARK: - BreadCrumbDisplayComponent
 struct BreadCrumbDisplayComponent: Equatable {
     let text: String
     let isEnvironmentVariable: Bool

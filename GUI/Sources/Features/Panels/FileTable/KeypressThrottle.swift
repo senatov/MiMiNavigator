@@ -7,6 +7,7 @@
 
 import Foundation
 
+// MARK: - KeypressThrottle
 /// Thread-safe throttle for keyboard events.
 /// Returns true only if enough time has passed since the last allowed event.
 final class KeypressThrottle: @unchecked Sendable {

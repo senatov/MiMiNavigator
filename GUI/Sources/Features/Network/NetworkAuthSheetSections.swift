@@ -7,6 +7,7 @@
 import SwiftUI
 import NetworkKit
 
+// MARK: - NetworkAuthSheetLayout
 enum NetworkAuthSheetLayout {
     static let dialogWidth: CGFloat = 380
     static let cornerRadius: CGFloat = 14
@@ -23,6 +24,7 @@ enum NetworkAuthSheetLayout {
     static let passwordFieldSpacing: CGFloat = 8
 }
 
+// MARK: - NetworkAuthSheetGlassStyle
 enum NetworkAuthSheetGlassStyle {
     static var sheetBackground: some View {
         RoundedRectangle(cornerRadius: NetworkAuthSheetLayout.cornerRadius, style: .continuous)
@@ -70,6 +72,7 @@ enum NetworkAuthSheetGlassStyle {
     }
 }
 
+// MARK: - NetworkAuthCardInsets
 struct NetworkAuthCardInsets: ViewModifier {
     let topPadding: CGFloat
     let bottomPadding: CGFloat
@@ -82,6 +85,7 @@ struct NetworkAuthCardInsets: ViewModifier {
     }
 }
 
+// MARK: - NetworkAuthSectionCard
 struct NetworkAuthSectionCard<Content: View>: View {
     let tint: Color
     @ViewBuilder var content: Content
@@ -99,6 +103,7 @@ struct NetworkAuthSectionCard<Content: View>: View {
     }
 }
 
+// MARK: - NetworkAuthGlassField
 struct NetworkAuthGlassField<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -116,6 +121,7 @@ struct NetworkAuthGlassField<Content: View>: View {
     }
 }
 
+// MARK: - NetworkAuthHostCard
 struct NetworkAuthHostCard: View {
     let host: NetworkHost
 
@@ -171,6 +177,7 @@ struct NetworkAuthHostCard: View {
     }
 }
 
+// MARK: - NetworkAuthCredentialsSection
 struct NetworkAuthCredentialsSection: View {
     @Binding var username: String
     @Binding var password: String
@@ -260,6 +267,7 @@ struct NetworkAuthCredentialsSection: View {
     }
 }
 
+// MARK: - NetworkAuthButtonRow
 struct NetworkAuthButtonRow: View {
     let canConfirm: Bool
     let isSaving: Bool

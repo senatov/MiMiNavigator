@@ -9,6 +9,7 @@
 import SwiftUI
 import FileModelKit
 
+// MARK: - DuoPanelFilePanelsSection
 /// File panels container section with geometry management
 struct DuoPanelFilePanelsSection: View {
     @Binding var leftPanelWidth: CGFloat

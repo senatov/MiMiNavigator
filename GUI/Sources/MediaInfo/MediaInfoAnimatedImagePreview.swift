@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 
+// MARK: - MediaInfoAnimatedImagePreview
 @MainActor
 struct MediaInfoAnimatedImagePreview: NSViewRepresentable {
     let image: NSImage

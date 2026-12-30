@@ -9,6 +9,7 @@ import FileModelKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - FileContextMenu
 /// Context menu for file items (non-directory).
 /// Matches Finder's context menu structure and functionality.
 @MainActor
@@ -31,6 +32,7 @@ struct FileContextMenu: View {
     let openWithApps: [AppInfo]
     let openWithMenuID: String
 
+    // MARK: - DebugSnapshot
     struct DebugSnapshot {
         let fileName: String
         let fileExtension: String

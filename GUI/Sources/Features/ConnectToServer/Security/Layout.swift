@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 
+// MARK: - Layout
 enum Layout {
     static let minSidebarWidth: CGFloat = 160
     static let idealSidebarWidth: CGFloat = 260

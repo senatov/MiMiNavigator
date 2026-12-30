@@ -11,10 +11,12 @@ import AppKit
 import CoreLocation
 import SwiftUI
 
+// MARK: - MediaInfoPanelView
 struct MediaInfoPanelView: View {
     @ObservedObject var controller: MediaInfoPanel
     private var colorTheme: ColorTheme { ColorThemeStore.shared.activeTheme }
 
+    // MARK: - Layout
     enum Layout {
         static let minWidth: CGFloat = 720
         static let idealWidth: CGFloat = 920

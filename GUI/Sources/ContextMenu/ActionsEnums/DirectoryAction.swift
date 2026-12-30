@@ -7,6 +7,7 @@
 
 import Foundation
 
+// MARK: - DirectoryAction
 /// Represents all possible context actions available for a directory.
 enum DirectoryAction: String, CaseIterable, Identifiable {
     // Navigation section

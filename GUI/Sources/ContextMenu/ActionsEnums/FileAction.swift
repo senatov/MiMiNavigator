@@ -7,6 +7,7 @@
 
 import Foundation
 
+// MARK: - FileAction
 /// Represents context actions available for a regular file.
 /// Actions are ordered to match Finder's context menu layout.
 enum FileAction: String, CaseIterable, Identifiable {

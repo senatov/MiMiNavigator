@@ -10,6 +10,7 @@ import AVKit
 import AppKit
 import SwiftUI
 
+// MARK: - MediaInfoPanelWindowDelegate
 final class MediaInfoPanelWindowDelegate: NSObject, NSWindowDelegate {
     @MainActor static let shared = MediaInfoPanelWindowDelegate()
 

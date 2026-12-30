@@ -9,6 +9,7 @@
 import AppKit
 import SwiftUI
 
+// MARK: - ConvertMediaWindowDelegate
 final class ConvertMediaWindowDelegate: NSObject, NSWindowDelegate {
     @MainActor static let shared = ConvertMediaWindowDelegate()
 

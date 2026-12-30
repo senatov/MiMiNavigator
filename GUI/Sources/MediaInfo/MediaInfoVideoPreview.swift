@@ -10,6 +10,7 @@ import AVKit
 import AppKit
 import SwiftUI
 
+// MARK: - MediaInfoVideoPreview
 @MainActor
 struct MediaInfoVideoPreview: NSViewRepresentable {
     @ObservedObject var controller: MediaInfoPanel

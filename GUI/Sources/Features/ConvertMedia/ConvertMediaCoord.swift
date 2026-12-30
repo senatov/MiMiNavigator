@@ -10,6 +10,7 @@ import AppKit
 import FileModelKit
 import SwiftUI
 
+// MARK: - ConvertMediaCoord
 @MainActor
 @Observable
 final class ConvertMediaCoord {
