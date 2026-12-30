@@ -8,6 +8,8 @@
 import CoreServices
 import FileModelKit
 import XCTest
+import Citadel
+import NIO
 
 @testable import MiMiNavigator
 
@@ -179,6 +181,29 @@ final class MiMiNavigatorTests: XCTestCase {
         )
         XCTAssertEqual(oversized.width, 36, accuracy: 0.01)
         XCTAssertEqual(oversized.height, 36, accuracy: 0.01)
+    }
+
+    func testSFTPStatVParsesRawAndWrappedPayloads() throws {
+        let fields: [UInt64] = [4096, 4096, 1_000_000, 500_000, 400_000, 100_000, 90_000, 80_000, 42, 1, 255]
+        var raw = ByteBufferAllocator().buffer(capacity: 128)
+        for field in fields { raw.writeInteger(field) }
+        let stats = try SFTPStatVFS(buffer: raw)
+        XCTAssertEqual(stats.blockSize, 4096)
+        XCTAssertEqual(stats.fragmentSize, 4096)
+        XCTAssertEqual(stats.blocksAvailable, 400_000)
+        XCTAssertEqual(stats.freeBytes, 400_000 * 4096)
+        XCTAssertEqual(stats.totalBytes, 1_000_000 * 4096)
+        var wrapped = ByteBufferAllocator().buffer(capacity: 128)
+        var payload = ByteBufferAllocator().buffer(capacity: 128)
+        for field in fields { payload.writeInteger(field) }
+        wrapped.writeInteger(UInt32(payload.readableBytes))
+        wrapped.writeBuffer(&payload)
+        let wrappedStats = try SFTPStatVFS(buffer: wrapped)
+        XCTAssertEqual(wrappedStats.freeBytes, stats.freeBytes)
+        XCTAssertEqual(wrappedStats.totalBytes, stats.totalBytes)
+        var short = ByteBufferAllocator().buffer(capacity: 16)
+        short.writeInteger(UInt64(1))
+        XCTAssertThrowsError(try SFTPStatVFS(buffer: short))
     }
 
     func testSearchMatcherIgnoresCaseAndWhitespace() {

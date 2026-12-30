@@ -74,6 +74,10 @@ extension AppState {
     // MARK: - Refresh Disk Space
     func refreshDiskSpace(for panel: FavPanelSide) async {
         let refreshedURL = self[panel: panel].currentDirectory
+        if Self.isRemotePath(refreshedURL) {
+            await refreshRemoteDiskSpace(for: panel, url: refreshedURL)
+            return
+        }
         let status = await Task.detached(priority: .utility) {
             VolumeStatusInfo.panelStatus(for: refreshedURL)
         }.value
@@ -82,6 +86,27 @@ extension AppState {
             return
         }
         self[panel: panel].diskSpaceStatus = status
+    }
+
+    // MARK: - Refresh Remote Disk Space
+    /// Provider-based remote panels (SFTP & co) have no local volume to stat;
+    /// ask the connection's provider (SFTP uses statvfs@openssh.com).
+    private func refreshRemoteDiskSpace(for panel: FavPanelSide, url: URL) async {
+        guard let connection = RemoteConnectionManager.shared.connection(for: url) else {
+            self[panel: panel].diskSpaceStatus = nil
+            return
+        }
+        let space = await connection.provider.fetchDiskSpace()
+        guard self[panel: panel].currentDirectory == url else {
+            log.debug("[REFRESH] stale remote disk space skipped panel=\(panel) path='\(url.absoluteString)'")
+            return
+        }
+        self[panel: panel].diskSpaceStatus = space.map {
+            VolumeStatusInfo.remoteCapacity(freeBytes: $0.freeBytes, totalBytes: $0.totalBytes)
+        }
+        if space == nil {
+            log.debug("[REFRESH] remote disk space unavailable panel=\(panel) host='\(url.host ?? "")'")
+        }
     }
 
     /// Backward-compatible wrapper.

@@ -25,6 +25,17 @@ enum VolumeStatusInfo {
         return Capacity(label: "\(formatBytes(free)) free", systemImage: "internaldrive")
     }
 
+    // MARK: - Remote Capacity
+    /// Status label for provider-based remote panels (SFTP statvfs and similar).
+    static func remoteCapacity(freeBytes: Int64, totalBytes: Int64?) -> Capacity {
+        let freeText = "\(formatBytes(freeBytes)) free"
+        let label = totalBytes.map { "\(freeText) / \(formatBytes($0))" } ?? freeText
+        let usedFraction = totalBytes.flatMap { total in
+            total > 0 ? 1 - min(1, Double(freeBytes) / Double(total)) : nil
+        }
+        return Capacity(label: label, systemImage: "network", usedFraction: usedFraction)
+    }
+
     // MARK: - Capacity Info
     static func capacity(for url: URL) -> Capacity? {
         guard !AppState.isAppManagedNetworkMountPath(url) else { return nil }

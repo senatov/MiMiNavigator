@@ -9,6 +9,14 @@ import FileModelKit
 import Foundation
 
 
+// MARK: - Remote Disk Space
+
+/// Free/total bytes on the remote filesystem, when the protocol can report them.
+struct RemoteDiskSpace: Sendable {
+    let freeBytes: Int64
+    let totalBytes: Int64?
+}
+
 // MARK: - RemoteFileProvider
 
 protocol RemoteFileProvider: AnyObject, Sendable {
@@ -26,11 +34,20 @@ protocol RemoteFileProvider: AnyObject, Sendable {
     @concurrent func createDirectory(at remotePath: String) async throws
     @concurrent func deleteItem(at remotePath: String, recursive: Bool) async throws
     @concurrent func disconnect() async
+    /// Free disk space on the remote filesystem. Nil when the protocol cannot report it.
+    @concurrent func fetchDiskSpace() async -> RemoteDiskSpace?
 }
 
 // MARK: - Search Listing Default
 extension RemoteFileProvider {
     @concurrent func searchEntries(_ path: String) async throws -> [RemoteSearchEntry] {
         try await listDirectory(path).map { RemoteSearchEntry(item: $0, accessed: nil) }
+    }
+
+    // MARK: - Disk Space Default
+
+    /// Protocols without a standard free-space query (FTP, WebDAV, S3) report nil.
+    @concurrent func fetchDiskSpace() async -> RemoteDiskSpace? {
+        nil
     }
 }
