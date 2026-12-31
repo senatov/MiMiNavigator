@@ -17,9 +17,8 @@ struct LocalCommands: View {
                 _ = state.tabManager(for: panel).addTab(url: first.urlValue.resolvingSymlinksInPath(), activate: false)
             }.disabled(!state.tabManager(for: panel).canAddTab)
         }
-        ForEach([false, true], id: \.self) { move in
-            TransferMenu(files: files, panel: panel, location: location, folders: folders, move: move)
-        }
+        TransferMenu(files: files, panel: panel, location: location, folders: folders, move: false)
+        TransferMenu(files: files, panel: panel, location: location, folders: folders, move: true)
         if FileShelf.shared.urls.isEmpty {
             Button(contextTitle: "Add to Shelf", systemImage: "tray.and.arrow.down") { FileShelf.shared.add(urls) }
         } else {
@@ -78,7 +77,9 @@ struct TransferMenu: View {
                 }
             }
             let recent = UserDefaults.standard.stringArray(forKey: "transfer.recent") ?? []
-            if !recent.isEmpty {
+            if recent.count == 1, let path = recent.first {
+                Button(path) { transfer(URL(fileURLWithPath: path)) }
+            } else if !recent.isEmpty {
                 Menu("Recent") {
                     ForEach(recent, id: \.self) { path in
                         Button(path) { transfer(URL(fileURLWithPath: path)) }

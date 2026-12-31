@@ -11,6 +11,8 @@ import SwiftUI
 
 extension FileContextMenu {
     // MARK: - Menu Content
+    // Sections follow one canonical order for every item type:
+    // Open, File Operations, Location, Share, Properties.
     @ViewBuilder
     var menuContent: some View {
         menuButton(.open)
@@ -18,20 +20,22 @@ extension FileContextMenu {
             menuButton(.browseContents)
         }
         OpenWithSubmenu(file: file, apps: resolvedApps)
+        menuButton(.openInNewTab)
         menuButton(.openOnOtherPanel)
         menuButton(.viewLister)
         archiveSourceIndicator
         mediaSection
         Divider()
-        moreFileOperationsMenu
+        fileOperationsSection
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
-            menuButton(.openInNewTab)
             menuButton(.revealInFinder)
             menuButton(.console)
         }
         PanelShareMenu(url: file.urlValue, linksOnly: compact, includeMediaProvider: CloudflareR2ShareService.isMedia(file.urlValue)) {
             performAction(.share)
         }
+        Divider()
+        menuButton(.attributes)
         if !compact { menuButton(.getInfo) }
     }
 

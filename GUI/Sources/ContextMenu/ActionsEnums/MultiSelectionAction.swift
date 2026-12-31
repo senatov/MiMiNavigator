@@ -36,7 +36,7 @@ enum MultiSelectionAction: String, CaseIterable, Identifiable {
         case .copyAsPathname: return "Copy as Pathname"
         case .attributes: return "Attributes…"
         case .compress: return "Compress"
-        case .share: return "Share..."
+        case .share: return "Share…"
         case .revealInFinder: return "Show in Finder"
         case .console: return "Open in Terminal"
         case .delete: return "Move to Trash"

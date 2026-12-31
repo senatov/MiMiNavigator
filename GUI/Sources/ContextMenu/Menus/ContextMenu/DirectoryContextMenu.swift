@@ -19,33 +19,41 @@ struct DirectoryContextMenu: View {
     let onAction: (DirectoryAction) -> Void
     @State private var userFavorites = UserFavoritesStore.shared
 
+    // MARK: - Body
+    // Same canonical sections as FileContextMenu:
+    // Open, File Operations, Location, Share, Properties.
     var body: some View {
         menuButton(.open)
         if file.urlValue.isFileURL && file.urlValue.pathExtension.lowercased() == "app" {
-            Menu(contextTitle: "Open With", systemImage: "arrow.up.right.square") {
-                Button(contextTitle: "Show Package Contents in Finder", systemImage: "shippingbox") {
-                    let url = file.urlValue.resolvingSymlinksInPath()
-                    let contents = url.appendingPathComponent("Contents", isDirectory: true)
-                    if FileManager.default.fileExists(atPath: contents.path) {
-                        NSWorkspace.shared.activateFileViewerSelecting([contents])
-                    } else if !NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path) {
-                        InAppNoticeCenter.shared.showError(title: "Cannot Show Package Contents", message: url.path)
-                    }
-                }
+            Button(contextTitle: "Show Package Contents", systemImage: "shippingbox") {
+                showPackageContents()
             }
         }
         menuButton(.openInNewTab)
         menuButton(.openOnOtherPanel)
         menuButton(.viewLister)
         Divider()
-        moreFolderOperationsMenu
+        operationButtons
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.openInFinder)
             menuButton(.openInTerminal)
         }
         favoritesToggleButton
         PanelShareMenu(url: file.urlValue, linksOnly: compact) { onAction(.share) }
+        Divider()
+        menuButton(.attributes)
         if !compact { menuButton(.getInfo) }
+    }
+
+    // MARK: - Package Contents
+    private func showPackageContents() {
+        let url = file.urlValue.resolvingSymlinksInPath()
+        let contents = url.appendingPathComponent("Contents", isDirectory: true)
+        if FileManager.default.fileExists(atPath: contents.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([contents])
+        } else if !NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path) {
+            InAppNoticeCenter.shared.showError(title: "Cannot Show Package Contents", message: url.path)
+        }
     }
 
     // MARK: - Add / Remove Favorites toggle
@@ -77,7 +85,7 @@ struct DirectoryContextMenu: View {
                 HStack {
                     Text(action.title)
                     Spacer()
-                    if let shortcut = shortcutHint(for: action) {
+                    if let shortcut = action.shortcutHint {
                         Text(shortcut)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -88,63 +96,19 @@ struct DirectoryContextMenu: View {
             }
             .labelStyle(.titleAndIcon)
         }
-        .disabled(isActionDisabled(action))
     }
 
-    private func shortcutHint(for action: DirectoryAction) -> String? {
-        if action == .rename {
-            return HotKeyStore.shared.shortcutString(for: .renameFile)
-        }
-        return action.shortcutHint
-    }
-
-    // MARK: - Action State
-
-    private func isActionDisabled(_ action: DirectoryAction) -> Bool {
-        switch action {
-            case .paste:
-                let disabled = !ClipboardManager.shared.hasContent
-                log.debug("[DirectoryContextMenu] paste availability dir='\(file.nameStr)' hasContent=\(!disabled)")
-                return disabled
-            default:
-                return false
-        }
-    }
-
+    // MARK: - File Operations Section
+    // Flat commands matching the file menu; no single-item submenus.
     @ViewBuilder
-    private var moreFolderOperationsMenu: some View {
-        Menu {
-            operationButtons(separated: true)
-        } label: {
-            ContextMenuLabel("Folder Operations", systemImage: "folder.fill.badge.gearshape")
-        }
-        .modifierKeyAlternate(.option) {
-            operationButtons(separated: false)
-        }
-        Menu(contextTitle: "More Actions", systemImage: "ellipsis.circle") {
-            additionalActions
-        }
-        .modifierKeyAlternate(.option) { additionalActions }
-    }
-
-    // MARK: - Additional Actions
-    @ViewBuilder
-    private var additionalActions: some View {
-        menuButton(.attributes)
-    }
-
-    // MARK: - Shared submenu and inline commands
-    @ViewBuilder
-    private func operationButtons(separated: Bool) -> some View {
+    private var operationButtons: some View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
         }
         menuButton(.duplicate)
-        if separated { Divider() }
         menuButton(.createLink)
         if !compact {
-            if separated { Divider() }
             menuButton(.delete)
         }
     }

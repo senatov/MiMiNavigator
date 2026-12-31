@@ -16,19 +16,22 @@ struct MultiSelectionContextMenu: View {
     var compact = false
     let onAction: (MultiSelectionAction) -> Void
 
+    // MARK: - Body
+    // Canonical sections: File Operations, Location, Share, Properties.
     var body: some View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
+            menuButton(.delete)
+            Divider()
         }
-        menuButton(.attributes)
-        if !compact { menuButton(.delete) }
-        if !compact { menuButton(.share) }
-        Divider()
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.revealInFinder)
             menuButton(.console)
         }
+        if !compact { menuButton(.share) }
+        Divider()
+        menuButton(.attributes)
     }
 
     // MARK: - Menu Button Builder

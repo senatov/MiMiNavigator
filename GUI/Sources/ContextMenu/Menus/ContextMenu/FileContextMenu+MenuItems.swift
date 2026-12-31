@@ -10,26 +10,17 @@ import SwiftUI
 // MARK: - Menu Items
 
 extension FileContextMenu {
-    // MARK: - File Operations Menu
+    // MARK: - File Operations Section
+    // Flat commands only; submenus are reserved for variable content.
     @ViewBuilder
-    var moreFileOperationsMenu: some View {
+    var fileOperationsSection: some View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
         }
         menuButton(.duplicate)
-        Menu(contextTitle: "More Actions", systemImage: "ellipsis.circle") {
-            additionalActions
-        }
-        .modifierKeyAlternate(.option) { additionalActions }
-        if !compact { menuButton(.delete) }
-    }
-
-    // MARK: - Additional Actions
-    @ViewBuilder
-    private var additionalActions: some View {
         menuButton(.createLink)
-        menuButton(.attributes)
+        if !compact { menuButton(.delete) }
     }
 
     @ViewBuilder
@@ -54,6 +45,5 @@ extension FileContextMenu {
         } label: {
             menuLabel(for: action)
         }
-        .disabled(isActionDisabled(action))
     }
 }

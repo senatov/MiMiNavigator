@@ -85,7 +85,7 @@ final class ContextMenuIconTests: XCTestCase {
             TabContextMenu(tab: TabItem(url: URL(fileURLWithPath: "/tmp")), isOnlyTab: false, tabCount: 2,
                 onClose: {}, onCloseOthers: {}, onCloseToRight: {}, onDuplicate: { duplicated = true })
             MultiSelectionContextMenu(markedCount: 2, panelSide: .left) { _ in }
-            FileContextMenu(file: CustomFile(path: #filePath), panelSide: .left) { _ in }.moreFileOperationsMenu
+            FileContextMenu(file: CustomFile(path: #filePath), panelSide: .left) { _ in }.fileOperationsSection
             Menu(contextTitle: "Selection", systemImage: "checklist") {
                 Button(contextTitle: "Select by Mask…", systemImage: "text.magnifyingglass") {}
             }
@@ -99,16 +99,13 @@ final class ContextMenuIconTests: XCTestCase {
         let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: 40, y: 30), modifierFlags: [],
             timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         let menu = try XCTUnwrap(host.hitTest(event.locationInWindow)?.menu(for: event) ?? host.menu(for: event))
-        for title in ["Close Tab", "Duplicate Tab", "Open Location", "More Actions", "Selection"] {
+        for title in ["Close Tab", "Duplicate Tab", "Open Location", "Attributes…", "Selection"] {
             XCTAssertEqual(menu.item(withTitle: title)?.image?.isTemplate, false, title)
         }
         let selection = try XCTUnwrap(menu.item(withTitle: "Selection")?.submenu)
         XCTAssertEqual(selection.item(at: 0)?.image?.isTemplate, false)
-        let operations = try XCTUnwrap(menu.item(withTitle: "More Actions")?.submenu)
-        let alternates = menu.items.filter { $0.isAlternate && $0.keyEquivalentModifierMask == .option }
-        XCTAssertEqual(alternates.map(\.title), operations.items.filter { !$0.isSeparatorItem }.map(\.title))
-        for item in operations.items where !item.isSeparatorItem {
-            XCTAssertEqual(item.image?.isTemplate, false, item.title)
+        for title in ["Cut", "Copy", "Duplicate", "Make Alias", "Move to Trash"] {
+            XCTAssertEqual(menu.item(withTitle: title)?.image?.isTemplate, false, title)
         }
         menu.performActionForItem(at: try XCTUnwrap(menu.items.firstIndex { $0.title == "Duplicate Tab" }))
         XCTAssertTrue(duplicated)

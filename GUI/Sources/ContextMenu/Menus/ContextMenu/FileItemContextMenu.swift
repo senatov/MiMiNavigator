@@ -63,6 +63,8 @@ struct FileMenuContent: View {
     }
 
     // MARK: - Body
+    // The type-specific menu comes first so every menu starts with Open,
+    // matching Finder's frequency-based ordering; tool commands follow below.
     var body: some View {
         let localSelection = location.local && !file.isParentEntry && !files.isEmpty
             && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
@@ -73,10 +75,6 @@ struct FileMenuContent: View {
         }
         if files.count > 1 {
             Text("\(files.count) items selected")
-            Divider()
-        }
-        if !compact && !file.isParentEntry {
-            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders)
             Divider()
         }
         if files.count > 1 {
@@ -99,6 +97,10 @@ struct FileMenuContent: View {
                 log.debug("[ContextMenu] file action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }
+        }
+        if !compact && !file.isParentEntry {
+            Divider()
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders)
         }
         if compact {
             Divider()
