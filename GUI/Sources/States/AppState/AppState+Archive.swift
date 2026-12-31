@@ -38,16 +38,26 @@ extension AppState {
         }
 
         do {
-            let tempDir = try await ArchiveManager.shared.openArchive(
-                at: archiveURL, password: password,
-                onProgress: onProgress, processHandle: handle
-            )
+            guard let opening = try await ArchiveMismatchResolver.openArchive(
+                at: archiveURL,
+                password: password,
+                onProgress: onProgress,
+                processHandle: handle
+            ) else {
+                await MainActor.run {
+                    progressPanel.finish(success: false, message: "❌ \(L10n.ArchiveMismatch.progress)")
+                }
+                return
+            }
+            let tempDir = opening.directory
+            let openedArchiveURL = opening.archiveURL
+            if openedArchiveURL != archiveURL { await FileTools.refresh(self) }
             await MainActor.run {
                 progressPanel.finish(success: true)
             }
-            applyArchiveOpenState(tempDir: tempDir, archiveURL: archiveURL, for: panel)
+            applyArchiveOpenState(tempDir: tempDir, archiveURL: openedArchiveURL, for: panel)
             await activateArchiveDirectory(tempDir, for: panel)
-            log.info("[AppState] Successfully entered archive: \(archiveURL.lastPathComponent)")
+            log.info("[AppState] Successfully entered archive: \(openedArchiveURL.lastPathComponent)")
         } catch {
             await MainActor.run {
                 if progressPanel.isCancelled {
@@ -157,6 +167,10 @@ extension AppState {
     // MARK: - Archive Error Alert
     @MainActor
     func showArchiveErrorAlert(archiveName: String, archiveURL: URL, error: Error, panel: FavPanelSide) async {
+        if ArchiveMismatchResolver.isMismatch(error) {
+            await enterArchive(at: archiveURL, on: panel)
+            return
+        }
         let desc = error.localizedDescription
         let isEncrypted = desc.lowercased().contains("password") || desc.lowercased().contains("encrypted")
         if isEncrypted {

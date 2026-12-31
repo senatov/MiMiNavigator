@@ -42,14 +42,7 @@ actor ArchiveManager {
     }
 
     private func resetTempDirectory(_ tempDirectory: URL) throws {
-        if fm.fileExists(atPath: tempDirectory.path) {
-            try fm.removeItem(at: tempDirectory)
-        }
-        try fm.createDirectory(
-            at: tempDirectory,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
+        try ArchiveFileManager.resetDirectory(at: tempDirectory)
     }
 
     // MARK: - Password Support
@@ -147,10 +140,7 @@ actor ArchiveManager {
 
     // MARK: - Open Helpers
     private func detectFormat(for archiveURL: URL) throws -> ArchiveFormat {
-        guard let format = ArchiveFormatDetector.detect(url: archiveURL) else {
-            throw ArchiveManagerError.unsupportedFormat(archiveURL.pathExtension)
-        }
-        return format
+        try ArchiveFormatDetector.detectVerified(url: archiveURL)
     }
 
     // MARK: - Unpack
@@ -159,7 +149,7 @@ actor ArchiveManager {
         let format = try detectFormat(for: url)
         let stage = target.appendingPathComponent(".mimi-" + UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: stage) }
+        defer { try? ArchiveFileManager.removeItem(at: stage) }
         try await extractWithPasswordFlow(archiveURL: url, format: format, to: stage, explicitPassword: nil, onProgress: onProgress, processHandle: processHandle)
         let children = try fm.contentsOfDirectory(at: stage, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         let roots = children.filter { !["__MACOSX", ".DS_Store"].contains($0.lastPathComponent) }
@@ -187,6 +177,7 @@ actor ArchiveManager {
         processHandle: ActiveArchiveProcess? = nil
     ) async throws -> URL {
         log.debug("[ArchiveManager] openArchive: \(archiveURL.lastPathComponent) hasPassword=\(password != nil) pwdLen=\(password?.count ?? 0)")
+        let format = try detectFormat(for: archiveURL)
         switch await sessionStore.reserveOpen(at: archiveURL) {
             case .existing(let tempDirectory):
                 return tempDirectory
@@ -197,7 +188,6 @@ actor ArchiveManager {
         }
         var tempDirectory: URL?
         do {
-            let format = try detectFormat(for: archiveURL)
             let tempDir = try await sessionStore.makeTempDirectory()
             tempDirectory = tempDir
             try await extractWithPasswordFlow(

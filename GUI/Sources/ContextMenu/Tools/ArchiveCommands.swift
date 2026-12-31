@@ -67,15 +67,38 @@ struct ArchiveCommands: View {
                 let name = urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) archives"
                 progress.show(archiveName: name, destinationPath: target.path, cancelHandler: { handle.terminate() })
             }
+            var recoveryCancelled = false
             do {
                 for url in urls {
                     if show && progress.isCancelled { break }
                     let callback: ArchiveExtractor.ProgressLine = { line in
                         Task { @MainActor in progress.appendLog(line) }
                     }
-                    try await ArchiveManager.shared.unpack(url, into: target, mode: mode, onProgress: show ? callback : nil, processHandle: handle)
+                    do {
+                        try await ArchiveManager.shared.unpack(url, into: target, mode: mode, onProgress: show ? callback : nil, processHandle: handle)
+                    } catch {
+                        guard ArchiveMismatchResolver.isMismatch(error) else { throw error }
+                        guard let renamedURL = await ArchiveMismatchResolver.renamedURL(for: error) else {
+                            recoveryCancelled = true
+                            break
+                        }
+                        try await ArchiveManager.shared.unpack(renamedURL, into: target, mode: mode, onProgress: show ? callback : nil, processHandle: handle)
+                    }
                 }
-                if show { progress.finish(success: !progress.isCancelled) }
+                if recoveryCancelled {
+                    log.warning("[Archive] extraction recovery cancelled")
+                    if show {
+                        progress.finish(success: false, message: "❌ \(L10n.ArchiveMismatch.cancelled)")
+                    } else {
+                        ErrorAlertService.show(
+                            title: L10n.ArchiveMismatch.title,
+                            message: L10n.ArchiveMismatch.cancelled,
+                            style: .warning
+                        )
+                    }
+                } else if show {
+                    progress.finish(success: !progress.isCancelled)
+                }
             } catch {
                 let cancelled = show && progress.isCancelled
                 if show { progress.finish(success: false, message: cancelled ? "Cancelled" : error.localizedDescription) }

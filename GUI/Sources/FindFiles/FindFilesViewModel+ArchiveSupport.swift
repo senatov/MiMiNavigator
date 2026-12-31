@@ -38,6 +38,18 @@ extension FindFilesViewModel {
         passwordContinuation = nil
     }
 
+    // MARK: - Archive Path Recovery
+    func remapArchiveResults(from oldURL: URL, to newURL: URL) {
+        guard oldURL != newURL, results.contains(where: { $0.archivePath == oldURL.path }) else { return }
+        results = results.map { result in
+            result.archivePath == oldURL.path ? result.updatingArchiveURL(newURL) : result
+        }
+        selectedResult = nil
+        selectedResultIDs = []
+        saveResults()
+        log.info("[FindFiles] remapped archive results: \(oldURL.lastPathComponent) -> \(newURL.lastPathComponent)")
+    }
+
     // MARK: - Result Persistence
     func saveResults() {
         guard !results.isEmpty else { return }

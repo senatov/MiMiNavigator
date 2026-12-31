@@ -18,7 +18,7 @@ struct FindFilesPanelContent {
 @MainActor
 final class FindFilesResultCoordinator {
     // MARK: - Navigate
-    func navigate(to result: FindFilesResult, appState: AppState) async {
+    func navigate(to result: FindFilesResult, appState: AppState, viewModel: FindFilesViewModel) async {
         let panel = appState.focusedPanel
         if !result.fileURL.isFileURL {
             let destination = result.isInsideArchive ? URL(string: result.archivePath ?? "") ?? result.fileURL : result.fileURL
@@ -32,9 +32,15 @@ final class FindFilesResultCoordinator {
         }
         let archiveURL = URL(fileURLWithPath: archivePath)
         do {
-            let tempDirectory = try await FindFilesArchiveExtractor.extract(archiveURL)
+            let opening = try await FindFilesArchiveExtractor.extract(archiveURL)
+            let tempDirectory = opening.directory
+            let openedArchiveURL = opening.archiveURL
+            if openedArchiveURL != archiveURL {
+                viewModel.remapArchiveResults(from: archiveURL, to: openedArchiveURL)
+                await FileTools.refresh(appState)
+            }
             var archiveState = appState.archiveState(for: panel)
-            archiveState.enterArchive(archiveURL: archiveURL, tempDir: tempDirectory)
+            archiveState.enterArchive(archiveURL: openedArchiveURL, tempDir: tempDirectory)
             appState.setArchiveState(archiveState, for: panel)
             let targetURL = tempDirectory.appendingPathComponent(Self.internalPath(for: result, archivePath: archivePath))
             await navigate(to: targetURL.deletingLastPathComponent().path, selecting: targetURL.lastPathComponent, panel: panel, appState: appState)
@@ -45,38 +51,42 @@ final class FindFilesResultCoordinator {
     }
 
     // MARK: - Build Panel Content
-    func buildPanelContent(from results: [FindFilesResult]) async -> FindFilesPanelContent {
+    func buildPanelContent(from results: [FindFilesResult], appState: AppState, viewModel: FindFilesViewModel) async -> FindFilesPanelContent {
         var files: [CustomFile] = []
         var openedArchives: Set<String> = []
-        var extractedDirectories: [String: URL] = [:]
+        var extractedDirectories: [String: (directory: URL, archiveURL: URL)] = [:]
         for result in results {
             guard result.isInsideArchive, let archivePath = result.archivePath else {
                 files.append(CustomFile(name: result.fileName, path: result.filePath))
                 continue
             }
             let archiveURL = URL(fileURLWithPath: archivePath)
-            let tempDirectory: URL
+            let opening: (directory: URL, archiveURL: URL)
             if let existing = extractedDirectories[archivePath] {
-                tempDirectory = existing
+                opening = existing
             } else {
                 do {
-                    tempDirectory = try await FindFilesArchiveExtractor.extract(archiveURL)
-                    extractedDirectories[archivePath] = tempDirectory
-                    openedArchives.insert(archivePath)
+                    opening = try await FindFilesArchiveExtractor.extract(archiveURL)
+                    extractedDirectories[archivePath] = opening
+                    if opening.archiveURL != archiveURL {
+                        viewModel.remapArchiveResults(from: archiveURL, to: opening.archiveURL)
+                        await FileTools.refresh(appState)
+                    }
                 } catch {
                     log.error("[FindFiles] panel archive extraction failed: \(error.localizedDescription)")
                     appendUniqueFallback(name: result.fileName, archivePath: archivePath, to: &files)
                     continue
                 }
             }
+            openedArchives.insert(opening.archiveURL.path)
             let internalPath = Self.internalPath(for: result, archivePath: archivePath)
-            let extractedURL = tempDirectory.appendingPathComponent(internalPath)
+            let extractedURL = opening.directory.appendingPathComponent(internalPath)
             guard FileManager.default.fileExists(atPath: extractedURL.path) else {
                 log.warning("[FindFiles] extracted result missing: \(extractedURL.path)")
                 appendUniqueFallback(name: result.fileName, archivePath: archivePath, to: &files)
                 continue
             }
-            files.append(CustomFile(extractedPath: extractedURL.path, archiveSourcePath: archivePath, archiveInternalPath: internalPath))
+            files.append(CustomFile(extractedPath: extractedURL.path, archiveSourcePath: opening.archiveURL.path, archiveInternalPath: internalPath))
         }
         return FindFilesPanelContent(files: files, openedArchives: openedArchives)
     }

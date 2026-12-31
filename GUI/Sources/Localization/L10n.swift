@@ -214,6 +214,21 @@ enum L10n {
         }
     }
 
+    // MARK: - Archive Extension Mismatch
+    enum ArchiveMismatch {
+        static let title = String(localized: "Archive Extension Mismatch", comment: "Archive extension mismatch alert title")
+        static let renameAndRetry = String(localized: "Rename and Retry", comment: "Confirm button for correcting an archive extension")
+        static let progress = String(localized: "Archive extension mismatch", comment: "Archive progress message for an extension mismatch")
+        static let cancelled = String(localized: "Archive extension was not corrected. Extraction cancelled.", comment: "Message shown when archive extension recovery is declined")
+        static let renameFailedTitle = String(localized: "Could Not Rename Archive", comment: "Archive extension correction failure title")
+        static func message(archiveName: String, expected: String, detected: String, suggestedName: String) -> String {
+            String(localized: "\"\(archiveName)\" contains \(detected), but its extension indicates \(expected).\n\nRename it to \"\(suggestedName)\" and try again?", comment: "Archive extension mismatch confirmation message")
+        }
+        static func renameFailed(_ message: String) -> String {
+            String(localized: "The archive extension could not be corrected.\n\n\(message)", comment: "Archive extension correction failure message")
+        }
+    }
+
     // MARK: - Connect to Server
     enum ConnectToServer {
         static let unsavedChangesTitle = String(localized: "Unsaved Changes", comment: "Connect to Server: unsaved-changes alert title")

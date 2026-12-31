@@ -11,7 +11,7 @@ import Foundation
 extension FindFilesViewModel {
     func goToFile(result: FindFilesResult, appState: AppState) {
         Task { @MainActor in
-            await FindFilesResultCoordinator().navigate(to: result, appState: appState)
+            await FindFilesResultCoordinator().navigate(to: result, appState: appState, viewModel: self)
         }
     }
 
@@ -53,7 +53,7 @@ extension FindFilesViewModel {
         let panel = appState.focusedPanel
         let capturedResults = results
         Task { @MainActor in
-            let content = await FindFilesResultCoordinator().buildPanelContent(from: capturedResults)
+            let content = await FindFilesResultCoordinator().buildPanelContent(from: capturedResults, appState: appState, viewModel: self)
             appState.searchResultArchives[panel] = content.openedArchives
             appState.showSearchResults(content.files, virtualPath: "\u{1F50D} Search Results", on: panel)
             log.info("[FindFiles] showInPanel: \(content.files.count) files (\(content.openedArchives.count) archives)")

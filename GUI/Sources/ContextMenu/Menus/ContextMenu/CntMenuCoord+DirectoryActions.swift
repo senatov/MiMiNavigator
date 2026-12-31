@@ -194,16 +194,19 @@ extension CntMenuCoord {
             guard mgr.canAddTab else { return }
             Task { @MainActor in
                 do {
-                    let tempDir = try await ArchiveManager.shared.openArchive(at: file.urlValue)
-                    guard let newTab = mgr.addTab(url: tempDir, archiveURL: file.urlValue) else {
-                        try await ArchiveManager.shared.closeArchive(at: file.urlValue, repackIfDirty: true)
+                    guard let opening = try await ArchiveMismatchResolver.openArchive(at: file.urlValue) else { return }
+                    let tempDir = opening.directory
+                    let openedArchiveURL = opening.archiveURL
+                    if openedArchiveURL != file.urlValue { await FileTools.refresh(appState) }
+                    guard let newTab = mgr.addTab(url: tempDir, archiveURL: openedArchiveURL) else {
+                        try await ArchiveManager.shared.closeArchive(at: openedArchiveURL, repackIfDirty: true)
                         return
                     }
                     log.info("[OpenInNewTab] archive tab added: '\(newTab.displayName)' panel=\(panel)")
 
                     // Set archive navigation state
                     var archState = appState.archiveState(for: panel)
-                    archState.enterArchive(archiveURL: file.urlValue, tempDir: tempDir)
+                    archState.enterArchive(archiveURL: openedArchiveURL, tempDir: tempDir)
                     appState.setArchiveState(archState, for: panel)
 
                     await navigate(panel: panel, to: tempDir.path, appState: appState)
