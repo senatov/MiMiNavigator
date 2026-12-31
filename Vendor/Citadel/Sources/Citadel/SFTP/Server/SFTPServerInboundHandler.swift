@@ -583,7 +583,7 @@ final class SFTPServerInboundHandler: ChannelInboundHandler {
         case .extended(let command):
             // Extended requests (e.g. statvfs@openssh.com) are not implemented
             // by this server; answer with SSH_FX_OP_UNSUPPORTED.
-            context.channel.writeAndFlush(
+            _ = context.channel.writeAndFlush(
                 SFTPMessage.status(
                     SFTPMessage.Status(
                         requestId: command.requestId,
