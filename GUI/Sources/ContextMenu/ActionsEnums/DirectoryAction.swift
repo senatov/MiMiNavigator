@@ -26,6 +26,7 @@ enum DirectoryAction: String, CaseIterable, Identifiable {
     case duplicate
     case rename
     case getInfo
+    case attributes
     
     // Operations section
     case compress
@@ -67,6 +68,7 @@ enum DirectoryAction: String, CaseIterable, Identifiable {
         case .duplicate: return "Duplicate"
         case .rename: return "Rename"
         case .getInfo: return "Get Info"
+        case .attributes: return "Attributes…"
         case .compress: return "Compress"
         case .pack: return "Pack..."
         case .createLink: return "Make Alias"
@@ -97,6 +99,7 @@ enum DirectoryAction: String, CaseIterable, Identifiable {
         case .duplicate: return "plus.square.on.square"
         case .rename: return "pencil"
         case .getInfo: return "info.circle"
+        case .attributes: return "slider.horizontal.3"
         case .compress: return "archivebox"
         case .pack: return "doc.zipper"
         case .createLink: return "link"
@@ -141,7 +144,7 @@ enum DirectoryAction: String, CaseIterable, Identifiable {
     /// Whether this action opens a dialog for input
     var opensDialog: Bool {
         switch self {
-        case .pack, .createLink: return true
+        case .pack, .createLink, .attributes: return true
         default: return false
         }
     }

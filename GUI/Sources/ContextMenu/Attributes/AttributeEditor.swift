@@ -206,7 +206,72 @@ struct AttributeEditor: View {
 }
 
 // MARK: - Date and time including seconds
-private struct AttributeDatePicker: NSViewRepresentable {
+private struct AttributeDatePicker: View {
+    @Binding var date: Date
+    let label: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            AttributeDateTextField(date: $date, label: label)
+                .frame(width: 150, height: 20)
+            AttributeNativeDatePicker(date: $date, label: label)
+                .fixedSize()
+        }
+    }
+}
+
+// MARK: - Copyable date text
+private struct AttributeDateTextField: NSViewRepresentable {
+    @Binding var date: Date
+    let label: String
+
+    // MARK: - Coordinator
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var date: Binding<Date>
+        init(_ value: Binding<Date>) { date = value }
+        @MainActor func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField,
+                  let value = AttributeDateFormat.date(from: field.stringValue) else { return }
+            date.wrappedValue = value
+        }
+        @MainActor func controlTextDidEndEditing(_ notification: Notification) {
+            guard let field = notification.object as? NSTextField else { return }
+            if let value = AttributeDateFormat.date(from: field.stringValue) { date.wrappedValue = value }
+            field.stringValue = AttributeDateFormat.string(from: date.wrappedValue)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator($date) }
+
+    // MARK: - Create native text field
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(string: AttributeDateFormat.string(from: date))
+        field.delegate = context.coordinator
+        field.isEditable = true
+        field.isSelectable = true
+        field.isBordered = true
+        field.isBezeled = true
+        field.drawsBackground = true
+        field.usesSingleLineMode = true
+        field.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        field.setAccessibilityLabel("\(label) editable text")
+        field.setAccessibilityHelp("Date format: \(AttributeDateFormat.pattern). Copy and paste are supported.")
+        field.toolTip = AttributeDateFormat.pattern
+        return field
+    }
+
+    // MARK: - Sync text
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.date = $date
+        field.isEnabled = context.environment.isEnabled
+        guard field.currentEditor() == nil else { return }
+        let formatted = AttributeDateFormat.string(from: date)
+        if field.stringValue != formatted { field.stringValue = formatted }
+    }
+}
+
+// MARK: - Native date picker
+private struct AttributeNativeDatePicker: NSViewRepresentable {
     @Binding var date: Date
     let label: String
 
@@ -224,6 +289,7 @@ private struct AttributeDatePicker: NSViewRepresentable {
         let picker = NSDatePicker()
         picker.datePickerStyle = .textFieldAndStepper
         picker.datePickerElements = [.yearMonthDay, .hourMinuteSecond]
+        picker.controlSize = .small
         picker.target = context.coordinator
         picker.action = #selector(Coordinator.changed)
         picker.setAccessibilityLabel(label)

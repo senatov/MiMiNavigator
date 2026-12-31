@@ -121,6 +121,16 @@ struct DirectoryContextMenu: View {
         .modifierKeyAlternate(.option) {
             operationButtons(separated: false)
         }
+        Menu(contextTitle: "More Actions", systemImage: "ellipsis.circle") {
+            additionalActions
+        }
+        .modifierKeyAlternate(.option) { additionalActions }
+    }
+
+    // MARK: - Additional Actions
+    @ViewBuilder
+    private var additionalActions: some View {
+        menuButton(.attributes)
     }
 
     // MARK: - Shared submenu and inline commands
