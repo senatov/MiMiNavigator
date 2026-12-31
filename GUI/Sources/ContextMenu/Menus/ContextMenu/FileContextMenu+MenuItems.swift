@@ -11,15 +11,18 @@ import SwiftUI
 
 extension FileContextMenu {
     // MARK: - File Operations Section
-    // Flat commands only; submenus are reserved for variable content.
+    // Flat clipboard and destructive commands. Transfer and creation commands
+    // live in ItemOperationsMenu; the fallbacks apply when it is absent.
     @ViewBuilder
     var fileOperationsSection: some View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
         }
-        menuButton(.duplicate)
-        menuButton(.createLink)
+        if operationsContext == nil {
+            menuButton(.duplicate)
+            menuButton(.createLink)
+        }
         if !compact { menuButton(.delete) }
     }
 

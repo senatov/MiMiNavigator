@@ -16,6 +16,7 @@ struct DirectoryContextMenu: View {
     let file: CustomFile
     let panelSide: FavPanelSide
     var compact = false
+    var operationsContext: ItemOperationsContext? = nil
     let onAction: (DirectoryAction) -> Void
     @State private var userFavorites = UserFavoritesStore.shared
 
@@ -30,9 +31,12 @@ struct DirectoryContextMenu: View {
             }
         }
         menuButton(.openInNewTab)
-        menuButton(.openOnOtherPanel)
+        if operationsContext == nil { menuButton(.openOnOtherPanel) }
         menuButton(.viewLister)
         Divider()
+        if let context = operationsContext {
+            itemOperationsMenu(for: context)
+        }
         operationButtons
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.openInFinder)
@@ -43,6 +47,23 @@ struct DirectoryContextMenu: View {
         Divider()
         menuButton(.attributes)
         if !compact { menuButton(.getInfo) }
+    }
+
+    // MARK: - Item Operations Menu
+    private func itemOperationsMenu(for context: ItemOperationsContext) -> ItemOperationsMenu {
+        let aliasAction: (@MainActor () -> Void)?
+        if context.kind == .link {
+            aliasAction = nil
+        } else {
+            aliasAction = { onAction(.createLink) }
+        }
+        return ItemOperationsMenu(
+            context: context,
+            panel: panelSide,
+            openOtherPanel: { onAction(.openOnOtherPanel) },
+            duplicate: { onAction(.duplicate) },
+            makeAlias: aliasAction
+        )
     }
 
     // MARK: - Package Contents
@@ -99,15 +120,18 @@ struct DirectoryContextMenu: View {
     }
 
     // MARK: - File Operations Section
-    // Flat commands matching the file menu; no single-item submenus.
+    // Flat clipboard and destructive commands; transfer and creation commands
+    // live in ItemOperationsMenu, with fallbacks when it is absent.
     @ViewBuilder
     private var operationButtons: some View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
         }
-        menuButton(.duplicate)
-        menuButton(.createLink)
+        if operationsContext == nil {
+            menuButton(.duplicate)
+            menuButton(.createLink)
+        }
         if !compact {
             menuButton(.delete)
         }

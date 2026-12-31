@@ -21,11 +21,14 @@ extension FileContextMenu {
         }
         OpenWithSubmenu(file: file, apps: resolvedApps)
         menuButton(.openInNewTab)
-        menuButton(.openOnOtherPanel)
+        if operationsContext == nil { menuButton(.openOnOtherPanel) }
         menuButton(.viewLister)
         archiveSourceIndicator
         mediaSection
         Divider()
+        if let context = operationsContext {
+            itemOperationsMenu(for: context)
+        }
         fileOperationsSection
         Menu(contextTitle: "Open Location", systemImage: "mappin.and.ellipse") {
             menuButton(.revealInFinder)
@@ -37,6 +40,23 @@ extension FileContextMenu {
         Divider()
         menuButton(.attributes)
         if !compact { menuButton(.getInfo) }
+    }
+
+    // MARK: - Item Operations Menu
+    private func itemOperationsMenu(for context: ItemOperationsContext) -> ItemOperationsMenu {
+        let aliasAction: (@MainActor () -> Void)?
+        if context.kind == .link {
+            aliasAction = nil
+        } else {
+            aliasAction = { performAction(.createLink) }
+        }
+        return ItemOperationsMenu(
+            context: context,
+            panel: panelSide,
+            openOtherPanel: { performAction(.openOnOtherPanel) },
+            duplicate: { performAction(.duplicate) },
+            makeAlias: aliasAction
+        )
     }
 
     // MARK: - Media

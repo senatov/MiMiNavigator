@@ -69,6 +69,7 @@ struct FileMenuContent: View {
         let localSelection = location.local && !file.isParentEntry && !files.isEmpty
             && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
         let compact = quickBar && localSelection
+        let operationsContext = makeOperationsContext()
         if compact {
             QuickFileActions(files: files, panel: panelSide)
             Divider()
@@ -88,26 +89,28 @@ struct FileMenuContent: View {
             }
             BatchMediaConversionMenu(files: files, appState: appState)
         } else if isDirectory {
-            DirectoryContextMenu(file: file, panelSide: panelSide, compact: compact) { action in
+            DirectoryContextMenu(file: file, panelSide: panelSide, compact: compact, operationsContext: operationsContext) { action in
                 log.debug("[ContextMenu] directory action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleDirectoryAction(action, for: file, panel: panelSide, appState: appState)
             }
         } else {
-            FileContextMenu(file: file, panelSide: panelSide, compact: compact) { action in
+            FileContextMenu(file: file, panelSide: panelSide, compact: compact, operationsContext: operationsContext) { action in
                 log.debug("[ContextMenu] file action=\(action.rawValue) file='\(file.nameStr)' panel=\(panelSide)")
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }
         }
         if !compact && !file.isParentEntry {
             Divider()
-            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders)
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders,
+                              includesTransferCommands: operationsContext == nil)
         }
         if compact {
             Divider()
-            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders, compact: true)
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders, compact: true,
+                              includesTransferCommands: operationsContext == nil)
         }
         if localSelection {
-            ArchiveCommands(files: files, panel: panelSide, location: location)
+            ArchiveCommands(files: files, panel: panelSide, location: location, showsCreation: operationsContext == nil)
         } else if !file.isParentEntry && !files.isEmpty {
             Button(contextTitle: "Create Archive…", systemImage: "archivebox") {
                 CntMenuCoord.shared.presentCompressDialog(for: files, panel: panelSide, appState: appState)
@@ -119,6 +122,19 @@ struct FileMenuContent: View {
             }
             .disabled(PhotoMetadataUpdate.shared.isRunning)
         }
+    }
+
+    // MARK: - Operations Context
+    /// Single items get a per-type operations submenu: File, Directory or Link.
+    private func makeOperationsContext() -> ItemOperationsContext? {
+        guard files.count == 1, !file.isParentEntry else { return nil }
+        let kind: ItemOperationsKind
+        if file.isSymbolicLink || file.isAlias {
+            kind = .link
+        } else {
+            kind = isDirectory ? .directory : .file
+        }
+        return ItemOperationsContext(files: files, location: location, folders: folders, kind: kind)
     }
 
     // MARK: - Directory Detection

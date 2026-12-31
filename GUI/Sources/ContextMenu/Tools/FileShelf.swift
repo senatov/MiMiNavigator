@@ -67,6 +67,26 @@ import FileModelKit
     }
 }
 
+// MARK: - Shelf Command
+/// Add-to-Shelf button, or the full Shelf submenu when the shelf is non-empty.
+struct ShelfCommand: View {
+    let files: [CustomFile]
+    let panel: FavPanelSide
+    let directory: URL
+
+    var body: some View {
+        let urls = files.map(\.urlValue)
+        if FileShelf.shared.urls.isEmpty {
+            Button(contextTitle: "Add to Shelf", systemImage: "tray.and.arrow.down") { FileShelf.shared.add(urls) }
+        } else {
+            Menu(contextTitle: "Shelf (\(FileShelf.shared.urls.count))", systemImage: "tray.full") {
+                Button("Add to Shelf") { FileShelf.shared.add(urls) }
+                ShelfActions(panel: panel, directory: directory)
+            }
+        }
+    }
+}
+
 // MARK: - ShelfActions
 struct ShelfActions: View {
     @Environment(AppState.self) private var state

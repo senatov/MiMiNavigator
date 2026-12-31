@@ -11,6 +11,8 @@ struct PanelItemCommands: View {
     let location: MenuLocation
     let folders: [URL]
     var compact = false
+    /// Single local items get Copy To, Move To and Shelf from ItemOperationsMenu.
+    var includesTransferCommands = true
     private var other: FavPanelSide { panel == .left ? .right : .left }
 
     var body: some View {
@@ -53,7 +55,8 @@ struct PanelItemCommands: View {
             }
         }
         if local && !files.isEmpty && files.allSatisfy({ !$0.isParentEntry && $0.urlValue.isFileURL }) {
-            LocalCommands(files: files, panel: panel, location: location, folders: folders)
+            LocalCommands(files: files, panel: panel, location: location, folders: folders,
+                          includesTransferCommands: includesTransferCommands)
         }
         Menu(contextTitle: "Copy Name or Path", systemImage: "doc.on.clipboard") {
             Button(contextTitle: "Name", systemImage: "textformat") { copy { $0.lastPathComponent } }

@@ -13,9 +13,13 @@ struct ArchiveCommands: View {
     let files: [CustomFile]
     let panel: FavPanelSide
     let location: MenuLocation
+    /// Single local items create archives from ItemOperationsMenu instead.
+    var showsCreation = true
     private var directory: URL { location.source }
     var body: some View {
-        ArchiveCreationMenu(files: files, panel: panel)
+        if showsCreation {
+            ArchiveCreationMenu(files: files, panel: panel)
+        }
         if files.allSatisfy({ !$0.isDirectory && ArchiveFormatDetector.detect(url: $0.urlValue) != nil }) {
             Menu(contextTitle: "Extract Archive", systemImage: "archivebox") {
                 Button("Extract Smartly") { extract(.smart, directory) }

@@ -8,6 +8,8 @@ struct LocalCommands: View {
     let panel: FavPanelSide
     let location: MenuLocation
     let folders: [URL]
+    /// Single local items get these commands from ItemOperationsMenu instead.
+    var includesTransferCommands = true
     private var directory: URL { location.source }
     var body: some View {
         let urls = files.map(\.urlValue)
@@ -17,15 +19,10 @@ struct LocalCommands: View {
                 _ = state.tabManager(for: panel).addTab(url: first.urlValue.resolvingSymlinksInPath(), activate: false)
             }.disabled(!state.tabManager(for: panel).canAddTab)
         }
-        TransferMenu(files: files, panel: panel, location: location, folders: folders, move: false)
-        TransferMenu(files: files, panel: panel, location: location, folders: folders, move: true)
-        if FileShelf.shared.urls.isEmpty {
-            Button(contextTitle: "Add to Shelf", systemImage: "tray.and.arrow.down") { FileShelf.shared.add(urls) }
-        } else {
-            Menu(contextTitle: "Shelf (\(FileShelf.shared.urls.count))", systemImage: "tray.full") {
-                Button("Add to Shelf") { FileShelf.shared.add(urls) }
-                ShelfActions(panel: panel, directory: directory)
-            }
+        if includesTransferCommands {
+            TransferMenu(files: files, panel: panel, location: location, folders: folders, move: false)
+            TransferMenu(files: files, panel: panel, location: location, folders: folders, move: true)
+            ShelfCommand(files: files, panel: panel, directory: directory)
         }
         TagCommands(files: files, panel: panel)
         if files.count == 1 && first.isDirectory {
