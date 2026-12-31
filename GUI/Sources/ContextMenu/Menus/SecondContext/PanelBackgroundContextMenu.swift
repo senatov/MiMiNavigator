@@ -16,70 +16,59 @@ struct PanelBackgroundContextMenu: View {
     var canGoBack: Bool = false
     var canGoForward: Bool = false
     var hasMarkedDirectories: Bool = false
-    var isOptionHeld: Bool = false
     var sortKey: SortKeysEnum = .name
-    
-    init(panelSide: FavPanelSide, currentPath: URL, canGoBack: Bool = false, canGoForward: Bool = false, hasMarkedDirectories: Bool = false, isOptionHeld: Bool = false, sortKey: SortKeysEnum = .name, onAction: @escaping (PanelBackgroundAction) -> Void) {
+
+    init(panelSide: FavPanelSide, currentPath: URL, canGoBack: Bool = false, canGoForward: Bool = false, hasMarkedDirectories: Bool = false, sortKey: SortKeysEnum = .name, onAction: @escaping (PanelBackgroundAction) -> Void) {
         self.panelSide = panelSide
         self.currentPath = currentPath
         self.canGoBack = canGoBack
         self.canGoForward = canGoForward
         self.hasMarkedDirectories = hasMarkedDirectories
-        self.isOptionHeld = isOptionHeld
         self.sortKey = sortKey
         self.onAction = onAction
     }
-    
+
+    // MARK: - Body
+    // Sections: Create & Clipboard, Navigation, External, Cross-panel.
+    @ViewBuilder
     var body: some View {
-        Group {
-            menuButton(.newFolder)
-            menuButton(.newFile)
-            menuButton(.paste)
-            PasteSpecialMenu(panel: panelSide, directory: currentPath)
-            FolderTools(panel: panelSide, directory: currentPath)
-            menuButton(.copyAsPathname)
-            Divider()
-            if currentPath.path != "/" { menuButton(.goUp) }
-            if canGoBack { menuButton(.goBack) }
-            if canGoForward { menuButton(.goForward) }
-            menuButton(.refresh)
-            Picker(selection: Binding(
-                get: { sortKey },
-                set: { key in
-                    switch key {
-                    case .name: onAction(.sortByName)
-                    case .date: onAction(.sortByDate)
-                    case .size: onAction(.sortBySize)
-                    case .type: onAction(.sortByType)
-                    default: break
-                    }
+        menuButton(.newFolder)
+        menuButton(.newFile)
+        menuButton(.paste)
+        PasteSpecialMenu(panel: panelSide, directory: currentPath)
+        menuButton(.copyAsPathname)
+        FolderTools(panel: panelSide, directory: currentPath)
+        Divider()
+        if currentPath.path != "/" { menuButton(.goUp) }
+        if canGoBack { menuButton(.goBack) }
+        if canGoForward { menuButton(.goForward) }
+        menuButton(.refresh)
+        Picker(selection: Binding(
+            get: { sortKey },
+            set: { key in
+                switch key {
+                case .name: onAction(.sortByName)
+                case .date: onAction(.sortByDate)
+                case .size: onAction(.sortBySize)
+                case .type: onAction(.sortByType)
+                default: break
                 }
-            )) {
-                ContextMenuLabel("Name", systemImage: "textformat").tag(SortKeysEnum.name)
-                ContextMenuLabel("Date", systemImage: "calendar").tag(SortKeysEnum.date)
-                ContextMenuLabel("Size", systemImage: "externaldrive").tag(SortKeysEnum.size)
-                ContextMenuLabel("Type", systemImage: "doc.on.doc").tag(SortKeysEnum.type)
-            } label: {
-                ContextMenuLabel("Sort By", systemImage: "arrow.up.arrow.down")
             }
-            
-            Divider()
-            
-            // ═══════════════════════════════════════════
-            // SECTION 4: Open in external apps
-            // ═══════════════════════════════════════════
-            menuButton(.openInFinder)
-            menuButton(.openInTerminal)
-            
-            Divider()
-            
-            // ═══════════════════════════════════════════
-            // SECTION 5: Cross-panel
-            // ═══════════════════════════════════════════
-            menuButton(.mirrorPath)
-            if hasMarkedDirectories {
-                menuButton(.openMarkedOnOtherPanel)
-            }
+        )) {
+            ContextMenuLabel("Name", systemImage: "textformat").tag(SortKeysEnum.name)
+            ContextMenuLabel("Date", systemImage: "calendar").tag(SortKeysEnum.date)
+            ContextMenuLabel("Size", systemImage: "externaldrive").tag(SortKeysEnum.size)
+            ContextMenuLabel("Type", systemImage: "doc.on.doc").tag(SortKeysEnum.type)
+        } label: {
+            ContextMenuLabel("Sort By", systemImage: "arrow.up.arrow.down")
+        }
+        Divider()
+        menuButton(.openInFinder)
+        menuButton(.openInTerminal)
+        Divider()
+        menuButton(.mirrorPath)
+        if hasMarkedDirectories {
+            menuButton(.openMarkedOnOtherPanel)
         }
     }
     
@@ -110,18 +99,11 @@ struct PanelBackgroundContextMenu: View {
     }
     
     // MARK: - Action State
-    
+
     private func isActionDisabled(_ action: PanelBackgroundAction) -> Bool {
         switch action {
         case .paste:
             return !ClipboardManager.shared.hasContent
-        case .goUp:
-            // Disable if already at root
-            return currentPath.path == "/"
-        case .goBack:
-            return !canGoBack
-        case .goForward:
-            return !canGoForward
         default:
             return false
         }
@@ -138,7 +120,6 @@ struct PanelBackgroundContextMenu: View {
         PanelBackgroundContextMenu(
             panelSide: .left,
             currentPath: URL(fileURLWithPath: "/Users"),
-            isOptionHeld: false,
             onAction: { action in
                 log.debug("Action: \(action)")
             }

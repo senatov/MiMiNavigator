@@ -35,18 +35,6 @@ extension FileContextMenu {
         onAction(action)
     }
 
-    // MARK: - State
-    func isActionDisabled(_ action: FileAction) -> Bool {
-        switch action {
-        case .paste:
-            let disabled = !ClipboardManager.shared.hasContent
-            log.debug("[FileContextMenu] paste availability file='\(file.nameStr)' hasContent=\(!disabled)")
-            return disabled
-        default:
-            return false
-        }
-    }
-
     // MARK: - Static Helpers
     @MainActor
     static func makeNextDebugID() -> Int {

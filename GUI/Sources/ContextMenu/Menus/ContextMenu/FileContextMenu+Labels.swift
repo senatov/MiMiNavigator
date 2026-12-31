@@ -33,18 +33,10 @@ extension FileContextMenu {
     // MARK: - Shortcut View
     @ViewBuilder
     func shortcutView(for action: FileAction) -> some View {
-        if let shortcut = shortcutHint(for: action) {
+        if let shortcut = action.shortcutHint {
             Text(shortcut)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    // MARK: - Shortcut Hint
-    func shortcutHint(for action: FileAction) -> String? {
-        if action == .rename {
-            return HotKeyStore.shared.shortcutString(for: .renameFile)
-        }
-        return action.shortcutHint
     }
 }

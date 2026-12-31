@@ -158,27 +158,4 @@ enum FileAction: String, CaseIterable, Identifiable {
         default: return false
         }
     }
-    
-    /// Actions that should appear in the main context menu (Finder-style order)
-    static var contextMenuActions: [FileAction] {
-        [
-            .open,
-            .browseContents,
-            .openWith,
-            .openInNewTab,
-            .viewLister,
-            // divider
-            .copyAsPathname,
-            // divider
-            .compress,
-            .share,
-            // divider
-            .revealInFinder,
-            .console,
-            // divider — File Operations submenu: cut, copy, paste, duplicate, createLink, rename, delete, getInfo
-            // divider
-            .getInfo,
-            // divider
-        ]
-    }
 }

@@ -184,7 +184,6 @@ struct DirectoryTreeView: View {
             canGoBack: appState.selectionsHistory.canGoBack,
             canGoForward: appState.selectionsHistory.canGoForward,
             hasMarkedDirectories: false,
-            isOptionHeld: NSEvent.modifierFlags.contains(.option),
             onAction: { action in CntMenuCoord.shared.handlePanelBackgroundAction(action, for: panelSide, appState: appState) }
         )
     }
