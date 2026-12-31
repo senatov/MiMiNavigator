@@ -50,7 +50,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		97E4E59F2E44A084001B4027 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		97E4E59F2E44A084001B4027 /* Exceptions for "GUI" folder in "MiMiNavigator" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -70,7 +70,7 @@
 			);
 			target = 97AD1A2D2C624E020045C38D /* MiMiNavigator */;
 		};
-		97E4E5A02E44A084001B4027 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		97E4E5A02E44A084001B4027 /* Exceptions for "GUI" folder in "MiMiNavigatorTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Tests/MiMiNavigatorTests/DiagnosticReportBuilderTests.swift,
@@ -86,7 +86,7 @@
 			);
 			target = 97AD1A402C624E040045C38D /* MiMiNavigatorTests */;
 		};
-		97E4E5A12E44A084001B4027 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		97E4E5A12E44A084001B4027 /* Exceptions for "GUI" folder in "MiMiNavigatorUITests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Tests/MiMiNavigatorUITests/MiMiNavigatorUITests.swift,
@@ -100,13 +100,9 @@
 		97E4E59E2E44A072001B4027 /* GUI */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				97E4E59F2E44A084001B4027 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-				97E4E5A02E44A084001B4027 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-				97E4E5A12E44A084001B4027 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				97E4E59F2E44A084001B4027 /* Exceptions for "GUI" folder in "MiMiNavigator" target */,
+				97E4E5A02E44A084001B4027 /* Exceptions for "GUI" folder in "MiMiNavigatorTests" target */,
+				97E4E5A12E44A084001B4027 /* Exceptions for "GUI" folder in "MiMiNavigatorUITests" target */,
 			);
 			path = GUI;
 			sourceTree = "<group>";
@@ -333,18 +329,15 @@
 		A171071EA171071EA171071E /* Build Telegram rlottie renderer */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
 			name = "Build Telegram rlottie renderer";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/mimi-rlottie-render",
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/zsh;
-			shellScript = "zsh \"${SRCROOT}/Scripts/build_rlottie_helper.zsh\"\n";
+			shellScript = (
+				"zsh \"${SRCROOT}/Scripts/build_rlottie_helper.zsh\"",
+				"",
+			);
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -384,7 +377,7 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		97AD1A532C624E040045C38D /* Debug */ = {
+		97AD1A532C624E040045C38D /* Debug configuration for PBXProject "MiMiNavigator" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -453,7 +446,7 @@
 			};
 			name = Debug;
 		};
-		97AD1A542C624E040045C38D /* Release */ = {
+		97AD1A542C624E040045C38D /* Release configuration for PBXProject "MiMiNavigator" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -514,7 +507,7 @@
 			};
 			name = Release;
 		};
-		97AD1A562C624E040045C38D /* Debug */ = {
+		97AD1A562C624E040045C38D /* Debug configuration for PBXNativeTarget "MiMiNavigator" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -563,7 +556,7 @@
 			};
 			name = Debug;
 		};
-		97AD1A572C624E040045C38D /* Release */ = {
+		97AD1A572C624E040045C38D /* Release configuration for PBXNativeTarget "MiMiNavigator" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -614,7 +607,7 @@
 			};
 			name = Release;
 		};
-		97AD1A592C624E040045C38D /* Debug */ = {
+		97AD1A592C624E040045C38D /* Debug configuration for PBXNativeTarget "MiMiNavigatorTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -632,7 +625,7 @@
 			};
 			name = Debug;
 		};
-		97AD1A5A2C624E040045C38D /* Release */ = {
+		97AD1A5A2C624E040045C38D /* Release configuration for PBXNativeTarget "MiMiNavigatorTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -650,7 +643,7 @@
 			};
 			name = Release;
 		};
-		97AD1A5C2C624E040045C38D /* Debug */ = {
+		97AD1A5C2C624E040045C38D /* Debug configuration for PBXNativeTarget "MiMiNavigatorUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -667,7 +660,7 @@
 			};
 			name = Debug;
 		};
-		97AD1A5D2C624E040045C38D /* Release */ = {
+		97AD1A5D2C624E040045C38D /* Release configuration for PBXNativeTarget "MiMiNavigatorUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
@@ -690,32 +683,32 @@
 		97AD1A292C624E020045C38D /* Build configuration list for PBXProject "MiMiNavigator" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				97AD1A532C624E040045C38D /* Debug */,
-				97AD1A542C624E040045C38D /* Release */,
+				97AD1A532C624E040045C38D /* Debug configuration for PBXProject "MiMiNavigator" */,
+				97AD1A542C624E040045C38D /* Release configuration for PBXProject "MiMiNavigator" */,
 			);
 			defaultConfigurationName = Debug;
 		};
 		97AD1A552C624E040045C38D /* Build configuration list for PBXNativeTarget "MiMiNavigator" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				97AD1A562C624E040045C38D /* Debug */,
-				97AD1A572C624E040045C38D /* Release */,
+				97AD1A562C624E040045C38D /* Debug configuration for PBXNativeTarget "MiMiNavigator" */,
+				97AD1A572C624E040045C38D /* Release configuration for PBXNativeTarget "MiMiNavigator" */,
 			);
 			defaultConfigurationName = Debug;
 		};
 		97AD1A582C624E040045C38D /* Build configuration list for PBXNativeTarget "MiMiNavigatorTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				97AD1A592C624E040045C38D /* Debug */,
-				97AD1A5A2C624E040045C38D /* Release */,
+				97AD1A592C624E040045C38D /* Debug configuration for PBXNativeTarget "MiMiNavigatorTests" */,
+				97AD1A5A2C624E040045C38D /* Release configuration for PBXNativeTarget "MiMiNavigatorTests" */,
 			);
 			defaultConfigurationName = Debug;
 		};
 		97AD1A5B2C624E040045C38D /* Build configuration list for PBXNativeTarget "MiMiNavigatorUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				97AD1A5C2C624E040045C38D /* Debug */,
-				97AD1A5D2C624E040045C38D /* Release */,
+				97AD1A5C2C624E040045C38D /* Debug configuration for PBXNativeTarget "MiMiNavigatorUITests" */,
+				97AD1A5D2C624E040045C38D /* Release configuration for PBXNativeTarget "MiMiNavigatorUITests" */,
 			);
 			defaultConfigurationName = Debug;
 		};
@@ -750,6 +743,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = BinaryPackages/CacheKit;
 		};
+		CC000001CC000001CC000001 /* XCLocalSwiftPackageReference "Vendor/Citadel" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/Citadel;
+		};
 		DD000016DD000016DD000016 /* XCLocalSwiftPackageReference "BinaryPackages/RenameKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = BinaryPackages/RenameKit;
@@ -765,10 +762,6 @@
 		F3000010F3000010F3000010 /* XCLocalSwiftPackageReference "BinaryPackages/ExternalToolsKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = BinaryPackages/ExternalToolsKit;
-		};
-		CC000001CC000001CC000001 /* XCLocalSwiftPackageReference "Vendor/Citadel" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Vendor/Citadel;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -839,7 +832,7 @@
 		};
 		CC000002CC000002CC000002 /* Citadel */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = CC000001CC000001CC000001 /* XCRemoteSwiftPackageReference "Citadel" */;
+			package = CC000001CC000001CC000001 /* XCLocalSwiftPackageReference "Vendor/Citadel" */;
 			productName = Citadel;
 		};
 		CD000002CD000002CD000002 /* Subprocess */ = {
