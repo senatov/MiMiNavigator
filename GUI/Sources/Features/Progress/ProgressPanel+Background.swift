@@ -10,7 +10,12 @@ extension ProgressPanel {
         operation: FileOperationOutcomePresenter.Operation,
         action: () async -> Void
     ) async {
-        if historyOnly && !requiresProgress {
+        // History-only silence applies to genuine background operations only.
+        // A foreground operation must run without a TaskLocal panel so the engine's
+        // showPanel reaches the foreground panel and show() presents the window;
+        // previously sub-threshold copies installed a history-only panel here and
+        // show() early-returned, so no progress window ever appeared.
+        if historyOnly && !requiresProgress && inBackground {
             await $background.withValue(ProgressPanel(isBackground: true, historyOnly: true)) {
                 await action()
             }
