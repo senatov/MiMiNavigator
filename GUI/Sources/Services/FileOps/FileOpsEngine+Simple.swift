@@ -76,7 +76,7 @@ extension FileOpsEngine {
             case .delete: try fm.removeItem(at: source)
             }
             if operation != .delete {
-                Self.clearReadOnlyVolumeFlags(source: source, target: target)
+                Self.clearExternalSourceFlags(source: source, target: target)
             }
             let size: Int64
             if let fileSize = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize {

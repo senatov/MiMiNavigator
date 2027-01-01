@@ -83,14 +83,15 @@ extension FileOpsEngine {
 
     // MARK: - Immutable Flag Handling
 
-    /// Read-only source volumes (NTFS via fskit maps the read-only attribute to
-    /// the uchg flag) make copyItem preserve that flag, so copies become
-    /// undeletable even for their owner. Flags imposed by a read-only source
-    /// volume must not follow the copy; deliberate locks on writable volumes
-    /// are preserved.
-    nonisolated static func clearReadOnlyVolumeFlags(source: URL, target: URL) {
-        guard let vals = try? source.resourceValues(forKeys: [.volumeIsReadOnlyKey]),
-              vals.volumeIsReadOnly == true else { return }
+    /// External source volumes (removable, ejectable, or read-only) impose flags
+    /// on copied items: NTFS via fskit maps the read-only attribute to uchg, and
+    /// removable media may carry user-set locks. copyItem preserves those flags,
+    /// making copies undeletable even for their owner. Policy: flags must not
+    /// follow items arriving from external media — clear uchg on the target,
+    /// recursively, after every copy or move from such a volume.
+    nonisolated static func clearExternalSourceFlags(source: URL, target: URL) {
+        guard let vals = try? source.resourceValues(forKeys: [.volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsReadOnlyKey]),
+              vals.volumeIsRemovable == true || vals.volumeIsEjectable == true || vals.volumeIsReadOnly == true else { return }
         clearImmutableFlagRecursively(at: target)
     }
 

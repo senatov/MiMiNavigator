@@ -60,7 +60,7 @@ extension FileOpsEngine {
     ) -> Result<Void, FileOpError> {
         // Fast path: APFS copy-on-write clone — instant for same-volume copies.
         if tryClonefile(source: source, to: destination) {
-            clearReadOnlyVolumeFlags(source: source, target: destination)
+            clearExternalSourceFlags(source: source, target: destination)
             if let size = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize {
                 onChunk(Int64(size))
             }
@@ -137,7 +137,7 @@ extension FileOpsEngine {
             }
         }
         if pending > 0 { onChunk(pending) }
-        clearReadOnlyVolumeFlags(source: source, target: destination)
+        clearExternalSourceFlags(source: source, target: destination)
         return .success(())
     }
 
