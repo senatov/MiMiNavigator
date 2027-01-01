@@ -48,6 +48,7 @@ extension FindFilesViewModel {
                 let progress = try await FindFilesOperationService.shared.execute(urls: urls, operation: .trash)
                 self?.presentTrashOutcome(progress, for: actionable)
             } catch {
+                if error is ProgressOperationError { return }
                 self?.errorMessage = "Move to Trash failed: \(error.localizedDescription)"
                 log.error("[FindFiles] trash failed: \(error.localizedDescription)")
             }
@@ -96,6 +97,7 @@ extension FindFilesViewModel {
                 let verb = move ? "Moved" : "Copied"
                 InAppNoticeCenter.shared.showToast("\(verb) \(actionable.count) item\(actionable.count == 1 ? "" : "s")", scope: .findFiles)
             } catch {
+                if error is ProgressOperationError { return }
                 self?.errorMessage = "\(move ? "Move" : "Copy") failed: \(error.localizedDescription)"
                 log.error("[FindFiles] transfer failed: \(error.localizedDescription)")
             }

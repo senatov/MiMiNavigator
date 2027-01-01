@@ -49,6 +49,10 @@ final class MediaConversionService {
         onCancel: @escaping () -> Void
     ) async throws -> URL {
         guard !conversionInFlight else { throw ConversionError.conversionAlreadyRunning }
+        guard let operationLease = ProgressOperationGate.shared.acquire("media-convert", scope: .mediaConvert, reportsRejection: false) else {
+            throw ProgressOperationGate.shared.rejectionError(for: "media-convert")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         if options.telegramVideoSticker && (targetFormat != .webm || !(sourceFormat.isVideo || sourceFormat == .gif)) {
             throw ConversionError.writeFailed("Telegram video sticker needs video or GIF input and WebM output")
         }

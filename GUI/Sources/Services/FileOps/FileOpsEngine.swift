@@ -42,7 +42,14 @@ final class FileOpsEngine {
 extension FileOpsEngine {
 
     @discardableResult
-    func copy(items: [URL], to destination: URL, known: [URL: KnownItemInfo]? = nil) async throws -> FileOpProgress {
+    func copy(
+        items: [URL], to destination: URL, known: [URL: KnownItemInfo]? = nil,
+        noticeScope: InAppNotice.Scope = .main
+    ) async throws -> FileOpProgress {
+        guard let operationLease = ProgressOperationGate.shared.acquire("copy", scope: noticeScope) else {
+            throw ProgressOperationGate.shared.rejectionError(for: "copy")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         log.info("[FileOpsEngine] copy \(items.count) items → \(destination.path)")
         do {
             let progress = try await performCopy(items: items, to: destination, known: known)
@@ -57,7 +64,14 @@ extension FileOpsEngine {
 
 
     @discardableResult
-    func move(items: [URL], to destination: URL, known: [URL: KnownItemInfo]? = nil) async throws -> FileOpProgress {
+    func move(
+        items: [URL], to destination: URL, known: [URL: KnownItemInfo]? = nil,
+        noticeScope: InAppNotice.Scope = .main
+    ) async throws -> FileOpProgress {
+        guard let operationLease = ProgressOperationGate.shared.acquire("move", scope: noticeScope) else {
+            throw ProgressOperationGate.shared.rejectionError(for: "move")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         log.info("[FileOpsEngine] move \(items.count) items → \(destination.path)")
         let affectedURLs = items + [destination]
         do {
@@ -73,7 +87,11 @@ extension FileOpsEngine {
 
 
     @discardableResult
-    func delete(items: [URL]) async throws -> FileOpProgress {
+    func delete(items: [URL], noticeScope: InAppNotice.Scope = .main) async throws -> FileOpProgress {
+        guard let operationLease = ProgressOperationGate.shared.acquire("delete", scope: noticeScope) else {
+            throw ProgressOperationGate.shared.rejectionError(for: "delete")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         log.info("[FileOpsEngine] delete \(items.count) items")
         let affectedDirectories = Array(Set(items.map { $0.deletingLastPathComponent() }))
         do {

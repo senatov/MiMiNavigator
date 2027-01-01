@@ -14,6 +14,8 @@ extension AppState {
 
     /// Navigate into an archive: extract to temp dir and open as directory
     func enterArchive(at archiveURL: URL, on panel: FavPanelSide, password: String? = nil) async {
+        guard let operationLease = ProgressOperationGate.shared.acquire("archive-open") else { return }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         log.info("[AppState] Entering archive: \(archiveURL.lastPathComponent) panel=\(panel) hasPassword=\(password != nil)")
 
         let progressPanel = ProgressPanel.shared

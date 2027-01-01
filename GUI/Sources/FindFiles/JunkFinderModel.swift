@@ -342,6 +342,7 @@ final class JunkFinderModel {
                 rebuildCandidates()
                 selectedIDs = selectedIDs.intersection(Set(candidates.map(\.id)))
             } catch {
+                if error is ProgressOperationError { return }
                 status = "Could not move the selection to Trash: \(error.localizedDescription)"
                 log.error("[Cleanup] Trash failed: \(error.localizedDescription)")
             }

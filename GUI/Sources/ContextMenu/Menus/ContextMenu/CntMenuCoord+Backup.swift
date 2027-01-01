@@ -27,6 +27,9 @@ extension CntMenuCoord {
             log.warning("[Backup] ignored because another operation is running")
             return
         }
+        let operationLease = showsProgress ? ProgressOperationGate.shared.acquire("backup") : nil
+        guard !showsProgress || operationLease != nil else { return }
+        defer { if let operationLease { ProgressOperationGate.shared.release(operationLease) } }
         isProcessing = true
         defer { isProcessing = false }
         let progressPanel = ProgressPanel.shared

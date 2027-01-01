@@ -71,7 +71,11 @@ final class FileOpsService {
     // MARK: - Batch Copy (with conflict popup)
 
     func copyFiles(_ files: [URL], to destination: URL) async throws -> [URL] {
-        try await batchTransfer(files, to: destination) { source, dest, resolution in
+        guard let operationLease = ProgressOperationGate.shared.acquire("copy") else {
+            throw ProgressOperationGate.shared.rejectionError(for: "copy")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
+        return try await batchTransfer(files, to: destination) { source, dest, resolution in
             try await self.copyFile(source, to: dest, resolution: resolution)
         }
     }
@@ -80,7 +84,11 @@ final class FileOpsService {
     // MARK: - Batch Move (with conflict popup)
 
     func moveFiles(_ files: [URL], to destination: URL) async throws -> [URL] {
-        try await batchTransfer(files, to: destination) { source, dest, resolution in
+        guard let operationLease = ProgressOperationGate.shared.acquire("move") else {
+            throw ProgressOperationGate.shared.rejectionError(for: "move")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
+        return try await batchTransfer(files, to: destination) { source, dest, resolution in
             try await self.moveFile(source, to: dest, resolution: resolution)
         }
     }

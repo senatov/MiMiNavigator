@@ -60,6 +60,8 @@ extension BatchOpsCoord {
         moveSource: Bool = false,
         renameOnConflict: Bool = false
     ) async -> Bool {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-download") else { return false }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let manager = RemoteConnectionManager.shared
         guard let conn = manager.connection(for: appState.url(for: sourcePanel)) else {
             log.error("[BatchOps] remote download — no active connection")
@@ -171,6 +173,8 @@ extension BatchOpsCoord {
         appState: AppState,
         moveSource: Bool = false
     ) async {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-upload") else { return }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let manager = RemoteConnectionManager.shared
         guard let conn = manager.connection(for: destinationURL) else {
             log.error("[BatchOps] remote upload — no active connection")

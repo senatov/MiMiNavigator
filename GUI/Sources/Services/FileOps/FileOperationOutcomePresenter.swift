@@ -128,6 +128,7 @@ enum FileOperationOutcomePresenter {
 
     // MARK: - Failure
     static func failure(_ operation: Operation, error: Error, retry: (() -> Void)? = nil, undo: UndoOperation? = nil) {
+        guard !(error is ProgressOperationError) else { return }
         failure(operation, message: error.localizedDescription, retry: retry, undo: undo)
     }
 

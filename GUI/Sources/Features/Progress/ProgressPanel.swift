@@ -57,6 +57,7 @@ final class ProgressPanel: NSObject {
     // MARK: - State
     var isCancelled = false
     var isFinished = false
+    private(set) var hasActiveOperation = false
     var autoCloseSuppressedByUser = false
     private(set) var presentationID = UUID()
     var autoCloseGeneration = 0
@@ -85,12 +86,22 @@ final class ProgressPanel: NSObject {
     var appearance: ProgressPanelAppearance { .shared }
     var isVisible: Bool { panel?.isVisible == true }
 
+    // MARK: - Operation State
+    func markOperationStarted() {
+        isFinished = false
+        hasActiveOperation = true
+    }
+    func markOperationFinished() {
+        isFinished = true
+        hasActiveOperation = false
+    }
+
     // MARK: - Compatibility Helpers
     func reset(title: String, message: String, icon: String = "archivebox.fill") {
         guard !historyOnly else { return }
         if panel == nil { createPanel() }
         isCancelled = false
-        isFinished = false
+        markOperationStarted()
         autoCloseSuppressedByUser = false
         lineCount = 0
         operationKey = "reset"
@@ -123,7 +134,7 @@ final class ProgressPanel: NSObject {
         presentationHostWindow = currentPresentationHostWindow()
         InfoPopupController.hideAll(reason: "progress-show:\(title)", immediate: true)
         isCancelled = false
-        isFinished = false
+        markOperationStarted()
         autoCloseSuppressedByUser = false
         lineCount = 0
         onCancel = cancelHandler
@@ -313,7 +324,7 @@ final class ProgressPanel: NSObject {
         actionButton?.isEnabled = true
         actionButton?.keyEquivalent = "\r"
         applyActionButtonStyle(.confirm)
-        isFinished = true
+        markOperationFinished()
         if success && progressIndicator?.isHidden == false {
             updateProgress(1)
         } else {
@@ -345,7 +356,12 @@ final class ProgressPanel: NSObject {
     }
 
     // MARK: - Hide
+    func hideIfFinished() {
+        guard !hasActiveOperation else { return }
+        hide()
+    }
     func hide() {
+        hasActiveOperation = false
         guard let panel else { return }
         cancelAutoCloseTimer()
         presentationID = UUID()

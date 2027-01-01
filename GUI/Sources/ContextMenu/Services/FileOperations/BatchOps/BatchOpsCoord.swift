@@ -18,20 +18,10 @@ final class BatchOpsCoord {
 
     private let batchManager = BatchOperationManager.shared
 
-    /// Set synchronously when a foreground transfer starts, cleared when it
-    /// ends; rejects re-entrant operations that would share the singleton UI.
-    private var transferInFlight = false
-    /// Shared with other coordinators so no foreground operation can hijack the
-    /// singleton progress panel while another one is running.
-    var isTransferInFlight: Bool { transferInFlight }
-    @discardableResult func beginExternalForegroundOperation() -> Bool {
-        guard !transferInFlight else { return false }
-        transferInFlight = true
-        return true
-    }
-    func endExternalForegroundOperation() {
-        transferInFlight = false
-    }
+    /// Foreground exclusion is owned by the low-level operation methods. This
+    /// computed view lets coordinators reject early without acquiring a second,
+    /// nested lease on the way to FileOpsEngine or a remote provider.
+    var isTransferInFlight: Bool { ProgressOperationGate.shared.isActive }
 
     private init() {
         log.debug("[BatchOperationCoordinator] initialized")
@@ -39,6 +29,11 @@ final class BatchOpsCoord {
 
     private func hideTransientPopups(_ reason: String) {
         InfoPopupController.hideAll(reason: "batch-\(reason)", immediate: true)
+    }
+    private func rejectIfOperationActive(_ operation: String) -> Bool {
+        guard ProgressOperationGate.shared.isActive else { return false }
+        ProgressOperationGate.shared.reportRejection(for: operation)
+        return true
     }
 
     // MARK: - Copy Operation (F5)
@@ -54,7 +49,7 @@ final class BatchOpsCoord {
     // MARK: - Copy explicit selection
     func initiateCopy(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         hideTransientPopups("copy")
-        guard !transferInFlight, CntMenuCoord.shared.activeDialog == nil else {
+        guard !rejectIfOperationActive("copy"), CntMenuCoord.shared.activeDialog == nil else {
             log.warning("[BatchOps] copy rejected: operation or dialog already active")
             return
         }
@@ -94,7 +89,7 @@ final class BatchOpsCoord {
     // MARK: - Move explicit selection
     func initiateMove(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         hideTransientPopups("move")
-        guard !transferInFlight, CntMenuCoord.shared.activeDialog == nil else {
+        guard !rejectIfOperationActive("move"), CntMenuCoord.shared.activeDialog == nil else {
             log.warning("[BatchOps] move rejected: operation or dialog already active")
             return
         }
@@ -128,27 +123,17 @@ final class BatchOpsCoord {
         files: [CustomFile], destination: URL, sourcePanel: FavPanelSide,
         appState: AppState, moveSource: Bool, inBackground: Bool, historyOnly: Bool
     ) {
-        // Re-entrancy guard: two concurrent foreground operations share the
-        // singleton progress panel and conflict coordinator, which corrupts
-        // both UIs and can hang an operation silently. Set synchronously so
-        // even a double-click milliseconds apart cannot slip a second one in.
-        if !inBackground {
-            guard !transferInFlight else {
-                log.warning("[BatchOps] transfer rejected: another operation is already in flight")
-                return
-            }
-            transferInFlight = true
+        if !inBackground, rejectIfOperationActive(moveSource ? "move" : "copy") {
+            return
         }
         hideTransientPopups(moveSource ? "move-execute" : "copy-execute")
         if moveSource && moveTouchesS3(source: appState.url(for: sourcePanel), destination: destination) {
-            if !inBackground { transferInFlight = false }
             return
         }
         let sourceIsRemote = files.contains { AppState.isRemotePath($0.urlValue) }
         let destinationIsRemote = AppState.isRemotePath(destination)
         let isRemoteTransfer = sourceIsRemote || destinationIsRemote
         Task { @MainActor in
-            defer { if !inBackground { transferInFlight = false } }
             await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, requiresProgress: isRemoteTransfer, operation: moveSource ? .move : .copy) {
                 if sourceIsRemote && destinationIsRemote {
                     await performRemoteToRemoteTransfer(files: files, destination: destination, sourcePanel: sourcePanel, appState: appState, moveSource: moveSource)
@@ -182,7 +167,7 @@ final class BatchOpsCoord {
     /// Initiate batch delete on focused panel
     func initiateDelete(appState: AppState) {
         hideTransientPopups("delete")
-        guard !transferInFlight, CntMenuCoord.shared.activeDialog == nil else {
+        guard !rejectIfOperationActive("delete"), CntMenuCoord.shared.activeDialog == nil else {
             log.warning("[BatchOps] delete rejected: operation or dialog already active")
             return
         }
@@ -211,20 +196,12 @@ final class BatchOpsCoord {
     // MARK: - Execute Delete
     func executeDelete(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState, inBackground: Bool = false, historyOnly: Bool = false) {
         hideTransientPopups("delete-execute")
-        // Foreground deletes share the singleton progress panel with copy/move:
-        // without this guard a delete mid-copy hijacks the panel, and its
-        // auto-close hides the window while the copy keeps running invisibly.
-        if !inBackground {
-            guard !transferInFlight else {
-                log.warning("[BatchOps] delete rejected: another operation is already in flight")
-                return
-            }
-            transferInFlight = true
+        if !inBackground, rejectIfOperationActive("delete") {
+            return
         }
         let source = appState.url(for: sourcePanel)
         let isRemote = AppState.isRemotePath(source)
         Task {
-            defer { if !inBackground { transferInFlight = false } }
             await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, operation: isRemote ? .remoteDelete : .delete) {
                 if isRemote {
                     await performRemoteDelete(files: files, source: source, sourcePanel: sourcePanel, appState: appState)

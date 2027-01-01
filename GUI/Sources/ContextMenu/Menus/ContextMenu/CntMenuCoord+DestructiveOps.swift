@@ -32,19 +32,21 @@ extension CntMenuCoord {
     func requestDelete(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         let items = files.filter { !ParentDirectoryEntry.isParentEntry($0) }
         guard !items.isEmpty else { return }
-        guard activeDialog == nil, BatchOpsCoord.shared.beginExternalForegroundOperation() else {
-            log.warning("[CntMenu] delete rejected: operation or dialog already active")
+        guard activeDialog == nil else {
+            log.warning("[CntMenu] delete rejected: dialog already active")
+            return
+        }
+        guard !BatchOpsCoord.shared.isTransferInFlight else {
+            ProgressOperationGate.shared.reportRejection(for: "delete")
             return
         }
         let panelURL = appState.url(for: sourcePanel)
         let forceConfirm = AppState.isRemotePath(panelURL) || AppState.isOSMountedRemotePath(panelURL)
         guard !forceConfirm && !FileOperationConfirmation.isRequired(for: items.count) else {
-            BatchOpsCoord.shared.endExternalForegroundOperation()
             activeDialog = .deleteConfirmation(files: items, sourcePanel: sourcePanel)
             return
         }
         Task {
-            defer { BatchOpsCoord.shared.endExternalForegroundOperation() }
             await ProgressPanel.runFileOperation(inBackground: false, historyOnly: true, operation: .delete) {
                 await performDelete(files: items, sourcePanel: sourcePanel, appState: appState)
             }
@@ -101,6 +103,7 @@ extension CntMenuCoord {
             FileOperationOutcomePresenter.success(.delete, itemCount: files.count, sourceURLs: urls, undo: undo)
             log.info("\(#function) SUCCESS deleted \(files.count) item(s) → cursor moved to next file on \(panel)")
         } catch {
+            if error is ProgressOperationError { return }
             log.error("\(#function) FAILED: \(error.localizedDescription)")
             await appState.refreshFiles(for: .left, force: true)
             await appState.refreshFiles(for: .right, force: true)
@@ -124,6 +127,10 @@ extension CntMenuCoord {
         panel: FavPanelSide,
         appState: AppState
     ) async throws {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-delete") else {
+            throw ProgressOperationGate.shared.rejectionError(for: "remote-delete")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let panelURL = appState.url(for: panel)
         let connection = try remoteConnection(for: panelURL)
         for file in files {

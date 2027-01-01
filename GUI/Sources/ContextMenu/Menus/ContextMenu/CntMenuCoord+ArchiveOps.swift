@@ -25,6 +25,8 @@ extension CntMenuCoord {
         password: String? = nil,
         appState: AppState
     ) async {
+        guard let operationLease = ProgressOperationGate.shared.acquire("pack") else { return }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let fullName = "\(archiveName).\(format.fileExtension)"
         log.info("[Pack] \(#function) start — '\(fullName)' files=\(files.count) dest='\(destination.path)' level=\(compressionLevel) deleteSource=\(deleteSource) encrypted=\(password != nil)")
         isProcessing = true

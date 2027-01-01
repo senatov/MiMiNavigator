@@ -5,6 +5,8 @@ import Foundation
 extension BatchOpsCoord {
     // MARK: - Delete Files
     func performRemoteDelete(files: [CustomFile], source: URL, sourcePanel: FavPanelSide, appState: AppState) async {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-delete") else { return }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         guard let connection = RemoteConnectionManager.shared.connection(for: source) else {
             FileOperationOutcomePresenter.failure(.remoteDelete, message: "No active connection to the remote server.")
             return

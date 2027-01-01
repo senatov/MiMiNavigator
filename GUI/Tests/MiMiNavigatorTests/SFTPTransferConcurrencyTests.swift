@@ -124,3 +124,146 @@ final class SFTPTransferConcurrencyTests: XCTestCase {
         XCTAssertEqual(counter.fraction(adding: 0.5), 0.5, accuracy: 0.001, "Total clamps to 1")
     }
 }
+
+// MARK: - Progress Operation Gate Tests
+
+@MainActor
+final class ProgressOperationGateTests: XCTestCase {
+    private func resetForegroundPanel() {
+        let panel = ProgressPanel.shared
+        panel.finish(success: false, message: nil, autoClose: false)
+        panel.hide()
+    }
+
+    // MARK: - Rejection and Reuse
+
+    func testSecondForegroundOperationIsRejectedAndLeaseReusable() throws {
+        let gate = ProgressOperationGate.shared
+        resetForegroundPanel()
+        XCTAssertFalse(gate.isActive)
+        do {
+            let first = try XCTUnwrap(gate.acquire("copy", reportsRejection: false))
+            defer { gate.release(first) }
+            XCTAssertTrue(gate.isActive)
+            XCTAssertEqual(gate.activeOperation, "copy")
+            XCTAssertNil(gate.acquire("delete"))
+            let title = String(localized: "Operation already in progress", comment: "Progress operation gate banner title")
+            let message = ProgressOperationError.alreadyInProgress("copy").localizedDescription
+            XCTAssertTrue(InAppNoticeCenter.shared.history.contains { $0.title == title && $0.message == message })
+        }
+        XCTAssertFalse(gate.isActive)
+        let next = try XCTUnwrap(gate.acquire("delete", reportsRejection: false))
+        defer { gate.release(next) }
+        XCTAssertEqual(gate.activeOperation, "delete")
+    }
+
+    // MARK: - Background Independence
+
+    func testBackgroundPanelBypassesForegroundGate() async throws {
+        let gate = ProgressOperationGate.shared
+        resetForegroundPanel()
+        let foreground = try XCTUnwrap(gate.acquire("copy", reportsRejection: false))
+        defer { gate.release(foreground) }
+        await ProgressPanel.$background.withValue(ProgressPanel(isBackground: true)) {
+            let background = gate.acquire("delete", reportsRejection: false)
+            XCTAssertNotNil(background)
+            XCTAssertFalse(gate.isActive)
+            if let background { gate.release(background) }
+        }
+        XCTAssertTrue(gate.isActive)
+        XCTAssertEqual(gate.activeOperation, "copy")
+    }
+
+    // MARK: - Copy Panel Preservation
+
+    func testRejectedDeletePreservesActiveCopyPanel() async throws {
+        let gate = ProgressOperationGate.shared
+        resetForegroundPanel()
+        let lease = try XCTUnwrap(gate.acquire("copy", reportsRejection: false))
+        let panel = ProgressPanel.shared
+        defer {
+            panel.finish(success: false, message: nil, autoClose: false)
+            panel.hide()
+            gate.release(lease)
+        }
+        panel.show(icon: "doc.on.doc", title: "Copying...", status: "30114 of 34357 files", operationKey: "copy-regression")
+        panel.appendLog("original-line")
+        let presentationID = panel.presentationID
+        let title = try XCTUnwrap(panel.titleLabel?.stringValue)
+        let status = try XCTUnwrap(panel.statusLabel?.stringValue)
+        let lineCount = panel.lineCount
+        do {
+            _ = try await FileOpsEngine.shared.delete(items: [])
+            XCTFail("Delete must be rejected while copy owns the foreground panel")
+        } catch {
+            XCTAssertTrue(error is ProgressOperationError)
+        }
+        panel.hideIfFinished()
+        XCTAssertEqual(panel.presentationID, presentationID)
+        XCTAssertEqual(panel.titleLabel?.stringValue, title)
+        XCTAssertEqual(panel.statusLabel?.stringValue, status)
+        XCTAssertEqual(panel.lineCount, lineCount)
+        XCTAssertTrue(panel.hasActiveOperation)
+        XCTAssertFalse(panel.isFinished)
+        XCTAssertTrue(panel.isVisible)
+        XCTAssertEqual(gate.activeOperation, "copy")
+    }
+
+    // MARK: - Error Release
+
+    func testGateReleasesAfterOperationError() async throws {
+        let gate = ProgressOperationGate.shared
+        resetForegroundPanel()
+        do {
+            _ = try await FileOpsService.shared.deleteFiles([AppLogger.tmpLogFileURL])
+            XCTFail("Protected log deletion must fail")
+        } catch {
+            XCTAssertFalse(error is ProgressOperationError)
+        }
+        XCTAssertFalse(gate.isActive)
+        let lease = try XCTUnwrap(gate.acquire("copy", reportsRejection: false))
+        gate.release(lease)
+        XCTAssertFalse(gate.isActive)
+    }
+
+    // MARK: - Cancellation State
+
+    func testForegroundCancelClearsPanelActivity() throws {
+        let gate = ProgressOperationGate.shared
+        resetForegroundPanel()
+        do {
+            let lease = try XCTUnwrap(gate.acquire("copy", reportsRejection: false))
+            defer { gate.release(lease) }
+            let panel = ProgressPanel.shared
+            defer { panel.hide() }
+            panel.show(title: "Copying...", status: "Running", operationKey: "cancel-regression")
+            panel.actionButtonTapped()
+            XCTAssertTrue(panel.isFinished)
+            XCTAssertFalse(panel.hasActiveOperation)
+            XCTAssertTrue(gate.isActive)
+        }
+        XCTAssertFalse(gate.isActive)
+    }
+
+    // MARK: - Successful Engine Operation
+
+    func testEngineCopyReleasesGateAfterSuccess() async throws {
+        let gate = ProgressOperationGate.shared
+        resetForegroundPanel()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let sourceDirectory = root.appendingPathComponent("source", isDirectory: true)
+        let destination = root.appendingPathComponent("destination", isDirectory: true)
+        try FileManager.default.createDirectory(at: sourceDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+        let source = sourceDirectory.appendingPathComponent("payload.txt")
+        try Data("gate".utf8).write(to: source)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            ProgressPanel.shared.hide()
+        }
+        let progress = try await FileOpsEngine.shared.copy(items: [source], to: destination)
+        XCTAssertTrue(progress.errors.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.appendingPathComponent(source.lastPathComponent).path))
+        XCTAssertFalse(gate.isActive)
+    }
+}

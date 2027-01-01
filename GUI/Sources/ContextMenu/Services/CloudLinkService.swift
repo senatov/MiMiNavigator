@@ -17,6 +17,7 @@ import SwiftUI
 @MainActor
 enum CloudLinkService {
     private static var activeTask: Task<Void, Never>?
+    private static var activeTaskID: UUID?
 
     /// Generate or open cloud link for the given URL.
     /// Returns true if a link was copied to clipboard, false if web UI was opened instead.
@@ -35,11 +36,7 @@ enum CloudLinkService {
         case .googleDrive:
             return googleDriveLink(url: url)
         case .cloudflareR2:
-            activeTask?.cancel()
-            activeTask = Task {
-                _ = await CloudflareR2ShareService.copyShareLink(for: url)
-                activeTask = nil
-            }
+            startShare { await CloudflareR2ShareService.copyShareLink(for: url) }
             return true
         }
     }
@@ -49,11 +46,7 @@ enum CloudLinkService {
     // MARK: - Dropbox
     /// Dropbox supports view-only links for copied Public items.
     private static func dropboxLink(url: URL) -> Bool {
-        activeTask?.cancel()
-        activeTask = Task {
-            _ = await DropboxShareService.copyShareLink(for: url)
-            activeTask = nil
-        }
+        startShare { await DropboxShareService.copyShareLink(for: url) }
         return true
     }
 
@@ -84,18 +77,28 @@ enum CloudLinkService {
     // MARK: - Google Drive
     /// Google Drive — open web UI
     private static func googleDriveLink(url: URL) -> Bool {
-        activeTask?.cancel()
-        activeTask = Task {
-            _ = await GoogleDriveShareService.copyShareLink(for: url)
-            activeTask = nil
-        }
+        startShare { await GoogleDriveShareService.copyShareLink(for: url) }
         return true
+    }
+
+    // MARK: - Start Share
+    private static func startShare(_ share: @escaping () async -> Bool) {
+        activeTask?.cancel()
+        let taskID = UUID()
+        activeTaskID = taskID
+        activeTask = Task {
+            _ = await share()
+            guard activeTaskID == taskID else { return }
+            activeTask = nil
+            activeTaskID = nil
+        }
     }
 
     // MARK: - Cancel Active Share
     static func cancelActiveShare() {
         activeTask?.cancel()
         activeTask = nil
+        activeTaskID = nil
     }
 
 

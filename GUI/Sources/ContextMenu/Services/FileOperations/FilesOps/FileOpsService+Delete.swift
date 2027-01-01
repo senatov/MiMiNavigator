@@ -13,6 +13,10 @@ extension FileOpsService {
     // MARK: - Delete
 
     func deleteFiles(_ files: [URL]) async throws -> [URL] {
+        guard let operationLease = ProgressOperationGate.shared.acquire("delete") else {
+            throw ProgressOperationGate.shared.rejectionError(for: "delete")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         log.info("[FileOps] deleteFiles count=\(files.count)")
 
         var trashedURLs: [URL] = []

@@ -16,6 +16,8 @@ extension DragDropManager {
         operation: FileTransferOperation,
         appState: AppState
     ) async -> Bool {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-upload") else { return false }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         guard kind != .abort else { return false }
         guard let connection = RemoteConnectionManager.shared.connection(for: operation.destinationPath) else {
             FileOperationOutcomePresenter.failure(kind == .move ? .move : .copy, message: "No active connection to the remote server.")
@@ -109,6 +111,8 @@ extension DragDropManager {
         operation: FileTransferOperation,
         appState: AppState
     ) async {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-download") else { return }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         guard let sourceSide = operation.sourcePanelSide,
               let connection = RemoteConnectionManager.shared.connection(for: appState.url(for: sourceSide)) else {
             log.error("[DnD] remote download — no active connection")

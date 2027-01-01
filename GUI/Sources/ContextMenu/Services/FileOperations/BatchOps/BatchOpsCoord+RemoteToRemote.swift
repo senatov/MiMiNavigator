@@ -17,6 +17,8 @@ extension BatchOpsCoord {
         moveSource: Bool = false,
         renameOnConflict: Bool = false
     ) async -> Bool {
+        guard let operationLease = ProgressOperationGate.shared.acquire("remote-to-remote") else { return false }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let operation: FileOperationOutcomePresenter.Operation = moveSource ? .move : .copy
         let manager = RemoteConnectionManager.shared
         guard let sourcePanel,

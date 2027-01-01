@@ -12,6 +12,10 @@ import Foundation
 enum FindFilesArchiveExtractor {
     // MARK: - Extract
     static func extract(_ archiveURL: URL) async throws -> (directory: URL, archiveURL: URL) {
+        guard let operationLease = ProgressOperationGate.shared.acquire("archive-extract", scope: .findFiles) else {
+            throw ProgressOperationGate.shared.rejectionError(for: "archive-extract")
+        }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let progressPanel = ProgressPanel.shared
         let handle = ActiveArchiveProcess()
         progressPanel.show(

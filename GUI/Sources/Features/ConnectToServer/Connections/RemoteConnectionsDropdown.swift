@@ -73,10 +73,12 @@ struct RemoteConnectionsDropdown: View {
     private func connectServer(_ server: RemoteServer) {
         let freshStorePath = store.servers.first(where: { $0.id == server.id })?.remotePath
         log.info("[DropdownConnect] connect server='\(server.displayName)' remotePath='\(server.remotePath)' store.remotePath='\(freshStorePath ?? "<missing>")'")
+        guard let operationLease = ProgressOperationGate.shared.acquire("connect", scope: .connectToServer) else { return }
         showConnectProgress(server: server)
         let progress = ProgressPanel.shared
         let presentation = progress.presentationID
         Task {
+            defer { ProgressOperationGate.shared.release(operationLease) }
             let password = await RemoteServerKeychain.loadPassword(for: server)
             guard progress.presentationID == presentation, !progress.isCancelled else { return }
             guard store.servers.contains(server) else {
@@ -184,6 +186,7 @@ struct RemoteConnectionsDropdown: View {
     // MARK: - Disconnect
     private func disconnectServer(_ server: RemoteServer) {
         guard let conn = manager.connection(for: server) else { return }
+        guard let operationLease = ProgressOperationGate.shared.acquire("disconnect", scope: .connectToServer) else { return }
 
         let pp = ProgressPanel.shared
         pp.show(
@@ -196,6 +199,7 @@ struct RemoteConnectionsDropdown: View {
         pp.appendLog("Disconnecting…")
 
         Task {
+            defer { ProgressOperationGate.shared.release(operationLease) }
             let disconnectedMountPath = conn.provider.mountPath
             await fallbackPanelsFromServer(server, disconnectedMountPath: disconnectedMountPath)
             pp.appendLog("Panels restored from history")

@@ -66,6 +66,9 @@ struct ArchiveCommands: View {
         Task {
             let progress = ProgressPanel.shared
             let show = state.archiveShowExtractProgress
+            let operationLease = show ? ProgressOperationGate.shared.acquire("archive-extract") : nil
+            guard !show || operationLease != nil else { return }
+            defer { if let operationLease { ProgressOperationGate.shared.release(operationLease) } }
             let handle = ActiveArchiveProcess()
             if show {
                 let name = urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) archives"

@@ -138,6 +138,8 @@ extension CntMenuCoord {
         password: String? = nil,
         appState: AppState
     ) async {
+        guard let operationLease = ProgressOperationGate.shared.acquire("compress") else { return }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         log.debug(
             "\(#function) files.count=\(files.count) archiveName='\(archiveName)' dest='\(destination.path)' moveToArchive=\(moveToArchive) level=\(compressionLevel) hasPassword=\(password != nil)"
         )

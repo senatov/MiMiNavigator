@@ -70,7 +70,7 @@ extension ProgressPanel {
         actionButton?.keyEquivalent = "\r"
         actionButton?.isEnabled = true
         applyActionButtonStyle(.confirm)
-        isFinished = true
+        markOperationFinished()
         progressIndicator?.stopAnimating()
         onCancel?()
         log.debug("[ProgressPanel] cancel requested")

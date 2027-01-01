@@ -15,6 +15,8 @@ enum GoogleDriveShareService {
     // MARK: - Copy Share Link
 
     static func copyShareLink(for url: URL) async -> Bool {
+        guard let operationLease = ProgressOperationGate.shared.acquire("google-share") else { return false }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let panel = ProgressPanel.shared
         panel.show(
             icon: "link.badge.plus",

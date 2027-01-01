@@ -18,6 +18,8 @@ enum CloudflareR2ShareService {
     }
     // MARK: - Copy Share Link
     static func copyShareLink(for source: URL) async -> Bool {
+        guard let operationLease = ProgressOperationGate.shared.acquire("cloudflare-share") else { return false }
+        defer { ProgressOperationGate.shared.release(operationLease) }
         let panel = ProgressPanel.shared
         panel.show(icon: "cloud.fill", title: "Share+Link: \(source.lastPathComponent)", status: "Uploading to Cloudflare R2…", operationKey: "cloudflare-r2-share", cancelHandler: { CloudLinkService.cancelActiveShare() })
         panel.updateProgress(nil)
