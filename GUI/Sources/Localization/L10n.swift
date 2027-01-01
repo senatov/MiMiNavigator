@@ -229,6 +229,12 @@ enum L10n {
         }
     }
 
+    // MARK: - Archive Damage Report
+    enum ArchiveDamage {
+        static let title = String(localized: "Damaged Archive", comment: "Archive integrity damage alert title")
+        static let progress = String(localized: "Archive is damaged — see the report", comment: "Archive progress message for a damaged archive")
+    }
+
     // MARK: - Connect to Server
     enum ConnectToServer {
         static let unsavedChangesTitle = String(localized: "Unsaved Changes", comment: "Connect to Server: unsaved-changes alert title")

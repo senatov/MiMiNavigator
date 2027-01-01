@@ -62,6 +62,12 @@ extension AppState {
             await MainActor.run {
                 if progressPanel.isCancelled {
                     progressPanel.finish(success: false, message: "⏹ Cancelled by user")
+                } else if case ArchiveManagerError.corruptedArchive(let damagedURL, let report) = error {
+                    progressPanel.finish(success: false, message: "❌ \(L10n.ArchiveDamage.progress)")
+                    ErrorAlertService.showAlert(
+                        title: L10n.ArchiveDamage.title,
+                        message: report.diagnosticMessage(archiveName: damagedURL.lastPathComponent)
+                    )
                 } else {
                     progressPanel.finish(success: false, message: "❌ \(error.localizedDescription)")
                 }
@@ -162,31 +168,6 @@ extension AppState {
 
         await scanner.forceRefreshAfterFileOp(side: panel)
         await refreshFiles(for: panel)
-    }
-
-    // MARK: - Archive Error Alert
-    @MainActor
-    func showArchiveErrorAlert(archiveName: String, archiveURL: URL, error: Error, panel: FavPanelSide) async {
-        if ArchiveMismatchResolver.isMismatch(error) {
-            await enterArchive(at: archiveURL, on: panel)
-            return
-        }
-        let desc = error.localizedDescription
-        let isEncrypted = desc.lowercased().contains("password") || desc.lowercased().contains("encrypted")
-        if isEncrypted {
-            let (password, openWithApp) = await ErrorAlertService.promptPassword(archiveName: archiveName)
-            if openWithApp {
-                NSWorkspace.shared.open(archiveURL)
-            } else if let pwd = password {
-                await enterArchive(at: archiveURL, on: panel, password: pwd)
-            }
-        } else {
-            ErrorAlertService.show(
-                title: "Cannot Open Archive",
-                message: "\"\(archiveName)\" could not be opened.\n\n\(desc)",
-                style: .critical
-            )
-        }
     }
 
     // MARK: - Repack Confirmation

@@ -35,6 +35,28 @@ enum ErrorAlertService {
         )
     }
 
+    // MARK: - Detailed modal alert (multi-line reports)
+
+    /// Present a modal sheet alert for multi-line diagnostic reports that a banner would clip.
+    static func showAlert(
+        title: String,
+        message: String,
+        style: NSAlert.Style = .critical,
+        buttonTitle: String = L10n.Button.ok
+    ) {
+        log.warning("\(#function) '\(title)' — \(message.prefix(120))")
+        guard let parent = WindowContextResolver.presentationHost() else {
+            show(title: title, message: message, style: style)
+            return
+        }
+        let alert = NSAlert()
+        alert.alertStyle = style
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: buttonTitle)
+        alert.beginSheetModal(for: parent) { _ in }
+    }
+
     // MARK: - Two-button confirmation
 
     /// Show a warning alert with two buttons, returns true if first button clicked.

@@ -105,8 +105,16 @@ struct ArchiveCommands: View {
                 }
             } catch {
                 let cancelled = show && progress.isCancelled
-                if show { progress.finish(success: false, message: cancelled ? "Cancelled" : error.localizedDescription) }
-                if !cancelled { NSApp.presentError(error) }
+                if case ArchiveManagerError.corruptedArchive(let damagedURL, let report) = error, !cancelled {
+                    if show { progress.finish(success: false, message: "❌ \(L10n.ArchiveDamage.progress)") }
+                    ErrorAlertService.showAlert(
+                        title: L10n.ArchiveDamage.title,
+                        message: report.diagnosticMessage(archiveName: damagedURL.lastPathComponent)
+                    )
+                } else {
+                    if show { progress.finish(success: false, message: cancelled ? "Cancelled" : error.localizedDescription) }
+                    if !cancelled { NSApp.presentError(error) }
+                }
             }
             await FileTools.refresh(state)
         }
