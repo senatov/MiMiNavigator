@@ -19,6 +19,7 @@ enum FileOpError: LocalizedError {
     case cancelled
     case readFailed(String)
     case writeFailed(String)
+    case volumeNotResponding(String)
 
     var errorDescription: String? {
         switch self {
@@ -31,6 +32,7 @@ enum FileOpError: LocalizedError {
         case .cancelled: return "Operation cancelled"
         case .readFailed(let p): return "Read failed: \(p)"
         case .writeFailed(let p): return "Write failed: \(p)"
+        case .volumeNotResponding(let p): return "Volume not responding (I/O timeout): \(p)"
         }
     }
 }

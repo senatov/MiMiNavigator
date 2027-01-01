@@ -88,12 +88,36 @@ extension FileOpsEngine {
         let readQueue = DispatchQueue(label: "MiMiNavigator.copy-read", qos: .userInitiated)
         var pending: Int64 = 0
         var lastReport = Date()
-        // Chunk 1 is read synchronously on the calling thread, as before.
+        // Watchdog: a degraded or disconnected volume can block a read forever.
+        // Every wait on the read queue is bounded so the operation fails with a
+        // clear error instead of hanging; an abandoned read thread dies with the
+        // volume while the copy front reports the failure and moves on.
+        let readWatchdog = DispatchTimeInterval.seconds(30)
+        let readChunk: () -> Result<Data, FileOpError> = {
+            let box = ReadAheadBox()
+            let semaphore = DispatchSemaphore(value: 0)
+            readQueue.async {
+                do {
+                    let data = try input.read(upToCount: bufSize) ?? Data()
+                    box.store(.success(data))
+                } catch {
+                    box.store(.failure(error))
+                }
+                semaphore.signal()
+            }
+            if semaphore.wait(timeout: .now() + readWatchdog) == .timedOut {
+                return .failure(.volumeNotResponding(source.path))
+            }
+            guard let result = box.fetch() else { return .failure(.readFailed(source.path)) }
+            switch result {
+            case .success(let data): return .success(data)
+            case .failure: return .failure(.readFailed(source.path))
+            }
+        }
         var current: Data
-        do {
-            current = try input.read(upToCount: bufSize) ?? Data()
-        } catch {
-            return .failure(.readFailed(source.path))
+        switch readChunk() {
+        case .success(let data): current = data
+        case .failure(let error): return .failure(error)
         }
         // Double buffering: the read of chunk N+1 runs on readQueue while chunk N is written here.
         while !current.isEmpty {
@@ -114,7 +138,7 @@ extension FileOpsEngine {
             } catch {
                 // Drain the in-flight prefetch read so the defer never closes the
                 // input handle while the read queue is still using it.
-                semaphore.wait()
+                _ = semaphore.wait(timeout: .now() + readWatchdog)
                 return .failure(.writeFailed(destination.path))
             }
             pending += Int64(current.count)
@@ -125,7 +149,9 @@ extension FileOpsEngine {
                 pending = 0
                 lastReport = now
             }
-            semaphore.wait()
+            if semaphore.wait(timeout: .now() + readWatchdog) == .timedOut {
+                return .failure(.volumeNotResponding(source.path))
+            }
             if isCancelled?() == true { return .failure(.cancelled) }
             // Nil is unreachable: the read closure always stores before signaling.
             guard let result = box.fetch() else { return .failure(.readFailed(source.path)) }

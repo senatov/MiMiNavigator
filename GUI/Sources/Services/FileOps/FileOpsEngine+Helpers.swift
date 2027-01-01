@@ -83,15 +83,22 @@ extension FileOpsEngine {
 
     // MARK: - Immutable Flag Handling
 
-    /// External source volumes (removable, ejectable, or read-only) impose flags
-    /// on copied items: NTFS via fskit maps the read-only attribute to uchg, and
-    /// removable media may carry user-set locks. copyItem preserves those flags,
-    /// making copies undeletable even for their owner. Policy: flags must not
-    /// follow items arriving from external media — clear uchg on the target,
-    /// recursively, after every copy or move from such a volume.
+    /// External media: removable, ejectable, or read-only volumes. Their drivers
+    /// (fskit/NTFS, degraded USB media) may hang on libcopyfile quarantine
+    /// syscalls and impose uchg flags, so copies from them get defensive
+    /// treatment: streaming I/O, lower parallelism, and flag stripping.
+    nonisolated static func isExternalVolume(_ url: URL) -> Bool {
+        guard let vals = try? url.resourceValues(forKeys: [.volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsReadOnlyKey]) else { return false }
+        return vals.volumeIsRemovable == true || vals.volumeIsEjectable == true || vals.volumeIsReadOnly == true
+    }
+
+    /// External source volumes impose flags on copied items: NTFS via fskit maps
+    /// the read-only attribute to uchg, and removable media may carry user-set
+    /// locks. copyItem preserves those flags, making copies undeletable even for
+    /// their owner. Policy: flags must not follow items arriving from external
+    /// media — clear uchg on the target, recursively, after every copy or move.
     nonisolated static func clearExternalSourceFlags(source: URL, target: URL) {
-        guard let vals = try? source.resourceValues(forKeys: [.volumeIsRemovableKey, .volumeIsEjectableKey, .volumeIsReadOnlyKey]),
-              vals.volumeIsRemovable == true || vals.volumeIsEjectable == true || vals.volumeIsReadOnly == true else { return }
+        guard isExternalVolume(source) else { return }
         clearImmutableFlagRecursively(at: target)
     }
 

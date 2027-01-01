@@ -69,6 +69,22 @@ extension FileOpsEngine {
             return .fail(diagnostic)
         }
         let fm = FileManager.default
+        // External media: copyItem routes through libcopyfile's quarantine
+        // syscall, which hangs forever on fskit/NTFS and degraded drivers.
+        // Regular files from external volumes always stream (read/write only);
+        // directories and packages keep the whole-tree copyItem path.
+        if operation == .copy, Self.isExternalVolume(source) {
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: source.path, isDirectory: &isDir), !isDir.boolValue {
+                switch performStreamCopy(from: source, to: target) {
+                case .success:
+                    let size = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    return .ok(Int64(size))
+                case .failure(let error):
+                    return .fail(FileOperationDiagnostics.make(operation: operation, source: source, target: target, error: error))
+                }
+            }
+        }
         do {
             switch operation {
             case .copy: try fm.copyItem(at: source, to: target)

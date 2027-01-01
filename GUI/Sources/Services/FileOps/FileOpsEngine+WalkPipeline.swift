@@ -42,6 +42,32 @@ final class WalkControl: @unchecked Sendable {
     }
 }
 
+// MARK: - Walk Visit Guard
+/// Directory identity by (device, inode). Corrupted volumes (damaged NTFS
+/// indexes) present phantom trees: the same directory appears under many
+/// paths or loops back to an ancestor, which makes a naive walk endless.
+struct DirIdentity: Hashable {
+    let dev: UInt64
+    let inode: UInt64
+}
+
+/// Tracks directories already visited during one walk. A repeat, or excessive
+/// depth, means a phantom/cyclic structure — the subtree is skipped so the
+/// walk stays finite and the copy front keeps moving.
+final class WalkVisitGuard {
+    private var seen: Set<DirIdentity> = []
+    func checkAndMark(_ dir: URL, depth: Int, maxDepth: Int) -> Bool {
+        if depth > maxDepth { return false }
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: dir.path),
+              let dev = (attrs[.systemNumber] as? NSNumber)?.uint64Value,
+              let inode = (attrs[.systemFileNumber] as? NSNumber)?.uint64Value else { return true }
+        let id = DirIdentity(dev: dev, inode: inode)
+        if seen.contains(id) { return false }
+        seen.insert(id)
+        return true
+    }
+}
+
 // MARK: - Removal Tracker
 /// MainActor-only bookkeeping for post-order source removal during move:
 /// in-flight direct files per directory plus subdirectories awaiting removal.
@@ -58,7 +84,10 @@ extension FileOpsEngine {
 
     /// Maximum discovered-not-yet-processed events buffered in RAM.
     static let maxLookaheadEvents = 4096
-    private static let walkConcurrency = 8
+    static let externalMaxLookaheadEvents = 256
+    static let walkConcurrency = 8
+    static let externalWalkConcurrency = 2
+    nonisolated(unsafe) private static let maxWalkDepth = 128
     private static let freeSpaceCheckBytes: Int64 = 256 * 1024 * 1024
     private static let freeSpaceMargin: Int64 = 32 * 1024 * 1024
 
@@ -75,6 +104,7 @@ extension FileOpsEngine {
         token: CancelToken,
         control: WalkControl
     ) async {
+        let visitGuard = WalkVisitGuard()
         for entry in probe.entries {
             if token.isCancelled || control.isStopped { return }
             if entry.isDirectory {
@@ -82,7 +112,8 @@ extension FileOpsEngine {
                 await produceDir(
                     source: entry.url, targetDir: destination.appendingPathComponent(name),
                     parentSource: nil, operation: operation, progress: progress,
-                    continuation: continuation, backlog: backlog, token: token, control: control)
+                    continuation: continuation, backlog: backlog, token: token, control: control,
+                    visitGuard: visitGuard, depth: 0)
             } else {
                 await backlog.acquire()
                 if token.isCancelled || control.isStopped { backlog.release(); return }
@@ -100,9 +131,18 @@ extension FileOpsEngine {
         continuation: AsyncStream<WalkEvent>.Continuation,
         backlog: TransferSemaphore,
         token: CancelToken,
-        control: WalkControl
+        control: WalkControl,
+        visitGuard: WalkVisitGuard,
+        depth: Int
     ) async {
         if token.isCancelled || control.isStopped { return }
+        // Corrupted volumes present phantom directory trees: the same directory
+        // appearing under many paths, or loops, or excessive depth. Skipping
+        // them keeps the walk finite instead of hanging on a damaged volume.
+        guard visitGuard.checkAndMark(source, depth: depth, maxDepth: Self.maxWalkDepth) else {
+            log.warning("[FileOps] walk: skipping phantom/cyclic directory depth=\(depth) path='\(source.path)'")
+            return
+        }
         await backlog.acquire()
         if token.isCancelled || control.isStopped { backlog.release(); return }
         continuation.yield(.ensureDirectory(targetDir))
@@ -123,7 +163,8 @@ extension FileOpsEngine {
             await produceDir(
                 source: dir.url, targetDir: targetDir.appendingPathComponent(dir.url.lastPathComponent),
                 parentSource: source, operation: operation, progress: progress,
-                continuation: continuation, backlog: backlog, token: token, control: control)
+                continuation: continuation, backlog: backlog, token: token, control: control,
+                visitGuard: visitGuard, depth: depth + 1)
             if token.isCancelled || control.isStopped { return }
         }
         if operation == .move {
@@ -142,7 +183,8 @@ extension FileOpsEngine {
         progress: FileOpProgress,
         backlog: TransferSemaphore,
         token: CancelToken,
-        control: WalkControl
+        control: WalkControl,
+        concurrency: Int
     ) async throws {
         var memorized: ConflictResolution? = nil
         var bytesSinceSpaceCheck: Int64 = 0
@@ -184,7 +226,7 @@ extension FileOpsEngine {
                             }
                             target = resolution.target
                         }
-                        if running >= Self.walkConcurrency {
+                        if running >= concurrency {
                             if let done = try await group.next() {
                                 await applyWalkOutcome(
                                     done, operation: operation, progress: progress,
