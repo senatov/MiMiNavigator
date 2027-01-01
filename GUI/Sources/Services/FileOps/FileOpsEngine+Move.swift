@@ -49,7 +49,8 @@ extension FileOpsEngine {
                     progress.recordCompletedTransfer(from: item, to: target)
                 }
             } else {
-                let plan = await buildPlan(items: [item], destination: destination)
+                let token = progress.cancelToken
+                let plan = await buildPlan(items: [item], destination: destination, isCancelled: { token.isCancelled })
                 try await executeFewLarge(plan: plan, operation: .move, progress: progress)
                 if !fm.fileExists(atPath: item.path), fm.fileExists(atPath: target.path) {
                     progress.recordCompletedTransfer(from: item, to: target)

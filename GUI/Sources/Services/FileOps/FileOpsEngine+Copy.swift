@@ -18,7 +18,23 @@ extension FileOpsEngine {
         showPanel(progress: progress, itemCount: items.count, operation: "copy")
         progress.updateStatusOnly("Scanning selected items…")
         panel.updateProgress(nil)
-        let plan = await buildPlan(items: items, destination: destination)
+        // Live scan counters appear only when the scan actually takes time (>0.5 s),
+        // so small/medium jobs keep the classic behavior untouched.
+        let scanStarted = Date()
+        let token = progress.cancelToken
+        let plan = await buildPlan(
+            items: items,
+            destination: destination,
+            onScanProgress: { scanProgress in
+                guard Date().timeIntervalSince(scanStarted) >= 0.5 else { return }
+                Task { @MainActor in
+                    guard !progress.isCancelled else { return }
+                    let bytes = ByteCountFormatter.string(fromByteCount: scanProgress.bytes, countStyle: .file)
+                    progress.updateStatusOnly("Scanning… \(scanProgress.files) files • \(bytes)")
+                }
+            },
+            isCancelled: { token.isCancelled }
+        )
         if progress.isCancelled { return progress }
         progress.setTotals(files: plan.fileCount, bytes: plan.totalBytes)
         let missingBytes = plan.flatList.reduce(Int64(0)) { total, entry in

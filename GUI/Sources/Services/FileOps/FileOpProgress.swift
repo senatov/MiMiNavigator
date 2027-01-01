@@ -7,6 +7,25 @@
 
 import Foundation
 
+// MARK: - Cancel Token
+/// Thread-safe cancellation flag shared with detached scan/copy workers.
+final class CancelToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+}
+
 // MARK: - File Operation Progress
 /// Thread-safe progress tracker for copy/move/delete operations.
 /// UI reads properties from MainActor; workers call `add(bytes:)` from any context.
@@ -32,10 +51,21 @@ final class FileOpProgress {
     var errors: [FileOpErrorInfo] = []
     var replacedCopyDestination = false
     private(set) var completedTransfers: [FileOpTransfer] = []
+    let cancelToken = CancelToken()
 
     // MARK: - Timing
     let startTime: Date = Date()
     var endTime: Date?
+
+    // MARK: - Speed Sampling
+    private var speedBps: Double = 0
+    private var speedWindowStart = Date()
+    private var speedWindowBytes: Int64 = 0
+    private var lastRefresh = Date.distantPast
+    private static let refreshInterval: TimeInterval = 0.2
+    private static let maxRecordedTransfers = 50_000
+    private static let informativeElapsed: TimeInterval = 2.0
+    private static let informativeBytes: Int64 = 256 * 1024 * 1024
 
     // MARK: - Computed
 
@@ -105,22 +135,20 @@ final class FileOpProgress {
     func setTotals(files: Int, bytes: Int64) {
         totalFiles = files
         totalBytes = bytes
-        updateProgressDisplay()
+        refreshPanel(force: true)
     }
 
     // MARK: - Updates (call from workers via MainActor hop)
 
     func setCurrentFile(_ name: String) {
         currentFileName = name
-        guard usesProgressPanel, !isCancelled else { return }
-        progressPanel.updateStatus("\(operationType.title) \(processedFiles + 1) / \(totalFiles): \(name)")
-        updateProgressDisplay()
+        refreshPanel(force: true)
     }
 
     func add(bytes: Int64) {
         processedBytes += bytes
-        guard usesProgressPanel else { return }
-        updateProgressDisplay()
+        sampleSpeed(bytes: bytes)
+        refreshPanel(force: false)
     }
 
     func fileCompleted(name: String, success: Bool, error: String? = nil, sourcePath: String? = nil) {
@@ -133,8 +161,7 @@ final class FileOpProgress {
             guard usesProgressPanel, !isCancelled else { return }
             progressPanel.appendLog("\(operationType.pastTense.capitalized): \(name)")
         }
-        progressPanel.updateStatus(statusText)
-        updateProgressDisplay()
+        refreshPanel(force: true)
     }
 
     // MARK: - Batch Completion
@@ -142,12 +169,13 @@ final class FileOpProgress {
         processedFiles += count
         guard usesProgressPanel, !isCancelled else { return }
         progressPanel.appendLog("Moved \(count) items to Trash")
-        progressPanel.updateStatus(statusText)
-        updateProgressDisplay()
+        refreshPanel(force: true)
     }
 
     func recordCompletedTransfer(from source: URL, to destination: URL) {
         guard operationType != .delete || totalFiles < FileOpsEngine.bulkDeleteThreshold else { return }
+        // Cap undo bookkeeping: millions of URL pairs would pin gigabytes of memory.
+        guard completedTransfers.count < Self.maxRecordedTransfers else { return }
         completedTransfers.append(FileOpTransfer(source: source, destination: destination))
     }
 
@@ -155,12 +183,12 @@ final class FileOpProgress {
         skippedFiles += 1
         guard usesProgressPanel else { return }
         progressPanel.appendLog("Skipped: \(name)")
-        progressPanel.updateStatus(statusText)
-        updateProgressDisplay()
+        refreshPanel(force: true)
     }
 
     func cancel() {
         isCancelled = true
+        cancelToken.cancel()
         endTime = Date()
         guard usesProgressPanel else { return }
         progressPanel.appendLog("Cancelled by user")
@@ -172,6 +200,7 @@ final class FileOpProgress {
 
     func cancelSilently() {
         isCancelled = true
+        cancelToken.cancel()
         endTime = Date()
         if usesProgressPanel && !progressPanel.isBackground {
             progressPanel.hide()
@@ -197,6 +226,58 @@ final class FileOpProgress {
     func updateStatusOnly(_ text: String) {
         guard usesProgressPanel else { return }
         progressPanel.updateStatus(text)
+    }
+
+    // MARK: - Panel Refresh (throttled)
+
+    /// Rich status line with bytes, speed and ETA — only for long-running operations;
+    /// small/medium jobs keep the classic short status untouched.
+    private var showsInformativeStatus: Bool {
+        totalBytes >= Self.informativeBytes || elapsed >= Self.informativeElapsed
+    }
+
+    private var liveStatusText: String {
+        guard showsInformativeStatus else {
+            return "\(operationType.title) \(min(processedFiles + 1, totalFiles)) / \(totalFiles)"
+        }
+        var parts = ["\(operationType.title) \(min(processedFiles + 1, totalFiles)) / \(totalFiles)"]
+        if totalBytes > 0 { parts.append(bytesText) }
+        if speedBps > 0 {
+            parts.append("\(ByteCountFormatter.string(fromByteCount: Int64(speedBps), countStyle: .file))/s")
+        }
+        if let eta = etaRemaining {
+            parts.append("≈ \(progressPanel.formatRemainingTime(eta)) left")
+        }
+        if !currentFileName.isEmpty {
+            parts.append((currentFileName as NSString).lastPathComponent)
+        }
+        return parts.joined(separator: " • ")
+    }
+
+    private var etaRemaining: TimeInterval? {
+        guard totalBytes > processedBytes else { return nil }
+        if speedBps > 1 { return Double(totalBytes - processedBytes) / speedBps }
+        return estimatedRemaining
+    }
+
+    private func sampleSpeed(bytes: Int64) {
+        speedWindowBytes += bytes
+        let now = Date()
+        let window = now.timeIntervalSince(speedWindowStart)
+        guard window >= 0.5 else { return }
+        let instant = Double(speedWindowBytes) / window
+        speedBps = speedBps > 0 ? speedBps * 0.6 + instant * 0.4 : instant
+        speedWindowStart = now
+        speedWindowBytes = 0
+    }
+
+    private func refreshPanel(force: Bool) {
+        guard usesProgressPanel, !isCancelled else { return }
+        let now = Date()
+        guard force || now.timeIntervalSince(lastRefresh) >= Self.refreshInterval else { return }
+        lastRefresh = now
+        progressPanel.updateStatus(liveStatusText)
+        updateProgressDisplay()
     }
 
     private func updateProgressDisplay() {

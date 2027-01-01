@@ -92,8 +92,13 @@ extension FileOpsEngine {
 
 extension FileOpsEngine {
 
-    func buildPlan(items: [URL], destination: URL) async -> FileOpPlan {
-        let scan = await DirSizeCalculator.scan(items)
+    func buildPlan(
+        items: [URL],
+        destination: URL,
+        onScanProgress: (@Sendable (ScanProgress) -> Void)? = nil,
+        isCancelled: (@Sendable () -> Bool)? = nil
+    ) async -> FileOpPlan {
+        let scan = await DirSizeCalculator.scan(items, onProgress: onScanProgress, isCancelled: isCancelled)
         let strategy = FileOpStrategy.detect(scan: scan)
         let executableItems = strategy == .simple
             ? scan.flatList.filter { !$0.isDirectory }.map(\.url)

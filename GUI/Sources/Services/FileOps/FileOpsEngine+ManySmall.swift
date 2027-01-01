@@ -120,6 +120,7 @@ extension FileOpsEngine {
                 if operation == .move { try fm.removeItem(at: entry.source) }
                 progress.fileCompleted(name: entry.source.lastPathComponent, success: true)
             } catch {
+                if progress.isCancelled || progress.cancelToken.isCancelled { break }
                 recordFailure(
                     FileOperationDiagnostics.make(operation: operation, source: entry.source, target: entry.target, error: error),
                     progress: progress)
