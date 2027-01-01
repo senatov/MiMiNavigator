@@ -7,8 +7,12 @@
 set -euo pipefail
 cd "${0:A:h:h}"
 
-HOOK="Packages/.git/hooks/post-commit"
-[[ -d Packages/.git ]] || { print -u2 'Private Packages checkout not found.'; exit 1; }
+# Packages may be a submodule (.git is a gitfile), so resolve the real git dir.
+GIT_DIR="$(git -C Packages rev-parse --absolute-git-dir 2>/dev/null)" || {
+    print -u2 'Private Packages checkout not found.'
+    exit 1
+}
+HOOK="$GIT_DIR/hooks/post-commit"
 mkdir -p "$(dirname "$HOOK")"
 cat > "$HOOK" <<'EOF'
 #!/bin/zsh
