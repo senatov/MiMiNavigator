@@ -47,7 +47,8 @@ extension FileOpsEngine {
         }
 
         // Directories present: single-pass walk+copy with dynamic totals.
-        // Upfront check uses known file bytes as a lower bound; the walk re-checks periodically.
+        // Only measured leaf bytes justify an upfront rejection; cache estimates
+        // guide progress but cannot prove that the destination lacks space.
         let knownBytes = probe.knownFileBytes
         if let freeBytes = await availableSpace(at: destination), knownBytes > freeBytes {
             reportInsufficientSpace(progress: progress, required: knownBytes, available: freeBytes)

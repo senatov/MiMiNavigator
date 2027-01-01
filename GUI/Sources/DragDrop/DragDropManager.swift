@@ -212,11 +212,12 @@ final class DragDropManager {
         }
 
         log.info("[DnD] \(kind) \(urls.count) item(s) → \(dest.lastPathComponent)")
+        let known = Dictionary(uniqueKeysWithValues: files.map { ($0.urlValue, KnownItemInfo(file: $0)) })
         do {
             let progress: FileOpProgress
             switch kind {
-                case .move: progress = try await FileOpsEngine.shared.move(items: urls, to: dest)
-                case .copy: progress = try await FileOpsEngine.shared.copy(items: urls, to: dest)
+                case .move: progress = try await FileOpsEngine.shared.move(items: urls, to: dest, known: known)
+                case .copy: progress = try await FileOpsEngine.shared.copy(items: urls, to: dest, known: known)
                 case .abort: return
             }
             if kind == .move && progress.errors.isEmpty && !progress.isCancelled {

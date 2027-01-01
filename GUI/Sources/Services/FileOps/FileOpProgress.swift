@@ -36,6 +36,10 @@ final class FileOpProgress {
     // MARK: - Configured at init
     private(set) var totalFiles: Int
     private(set) var totalBytes: Int64
+    private(set) var estimatedTotalBytes: Int64 = 0
+    private(set) var isDiscovering = false
+    private(set) var hasKnownDirectoryEstimate = false
+    private(set) var knownTotalIsRecursive = false
     let operationType: FileOpType
     let destinationURL: URL?
     /// Short «volume/top-dir» source label shown after the operation title.
@@ -73,8 +77,17 @@ final class FileOpProgress {
     var fraction: Double {
         // Bytes are the work measure whenever totals are known; the same value
         // drives the bar, the percent text and the ETA so they never disagree.
-        if totalBytes > 0 { return min(Double(processedBytes) / Double(totalBytes), 1) }
+        let total = effectiveTotalBytes
+        if total > 0 { return min(Double(processedBytes) / Double(total), 1) }
         return totalFiles > 0 ? min(Double(processedFiles + skippedFiles) / Double(totalFiles), 1) : 0
+    }
+
+    var effectiveTotalBytes: Int64 {
+        isDiscovering ? max(totalBytes, estimatedTotalBytes) : totalBytes
+    }
+
+    var currentDisplayFraction: Double {
+        isCompleted ? 1 : min(fraction, 0.99)
     }
 
     var statusText: String {
@@ -110,13 +123,14 @@ final class FileOpProgress {
     // MARK: - ETA State (used by FileOpProgress+Status.swift)
     var smoothedRateBps: Double = 0
     var cachedRateBps: Double = 0
+    var rateIsMeasured = false
     var cachedETA: TimeInterval?
     var lastETACompute = Date.distantPast
     var displayedFraction: Double = 0
     var lastRefresh = Date.distantPast
 
     var showsProgressBar: Bool {
-        totalFiles > 1 || totalBytes >= 8 * 1024 * 1024
+        totalFiles > 1 || effectiveTotalBytes >= 8 * 1024 * 1024
     }
 
     // MARK: - Init
@@ -145,8 +159,14 @@ final class FileOpProgress {
     func setTotals(files: Int, bytes: Int64) {
         totalFiles = files
         totalBytes = bytes
+        estimatedTotalBytes = 0
+        isDiscovering = false
+        hasKnownDirectoryEstimate = false
+        knownTotalIsRecursive = false
         displayedFraction = 0
         smoothedRateBps = 0
+        cachedRateBps = 0
+        rateIsMeasured = false
         cachedETA = nil
         lastETACompute = Date.distantPast
         refreshPanel(force: true)
@@ -157,6 +177,30 @@ final class FileOpProgress {
         totalFiles += files
         totalBytes += bytes
         refreshPanel(force: false)
+    }
+
+    // MARK: - Discovery Totals
+    func beginDiscovery(
+        files: Int,
+        bytes: Int64,
+        directoryEstimateBytes: Int64,
+        directoryEstimatesAreRecursive: Bool
+    ) {
+        estimatedTotalBytes = totalBytes + bytes + directoryEstimateBytes
+        isDiscovering = true
+        hasKnownDirectoryEstimate = directoryEstimateBytes > 0
+        knownTotalIsRecursive = directoryEstimatesAreRecursive
+        addDiscovered(files: files, bytes: bytes)
+        refreshPanel(force: true)
+    }
+
+    func finishDiscovery() {
+        guard isDiscovering else { return }
+        isDiscovering = false
+        estimatedTotalBytes = 0
+        hasKnownDirectoryEstimate = false
+        knownTotalIsRecursive = false
+        refreshPanel(force: true)
     }
 
     // MARK: - Updates (call from workers via MainActor hop)
@@ -208,6 +252,7 @@ final class FileOpProgress {
         isCancelled = true
         cancelToken.cancel()
         endTime = Date()
+        finishDiscovery()
         guard usesProgressPanel else { return }
         progressPanel.appendLog("Cancelled by user")
         if !progressPanel.isBackground { progressPanel.finish(success: false, message: "Cancelled") }
@@ -221,6 +266,7 @@ final class FileOpProgress {
         isCancelled = true
         cancelToken.cancel()
         endTime = Date()
+        finishDiscovery()
         logFlushTask?.cancel()
         logFlushTask = nil
         pendingLogLines.removeAll()
@@ -235,6 +281,7 @@ final class FileOpProgress {
         unregisterActive()
         isCompleted = true
         endTime = Date()
+        finishDiscovery()
         flushLog()
         let succeededFiles = processedFiles - errors.count
         if usesProgressPanel {

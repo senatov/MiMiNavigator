@@ -101,6 +101,12 @@ actor DirectorySizeService {
         await requestSizeResult(for: url).size
     }
 
+    // MARK: - Cached Size Without Scanning
+    /// Returns an existing entry with matching root mtime; never starts a tree walk.
+    func cachedSizeIfAvailable(for url: URL) async -> Int64? {
+        await cachedSize(for: url)
+    }
+
     // MARK: - Request With Outcome
     func requestSizeResult(for url: URL) async -> DirectorySizeScanResult {
         guard !Self.cancellation.isCancelled else { return .cancelled }

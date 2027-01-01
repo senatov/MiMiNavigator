@@ -122,7 +122,7 @@ extension ProgressPanel {
 
     // MARK: - Add Progress Bar
     func addProgressBar(to containerView: NSView) {
-        let progress = ProgressBar3D()
+        let progress = GradientProgressBar()
         progress.translatesAutoresizingMaskIntoConstraints = false
         containerView.addSubview(progress)
         progressIndicator = progress

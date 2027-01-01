@@ -16,48 +16,91 @@ import Foundation
 struct KnownItemInfo: Sendable {
     let size: Int64
     let isDirectory: Bool
+    let directorySize: Int64?
+    let directorySizeIsExact: Bool
+    init(size: Int64, isDirectory: Bool, directorySize: Int64? = nil, directorySizeIsExact: Bool = false) {
+        self.size = size
+        self.isDirectory = isDirectory
+        self.directorySize = directorySize
+        self.directorySizeIsExact = directorySizeIsExact
+    }
+}
+
+// MARK: - Probe Entry
+struct ProbeEntry: Sendable {
+    let url: URL
+    /// Leaf-file bytes, or the available directory-size estimate.
+    let size: Int64
+    let isDirectory: Bool
+    let directorySizeIsExact: Bool
 }
 
 // MARK: - Item Probe
 extension FileOpsEngine {
 
     struct ProbeResult {
-        let entries: [(url: URL, size: Int64, isDirectory: Bool)]
+        let entries: [ProbeEntry]
         var hasDirectories: Bool { entries.contains { $0.isDirectory } }
-        /// Lower bound for the upfront free-space check (directories unknown yet).
+        /// Leaf files only; used by file-only plans and existing tests.
         var knownFileBytes: Int64 { entries.filter { !$0.isDirectory }.reduce(Int64(0)) { $0 + $1.size } }
+        /// Recursive or shallow directory estimates already available without a tree walk.
+        var knownDirectoryBytes: Int64 { entries.filter { $0.isDirectory }.reduce(Int64(0)) { $0 + $1.size } }
+        var directoryEstimatesAreRecursive: Bool {
+            let estimates = entries.filter { $0.isDirectory && $0.size > 0 }
+            return !estimates.isEmpty && estimates.allSatisfy(\.directorySizeIsExact)
+        }
     }
 
     /// Stats only the selected top-level items — never walks into directories.
+    /// Directory seeds come from panel metadata or the existing size cache only.
     func probeItems(_ items: [URL], known: [URL: KnownItemInfo]?) async -> ProbeResult {
         guard !items.isEmpty else { return ProbeResult(entries: []) }
-        var stated: [URL: (size: Int64, isDirectory: Bool)] = [:]
+        var stated: [URL: ProbeEntry] = [:]
         let unknown = items.filter { known?[$0] == nil }
         if !unknown.isEmpty {
-            await withTaskGroup(of: (URL, Int64, Bool).self) { group in
+            await withTaskGroup(of: ProbeEntry.self) { group in
                 for item in unknown {
                     group.addTask(priority: .userInitiated) {
                         let fm = FileManager.default
                         var isDir: ObjCBool = false
                         guard fm.fileExists(atPath: item.path, isDirectory: &isDir) else {
-                            return (item, 0, false)
+                            return ProbeEntry(url: item, size: 0, isDirectory: false, directorySizeIsExact: false)
                         }
-                        guard !isDir.boolValue else { return (item, 0, true) }
+                        if isDir.boolValue {
+                            let cached = await DirectorySizeService.shared.cachedSizeIfAvailable(for: item)
+                            return ProbeEntry(url: item, size: cached ?? 0, isDirectory: true, directorySizeIsExact: cached != nil)
+                        }
                         let size = (try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                        return (item, Int64(size), false)
+                        return ProbeEntry(url: item, size: Int64(size), isDirectory: false, directorySizeIsExact: false)
                     }
                 }
-                for await (url, size, isDir) in group { stated[url] = (size, isDir) }
+                for await entry in group { stated[entry.url] = entry }
             }
         }
-        let entries = items.map { url -> (url: URL, size: Int64, isDirectory: Bool) in
+        var entries: [ProbeEntry] = []
+        for url in items {
             if let info = known?[url] {
-                return (url, info.isDirectory ? 0 : info.size, info.isDirectory)
+                guard info.isDirectory else {
+                    entries.append(ProbeEntry(url: url, size: info.size, isDirectory: false, directorySizeIsExact: false))
+                    continue
+                }
+                let cached: Int64?
+                let isExact: Bool
+                if let directorySize = info.directorySize {
+                    cached = directorySize
+                    isExact = info.directorySizeIsExact
+                } else {
+                    cached = await DirectorySizeService.shared.cachedSizeIfAvailable(for: url)
+                    isExact = cached != nil
+                }
+                entries.append(ProbeEntry(url: url, size: cached ?? 0, isDirectory: true, directorySizeIsExact: isExact))
+                continue
             }
             if let stat = stated[url] {
-                return (url, stat.isDirectory ? 0 : stat.size, stat.isDirectory)
+                entries.append(stat)
+                continue
             }
-            return (url, 0, false)
+            entries.append(ProbeEntry(url: url, size: 0, isDirectory: false, directorySizeIsExact: false))
         }
         return ProbeResult(entries: entries)
     }
@@ -96,9 +139,16 @@ extension FileOpsEngine {
     ) async throws {
         let token = progress.cancelToken
         guard !token.isCancelled else { return }
-        // Seed totals with what the probe already knows (leaf files only).
+        // Seed totals with leaf files and any existing directory-size estimates.
+        // Actual walk discovery remains separate, so estimates are never added twice.
         let seededFiles = probe.entries.filter { !$0.isDirectory }.count
-        progress.addDiscovered(files: seededFiles, bytes: probe.knownFileBytes)
+        progress.beginDiscovery(
+            files: seededFiles,
+            bytes: probe.knownFileBytes,
+            directoryEstimateBytes: probe.knownDirectoryBytes,
+            directoryEstimatesAreRecursive: probe.directoryEstimatesAreRecursive
+        )
+        defer { progress.finishDiscovery() }
         let stream = AsyncStream<WalkEvent>.makeStream()
         // External media start with a moderate look-ahead and initial parallelism;
         // the walk controller backs off on I/O errors and recovers when stable.

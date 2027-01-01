@@ -4,6 +4,7 @@
 // Description: Tests for the bounded-parallelism primitives used by recursive
 //   SFTP transfers — semaphore permit bound, permit handoff, progress fractions.
 
+import AppKit
 import Foundation
 import XCTest
 @testable import MiMiNavigator
@@ -265,5 +266,119 @@ final class ProgressOperationGateTests: XCTestCase {
         XCTAssertTrue(progress.errors.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination.appendingPathComponent(source.lastPathComponent).path))
         XCTAssertFalse(gate.isActive)
+    }
+}
+
+// MARK: - Progress Reporting Tests
+
+@MainActor
+final class ProgressReportingTests: XCTestCase {
+    private func makeProgress() -> FileOpProgress {
+        FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: nil)
+    }
+
+    // MARK: - Discovery Totals
+
+    func testDiscoverySeedIsNotDoubleCountedAndStatusLabelsEstimate() {
+        let progress = makeProgress()
+        let megabyte: Int64 = 1024 * 1024
+        progress.beginDiscovery(files: 0, bytes: 0, directoryEstimateBytes: 300 * megabyte, directoryEstimatesAreRecursive: true)
+        progress.addDiscovered(files: 1, bytes: 200 * megabyte)
+        progress.fileCompleted(name: "a", success: true)
+        progress.add(bytes: 500)
+        XCTAssertEqual(progress.totalBytes, 200 * megabyte)
+        XCTAssertEqual(progress.effectiveTotalBytes, 300 * megabyte)
+        let estimated = progress.informativeStatusText(eta: nil)
+        XCTAssertTrue(estimated.contains("≈"))
+        XCTAssertTrue(estimated.contains("cached"))
+        progress.addDiscovered(files: 1, bytes: 100 * megabyte)
+        progress.finishDiscovery()
+        XCTAssertEqual(progress.totalBytes, 300 * megabyte)
+        XCTAssertEqual(progress.effectiveTotalBytes, 300 * megabyte)
+        XCTAssertFalse(progress.informativeStatusText(eta: nil).contains("cached"))
+    }
+
+    func testDisplayedFractionFollowsTotalRevision() {
+        let progress = makeProgress()
+        progress.usesProgressPanel = true
+        progress.setTotals(files: 2, bytes: 0)
+        progress.beginDiscovery(files: 0, bytes: 0, directoryEstimateBytes: 1000, directoryEstimatesAreRecursive: true)
+        progress.add(bytes: 500)
+        progress.updateProgressDisplay(eta: nil)
+        XCTAssertEqual(progress.displayedFraction, 0.5, accuracy: 0.001)
+        progress.addDiscovered(files: 1, bytes: 3000)
+        progress.updateProgressDisplay(eta: nil)
+        XCTAssertEqual(progress.effectiveTotalBytes, 3000)
+        XCTAssertEqual(progress.displayedFraction, 1.0 / 6, accuracy: 0.001)
+        progress.finishDiscovery()
+    }
+
+    // MARK: - Existing Cache Probe
+
+    func testProbeReadsExistingDirectoryCache() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let source = root.appendingPathComponent("source", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data("hello".utf8).write(to: source.appendingPathComponent("a.txt"))
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sized = await DirectorySizeService.shared.requestSizeResult(for: source)
+        XCTAssertEqual(sized.size, 5)
+        let probe = await FileOpsEngine.shared.probeItems([source], known: nil)
+        XCTAssertEqual(probe.knownDirectoryBytes, 5)
+        XCTAssertTrue(probe.directoryEstimatesAreRecursive)
+    }
+
+    // MARK: - Single-Pass With Known Estimate
+
+    func testSinglePassWithKnownEstimateKeepsActualFinalTotal() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let source = root.appendingPathComponent("source", isDirectory: true)
+        let destination = root.appendingPathComponent("destination", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+        try Data("hello".utf8).write(to: source.appendingPathComponent("a.txt"))
+        defer { try? FileManager.default.removeItem(at: root) }
+        let known = [source: KnownItemInfo(size: 0, isDirectory: true, directorySize: 1_000_000, directorySizeIsExact: true)]
+        let probe = await FileOpsEngine.shared.probeItems([source], known: known)
+        XCTAssertEqual(probe.knownDirectoryBytes, 1_000_000)
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: destination)
+        try await FileOpsEngine.shared.executeSinglePass(items: [source], destination: destination, operation: .copy, progress: progress, probe: probe)
+        XCTAssertEqual(progress.totalBytes, 5)
+        XCTAssertEqual(progress.effectiveTotalBytes, 5)
+        XCTAssertEqual(progress.processedBytes, 5)
+        XCTAssertFalse(progress.isDiscovering)
+        XCTAssertEqual(try? Data(contentsOf: destination.appendingPathComponent("source/a.txt")), Data("hello".utf8))
+    }
+
+    // MARK: - Nominal Rate
+
+    func testNominalRateIsLabeled() {
+        let progress = FileOpProgress(totalFiles: 1, totalBytes: 1024 * 1024 * 1024, type: .copy, destination: nil)
+        XCTAssertNotNil(progress.computeETA(now: Date()))
+        XCTAssertFalse(progress.rateIsMeasured)
+        XCTAssertTrue(progress.speedText.contains("nominal"))
+    }
+
+    // MARK: - Gradient Control
+
+    func testGradientProgressBarStateAndRendering() throws {
+        let bar = GradientProgressBar(frame: NSRect(x: 0, y: 0, width: 320, height: 52))
+        bar.setProgress(0.6, detail: "60%")
+        XCTAssertEqual(bar.fraction, 0.6)
+        XCTAssertEqual(bar.detailText, "60%")
+        XCTAssertEqual(GradientProgressBar.gradientColors.count, 4)
+        bar.setIndeterminate("Working…")
+        XCTAssertTrue(bar.isIndeterminate)
+        bar.stopAnimating()
+        XCTAssertFalse(bar.isIndeterminate)
+        bar.setProgress(1.4, detail: "100%")
+        XCTAssertEqual(bar.fraction, 1)
+        bar.setProgress(0.6, detail: "60%")
+        bar.layoutSubtreeIfNeeded()
+        bar.displayIfNeeded()
+        let bitmap = try XCTUnwrap(bar.bitmapImageRepForCachingDisplay(in: bar.bounds))
+        bar.cacheDisplay(in: bar.bounds, to: bitmap)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        XCTAssertGreaterThan(png.count, 1000)
     }
 }

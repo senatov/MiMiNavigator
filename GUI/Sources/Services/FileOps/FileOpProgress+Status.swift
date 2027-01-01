@@ -18,9 +18,8 @@ extension FileOpProgress {
     /// Stored state lives in FileOpProgress.swift (extensions cannot hold
     /// stored properties): smoothedRateBps, cachedRateBps, cachedETA,
     /// lastETACompute, displayedFraction, lastRefresh.
-    /// Hybrid estimate: theoretical nominal rate until enough sample exists,
-    /// then the EMA-smoothed measured average. Recomputed at most once per
-    /// second so the displayed value stops jumping.
+    /// Hybrid estimate: clearly labeled nominal rate until enough sample exists,
+    /// then the EMA-smoothed measured average. Recomputed at most once per second.
     static let nominalRateBps: Double = 50 * 1024 * 1024
     static let measuredMinBytes: Int64 = 16 * 1024 * 1024
     static let measuredMinElapsed: TimeInterval = 3
@@ -29,20 +28,25 @@ extension FileOpProgress {
     /// Rich multi-line status with bytes, speed and ETA — only for long-running
     /// operations; small/medium jobs keep the classic short status untouched.
     var showsInformativeStatus: Bool {
-        totalBytes >= Self.informativeBytes || elapsed >= Self.informativeElapsed
+        effectiveTotalBytes >= Self.informativeBytes || elapsed >= Self.informativeElapsed
     }
 
     func computeETA(now: Date) -> TimeInterval? {
-        guard !isCompleted, totalBytes > processedBytes else { return nil }
+        guard !isCompleted, effectiveTotalBytes > processedBytes else {
+            cachedETA = nil
+            return nil
+        }
         guard now.timeIntervalSince(lastETACompute) >= 1 else { return cachedETA }
         lastETACompute = now
-        let remaining = Double(totalBytes - processedBytes)
+        let remaining = Double(effectiveTotalBytes - processedBytes)
         let measured = averageBps
         if elapsed >= Self.measuredMinElapsed, processedBytes >= Self.measuredMinBytes, measured > 0 {
             smoothedRateBps = smoothedRateBps > 0 ? smoothedRateBps * 0.7 + measured * 0.3 : measured
             cachedRateBps = smoothedRateBps
+            rateIsMeasured = true
         } else {
             cachedRateBps = Self.nominalRateBps
+            rateIsMeasured = false
         }
         cachedETA = remaining / cachedRateBps
         return cachedETA
@@ -60,33 +64,62 @@ extension FileOpProgress {
         ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
     }
 
-    /// Speed display; implausible values (instant APFS clones) are labeled
-    /// instead of showing absurd GB/s numbers.
+    /// Speed display always identifies whether the rate is nominal or measured.
     var speedText: String {
         let rate = cachedRateBps
-        guard rate > 0 else { return "" }
-        if rate > 2 * 1024 * 1024 * 1024 { return "instant (APFS clone)" }
-        return "\(byteCount(Int64(rate)))/s"
+        guard rate > 0 else { return "speed: measuring…" }
+        if rateIsMeasured, rate > 2 * 1024 * 1024 * 1024 { return "instant (APFS clone)" }
+        let formatted = "\(byteCount(Int64(rate)))/s"
+        return rateIsMeasured ? "\(formatted) avg" : "~\(formatted) nominal"
     }
 
     func informativeStatusText(eta: TimeInterval?) -> String {
         guard showsInformativeStatus else {
             return "\(operationType.title) \(min(processedFiles + 1, totalFiles)) / \(totalFiles)"
         }
-        let percent = Int((fraction * 100).rounded())
-        // Show the directory of the file being copied right now, never the file
-        // itself: «Copying: Untitled/abc/cde…/.git/aaa · N of M files».
+        let percent = Int((currentDisplayFraction * 100).rounded())
         let dirLabel: String
         if currentFileName.isEmpty {
             dirLabel = sourceShortDescription ?? ""
         } else {
             dirLabel = middleTruncate(volumeRelativePath((currentFileName as NSString).deletingLastPathComponent))
         }
+        let fileProgress = isDiscovering
+            ? "\(processedFiles) of \(totalFiles) files discovered"
+            : "\(processedFiles) of \(totalFiles) files"
         let line1 = dirLabel.isEmpty
-            ? "\(operationType.title)… \(processedFiles) of \(totalFiles) files"
-            : "\(operationType.title): \(dirLabel) · \(processedFiles) of \(totalFiles) files"
-        let line2 = totalBytes > 0 ? "\(byteCount(processedBytes)) of \(byteCount(totalBytes)) (\(percent)%)" : ""
-        let etaText = eta.map { "≈ \(progressPanel.formatRemainingTime($0)) left" } ?? ""
+            ? "\(operationType.title)… \(fileProgress)"
+            : "\(operationType.title): \(dirLabel) · \(fileProgress)"
+        let total = effectiveTotalBytes
+        let line2: String
+        if total > 0 {
+            let formattedTotal = byteCount(total)
+            let totalText: String
+            if isDiscovering {
+                let qualifier = hasKnownDirectoryEstimate
+                    ? (knownTotalIsRecursive ? "cached" : "estimated")
+                    : "discovered"
+                totalText = "≈ \(formattedTotal) (\(qualifier))"
+            } else {
+                totalText = formattedTotal
+            }
+            let remaining = max(0, total - processedBytes)
+            let remainingText: String
+            if !isCompleted, remaining > 0 {
+                remainingText = isDiscovering ? " · ≈ \(byteCount(remaining)) left" : " · \(byteCount(remaining)) left"
+            } else {
+                remainingText = ""
+            }
+            line2 = "\(byteCount(processedBytes)) of \(totalText) (\(percent)%)\(remainingText)"
+        } else {
+            line2 = ""
+        }
+        let etaText: String
+        if let eta {
+            etaText = "≈ \(progressPanel.formatRemainingTime(eta)) left"
+        } else {
+            etaText = isDiscovering ? "ETA: discovering…" : "ETA: measuring…"
+        }
         let line3 = [speedText, etaText, "elapsed \(progressPanel.formatRemainingTime(elapsed))"]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
@@ -108,10 +141,9 @@ extension FileOpProgress {
     func updateProgressDisplay(eta: TimeInterval?) {
         guard usesProgressPanel else { return }
         if showsProgressBar {
-            // Monotonic within an operation: discovery growing totals must not
-            // move the bar backwards; never show full before actual completion.
-            let raw = isCompleted ? 1.0 : min(fraction, 0.99)
-            displayedFraction = max(displayedFraction, raw)
+            // Newly discovered bytes can revise the total in either direction.
+            // Show that correction instead of freezing a misleading monotonic bar.
+            displayedFraction = currentDisplayFraction
             let percent = Int((displayedFraction * 100).rounded())
             let detail: String
             if isCompleted {

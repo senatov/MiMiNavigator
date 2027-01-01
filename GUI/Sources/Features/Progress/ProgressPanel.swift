@@ -27,7 +27,7 @@ final class ProgressPanel: NSObject {
         static let titleSpacing: CGFloat = 8
         static let statusTopSpacing: CGFloat = 6
         static let progressTopSpacing: CGFloat = 8
-        static let progressHeight: CGFloat = 34
+        static let progressHeight: CGFloat = 52
         static let logTopSpacing: CGFloat = 8
         static let buttonBottomInset: CGFloat = 10
         static let logCornerRadius: CGFloat = 6
@@ -37,7 +37,7 @@ final class ProgressPanel: NSObject {
         static let buttonMinWidth: CGFloat = 92
         static let buttonHeight: CGFloat = 30
         static let autoCloseCheckboxSpacing: CGFloat = 12
-        static let minimumPanelHeight: CGFloat = 182
+        static let minimumPanelHeight: CGFloat = 200
     }
 
     // MARK: - UI
@@ -46,7 +46,7 @@ final class ProgressPanel: NSObject {
     var iconView: NSImageView?
     var titleLabel: NSTextField?
     var statusLabel: NSTextField?
-    var progressIndicator: ProgressBar3D?
+    var progressIndicator: GradientProgressBar?
     var progressHeightConstraint: NSLayoutConstraint?
     var logTextView: NSTextView?
     var scrollView: NSScrollView?

@@ -35,7 +35,7 @@ final class BatchOperationManager {
         log.info("[BatchOpMgr] copy \(files.count) → \(destination.path)")
         let urls = files.map(\.urlValue)
         let known = Dictionary(uniqueKeysWithValues: files.map {
-            ($0.urlValue, KnownItemInfo(size: $0.sizeInBytes, isDirectory: $0.isDirectory))
+            ($0.urlValue, KnownItemInfo(file: $0))
         })
         await appState.scanner.beginBatchMutation()
         do {
@@ -72,7 +72,7 @@ final class BatchOperationManager {
         log.info("[BatchOpMgr] move \(files.count) → \(destination.path)")
         let urls = files.map(\.urlValue)
         let known = Dictionary(uniqueKeysWithValues: files.map {
-            ($0.urlValue, KnownItemInfo(size: $0.sizeInBytes, isDirectory: $0.isDirectory))
+            ($0.urlValue, KnownItemInfo(file: $0))
         })
         await appState.scanner.beginBatchMutation()
         do {

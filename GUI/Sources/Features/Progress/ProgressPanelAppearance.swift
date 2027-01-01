@@ -35,7 +35,7 @@ final class ProgressPanelAppearance {
     static let defaultWidth: CGFloat = 522
     static let defaultHeight: CGFloat = 519
     static let defaultMinWidth: CGFloat = 380
-    static let defaultMinHeight: CGFloat = 168
+    static let defaultMinHeight: CGFloat = 200
     static let defaultAutoCloseSeconds = 0.5
     static let defaultAutoCloseEnabled = true
 
@@ -58,11 +58,11 @@ final class ProgressPanelAppearance {
 
     var bgColor: NSColor       { Self.nsColor(hex: hexBackground) ?? NSColor(calibratedRed: 1, green: 0.97, blue: 0.86, alpha: 1) }
     var borderColor: NSColor   { Self.nsColor(hex: hexBorder) ?? .separatorColor }
-    var logFont: NSFont        { NSFont(name: logFontName, size: CGFloat(logFontSize)) ?? .monospacedSystemFont(ofSize: CGFloat(logFontSize), weight: .light) }
+    var logFont: NSFont        { NSFont(name: logFontName, size: CGFloat(logFontSize)) ?? .monospacedSystemFont(ofSize: CGFloat(logFontSize), weight: .regular) }
     var logColor: NSColor      { Self.nsColor(hex: hexLogColor) ?? .textColor }
-    var titleFont: NSFont      { .systemFont(ofSize: 13, weight: .light) }
+    var titleFont: NSFont      { .systemFont(ofSize: 13, weight: .semibold) }
     var titleColor: NSColor    { Self.nsColor(hex: hexTitleColor) ?? .labelColor }
-    var statusFont: NSFont     { .systemFont(ofSize: 11.5, weight: .regular) }
+    var statusFont: NSFont     { .systemFont(ofSize: 11.5, weight: .medium) }
     var statusColor: NSColor   { Self.nsColor(hex: hexStatusColor) ?? .secondaryLabelColor }
 
     /// Bridge: hex string → NSColor via SwiftUI Color(hex:)

@@ -151,6 +151,7 @@ extension ProgressPanel {
         titleLabel?.textColor = a.titleColor
         statusLabel?.font = a.statusFont
         statusLabel?.textColor = a.statusColor
+        progressIndicator?.refreshAppearance()
         configureLogContainerAppearance()
         log.debug("[ProgressPanel] appearance refreshed")
     }
