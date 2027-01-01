@@ -10,9 +10,10 @@ import XCTest
 final class MiMiNavigatorUITestsLaunchTests: XCTestCase {
 
     // MARK: -
-    override class var runsForEachTargetApplicationUIConfiguration: Bool {
-        true
-    }
+    // NOTE: runsForEachTargetApplicationUIConfiguration must stay disabled (the default).
+    // Enabling it makes XCTest cycle the macOS system appearance by writing
+    // AppleInterfaceStyle into the global preferences domain — and an interrupted
+    // run leaves the whole system in Dark mode.
 
     // MARK: -
     override func setUpWithError() throws {

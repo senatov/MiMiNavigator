@@ -49,6 +49,7 @@ final class ContextMenuIconTests: XCTestCase {
     }
     // MARK: - Color separation in both appearances
     func testActionColorsSurviveDrawing() throws {
+        let previous = NSAppearance.currentDrawing()
         for mode in [NSAppearance.Name.aqua, .darkAqua] {
             let appearance = try XCTUnwrap(NSAppearance(named: mode))
             appearance.performAsCurrentDrawingAppearance {
@@ -63,6 +64,10 @@ final class ContextMenuIconTests: XCTestCase {
                 }
                 XCTAssertEqual(colors.count, 5)
             }
+            // Regression guard: the scoped appearance must not leak into the process.
+            // (No manual restore here — the deprecated setters persist to global prefs.)
+            XCTAssertEqual(NSAppearance.currentDrawing(), previous,
+                           "performAsCurrentDrawingAppearance leaked \(mode) into the process")
         }
     }
     // MARK: - Sample an opaque pixel

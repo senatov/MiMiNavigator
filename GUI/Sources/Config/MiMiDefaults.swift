@@ -40,13 +40,30 @@ final class MiMiDefaults {
 
     // MARK: - Init
     private init() {
-        dirURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(Constants.defaultsDirectoryName, isDirectory: true)
+        if Self.runningUnderXCTest {
+            // Test host: isolate all preference writes in a per-process temp
+            // directory so tests never pollute the real ~/.mimi/defaults.json.
+            dirURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("MiMiNavigatorTests-\(UUID().uuidString)", isDirectory: true)
+        } else {
+            dirURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(Constants.defaultsDirectoryName, isDirectory: true)
+        }
         fileURL = dirURL.appendingPathComponent(Constants.defaultsFileName)
         isNewProfile = !FileManager.default.fileExists(atPath: fileURL.path)
         ensureDirectory()
         load()
-        migrateFromUserDefaultsIfNeeded()
+        if !Self.runningUnderXCTest { migrateFromUserDefaultsIfNeeded() }
         subscribeTermination()
+    }
+
+    // MARK: - Test Detection
+    /// Env vars are set at process exec (before the test bundle injects), unlike
+    /// NSClassFromString which only works after injection — so check env first.
+    private static var runningUnderXCTest: Bool {
+        let env = ProcessInfo.processInfo.environment
+        if let session = env["XCTestSessionIdentifier"], !session.isEmpty { return true }
+        if let bundle = env["XCTestBundlePath"], !bundle.isEmpty { return true }
+        return NSClassFromString("XCTestCase") != nil
     }
 
 
