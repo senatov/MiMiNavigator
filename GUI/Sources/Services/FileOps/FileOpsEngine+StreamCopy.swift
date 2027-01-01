@@ -73,7 +73,7 @@ extension FileOpsEngine {
                 return .failure(.invalidDest(destination.path))
             }
         }
-        guard let output = try? FileHandle(forWritingAtPath: destination.path) else {
+        guard let output = FileHandle(forWritingAtPath: destination.path) else {
             try? input.close()
             return .failure(.invalidDest(destination.path))
         }
