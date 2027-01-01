@@ -30,6 +30,10 @@ extension FileOpsEngine {
             return quickProgress
         }
         showPanel(progress: progress, itemCount: items.count, operation: "move")
+        if destinationIsReadOnly(destination) {
+            reportReadOnlyDestination(progress: progress, destination: destination, operation: .move)
+            return progress
+        }
         for (index, item) in items.enumerated() {
             guard !progress.isCancelled else { break }
             let remaining = items.count - index

@@ -74,6 +74,13 @@ extension FileOpsEngine {
         }.value
     }
 
+    /// Read-only destination volumes (NTFS via fskit always mounts read-only)
+    /// must fail fast with a clear error instead of thousands of per-file failures.
+    func destinationIsReadOnly(_ destination: URL) -> Bool {
+        guard let vals = try? destination.resourceValues(forKeys: [.volumeIsReadOnlyKey]) else { return false }
+        return vals.volumeIsReadOnly == true
+    }
+
     // MARK: - Immutable Flag Handling
 
     /// Read-only source volumes (NTFS via fskit maps the read-only attribute to

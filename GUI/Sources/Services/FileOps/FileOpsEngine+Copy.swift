@@ -22,6 +22,10 @@ extension FileOpsEngine {
     ) async throws -> FileOpProgress {
         let progress = createProgress(items: items, type: .copy, destination: destination)
         showPanel(progress: progress, itemCount: items.count, operation: "copy")
+        if destinationIsReadOnly(destination) {
+            reportReadOnlyDestination(progress: progress, destination: destination, operation: .copy)
+            return progress
+        }
         let token = progress.cancelToken
         // Probe stats only the selected top-level items — never walks into directories.
         let probe = await probeItems(items, known: known)
@@ -59,6 +63,15 @@ extension FileOpsEngine {
     }
 
     // MARK: - Insufficient Space Report
+
+    func reportReadOnlyDestination(progress: FileOpProgress, destination: URL, operation: FileOpType) {
+        progress.fileCompleted(
+            name: "Destination",
+            success: false,
+            error: "Destination volume is read-only: \(destination.path). No files were \(operation == .copy ? "copied" : "moved")."
+        )
+        progress.complete()
+    }
 
     private func reportInsufficientSpace(progress: FileOpProgress, required: Int64, available: Int64) {
         let requiredText = ByteCountFormatter.string(fromByteCount: required, countStyle: .file)

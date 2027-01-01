@@ -18,6 +18,10 @@ final class BatchOpsCoord {
 
     private let batchManager = BatchOperationManager.shared
 
+    /// Set synchronously when a foreground transfer starts, cleared when it
+    /// ends; rejects re-entrant operations that would share the singleton UI.
+    private var transferInFlight = false
+
     private init() {
         log.debug("[BatchOperationCoordinator] initialized")
     }
@@ -39,6 +43,10 @@ final class BatchOpsCoord {
     // MARK: - Copy explicit selection
     func initiateCopy(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         hideTransientPopups("copy")
+        guard !transferInFlight, CntMenuCoord.shared.activeDialog == nil else {
+            log.warning("[BatchOps] copy rejected: operation or dialog already active")
+            return
+        }
         guard !files.isEmpty else {
             log.warning("[BatchOps] copy: no files selected")
             return
@@ -75,6 +83,10 @@ final class BatchOpsCoord {
     // MARK: - Move explicit selection
     func initiateMove(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         hideTransientPopups("move")
+        guard !transferInFlight, CntMenuCoord.shared.activeDialog == nil else {
+            log.warning("[BatchOps] move rejected: operation or dialog already active")
+            return
+        }
         guard !files.isEmpty else {
             log.warning("[BatchOperationCoordinator] move: no files selected")
             return
@@ -105,12 +117,27 @@ final class BatchOpsCoord {
         files: [CustomFile], destination: URL, sourcePanel: FavPanelSide,
         appState: AppState, moveSource: Bool, inBackground: Bool, historyOnly: Bool
     ) {
+        // Re-entrancy guard: two concurrent foreground operations share the
+        // singleton progress panel and conflict coordinator, which corrupts
+        // both UIs and can hang an operation silently. Set synchronously so
+        // even a double-click milliseconds apart cannot slip a second one in.
+        if !inBackground {
+            guard !transferInFlight else {
+                log.warning("[BatchOps] transfer rejected: another operation is already in flight")
+                return
+            }
+            transferInFlight = true
+        }
         hideTransientPopups(moveSource ? "move-execute" : "copy-execute")
-        if moveSource && moveTouchesS3(source: appState.url(for: sourcePanel), destination: destination) { return }
+        if moveSource && moveTouchesS3(source: appState.url(for: sourcePanel), destination: destination) {
+            if !inBackground { transferInFlight = false }
+            return
+        }
         let sourceIsRemote = files.contains { AppState.isRemotePath($0.urlValue) }
         let destinationIsRemote = AppState.isRemotePath(destination)
         let isRemoteTransfer = sourceIsRemote || destinationIsRemote
-        Task {
+        Task { @MainActor in
+            defer { if !inBackground { transferInFlight = false } }
             await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, requiresProgress: isRemoteTransfer, operation: moveSource ? .move : .copy) {
                 if sourceIsRemote && destinationIsRemote {
                     await performRemoteToRemoteTransfer(files: files, destination: destination, sourcePanel: sourcePanel, appState: appState, moveSource: moveSource)

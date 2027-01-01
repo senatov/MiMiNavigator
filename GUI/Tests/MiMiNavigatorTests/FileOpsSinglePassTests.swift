@@ -344,6 +344,27 @@ final class FileOpsSinglePassTests: XCTestCase {
             "immutable flag must not propagate from a read-only volume")
     }
 
+    // MARK: - Read-Only Destination
+
+    func testCopyToReadOnlyDestinationFailsFast() async throws {
+        let marker = URL(fileURLWithPath: "/tmp/mimi_readonly_test_src")
+        guard let srcDir = try? String(contentsOf: marker, encoding: .utf8)
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !srcDir.isEmpty else {
+            throw XCTSkip("create /tmp/mimi_readonly_test_src with a directory on a read-only volume")
+        }
+        let readOnlyDest = URL(fileURLWithPath: srcDir, isDirectory: true)
+        guard let vals = try? readOnlyDest.resourceValues(forKeys: [.volumeIsReadOnlyKey]),
+              vals.volumeIsReadOnly == true else {
+            throw XCTSkip("marker volume is not read-only")
+        }
+        let sourceFile = root.appendingPathComponent("f.txt")
+        try Data("data".utf8).write(to: sourceFile)
+        let progress = try await FileOpsEngine.shared.copy(items: [sourceFile], to: readOnlyDest)
+        XCTAssertEqual(progress.errors.count, 1)
+        XCTAssertTrue(progress.errors[0].error.contains("read-only"))
+    }
+
     // MARK: - Batch Error Isolation
 
     func testBatchContinuesAfterConflictResolutionFailure() async throws {
