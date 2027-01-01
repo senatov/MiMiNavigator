@@ -81,6 +81,9 @@ extension FileOpsEngine {
 
 
     func fileSize(url: URL) -> Int64 {
+        // `.fileSizeKey` is undefined for directories. Delete progress falls
+        // back to item counts for them; recursive byte scans belong to planning.
+        if isDirectory(url: url) { return 0 }
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
             log.warning("[FileOpsEngine] fileSize failed path='\(url.path)' returning 0")
             return 0

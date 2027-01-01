@@ -138,7 +138,7 @@ final class ProgressPanel: NSObject {
         resetContent(icon: icon, title: title, status: status)
         guard !alreadyPresented else { return }
         restoreFrameForCurrentOperation()
-        attachPanelToMainWindow(panel)
+        orderPanelAboveHost(panel)
         animatePanelIn(panel)
         log.debug("[ProgressPanel] \(#function) title='\(title)'")
     }
@@ -333,9 +333,6 @@ final class ProgressPanel: NSObject {
     // MARK: - Suspend for User Decision
     func suspendForUserDecision() {
         guard let panel, panel.isVisible else { return }
-        if let parent = panel.parent {
-            parent.removeChildWindow(panel)
-        }
         panel.orderOut(nil)
     }
 
@@ -343,7 +340,7 @@ final class ProgressPanel: NSObject {
     func resumeAfterUserDecision() {
         guard let panel, panel.isVisible == false else { return }
         clampPanelToScreen()
-        attachPanelToMainWindow(panel)
+        orderPanelAboveHost(panel)
         animatePanelIn(panel)
     }
 
@@ -358,13 +355,11 @@ final class ProgressPanel: NSObject {
         framePersistenceTask?.cancel()
         framePersistenceTask = nil
         guard panel.isVisible else {
-            panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)
             removeEventMonitor()
             Self.backgroundWindows.removeValue(forKey: ObjectIdentifier(self))
             return
         }
-        let parent = panel.parent
         NSAnimationContext.runAnimationGroup(
             { ctx in
                 ctx.duration = 0.12
@@ -374,7 +369,6 @@ final class ProgressPanel: NSObject {
             completionHandler: {
                 Task { @MainActor in
                     guard closingID == self.presentationID, self.panel === panel else { return }
-                    parent?.removeChildWindow(panel)
                     panel.orderOut(nil)
                     self.removeEventMonitor()
                     Self.backgroundWindows.removeValue(forKey: ObjectIdentifier(self))

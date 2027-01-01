@@ -32,21 +32,47 @@ extension ProgressPanel {
         let width = max(panel.minSize.width, saved.map { CGFloat($0.width) } ?? appearance.panelWidth)
         let height = max(panel.minSize.height, saved.map { CGFloat($0.height) } ?? appearance.panelHeight)
         panel.setFrame(NSRect(origin: panel.frame.origin, size: NSSize(width: width, height: height)), display: false)
-        if let saved, let mainFrame = hostWindowFrame() {
-            panel.setFrameOrigin(NSPoint(x: mainFrame.minX + CGFloat(saved.relativeX), y: mainFrame.minY + CGFloat(saved.relativeY)))
+        if let saved {
+            restoreOrigin(for: saved)
         } else {
             centerInMainWindow()
         }
         clampPanelToScreen()
     }
 
+    // MARK: - Restore Origin
+    /// Absolute origins keep the panel independent from subsequent host moves.
+    /// Legacy relative origins are converted once using the current host frame.
+    func restoreOrigin(for saved: ProgressPanelFrame) {
+        guard let panel else { return }
+        if let x = saved.absoluteX, let y = saved.absoluteY {
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+            return
+        }
+        guard let x = saved.relativeX, let y = saved.relativeY, let hostFrame = hostWindowFrame() else {
+            centerInMainWindow()
+            return
+        }
+        let origin = NSPoint(x: hostFrame.minX + CGFloat(x), y: hostFrame.minY + CGFloat(y))
+        panel.setFrameOrigin(origin)
+        let migrated = ProgressPanelFrame(
+            absoluteX: Double(origin.x),
+            absoluteY: Double(origin.y),
+            width: saved.width,
+            height: saved.height,
+            lineCount: saved.lineCount,
+            screenConfiguration: saved.screenConfiguration
+        )
+        appearance.updateFrame(migrated, for: operationKey)
+    }
+
     // MARK: - Persist Frame
     func persistFrameForCurrentOperation() {
-        guard let panel, let mainFrame = hostWindowFrame() else { return }
+        guard let panel else { return }
         let frame = panel.frame
         let stored = ProgressPanelFrame(
-            relativeX: Double(frame.minX - mainFrame.minX),
-            relativeY: Double(frame.minY - mainFrame.minY),
+            absoluteX: Double(frame.minX),
+            absoluteY: Double(frame.minY),
             width: Double(frame.width),
             height: Double(frame.height),
             lineCount: lineCount,
@@ -148,7 +174,14 @@ extension ProgressPanel {
 
     // MARK: - Helpers
     func shouldRestoreFrame(_ saved: ProgressPanelFrame) -> Bool {
-        let values = [saved.relativeX, saved.relativeY, saved.width, saved.height]
+        var values = [saved.width, saved.height]
+        if let x = saved.absoluteX, let y = saved.absoluteY {
+            values.append(contentsOf: [x, y])
+        } else if let x = saved.relativeX, let y = saved.relativeY {
+            values.append(contentsOf: [x, y])
+        } else {
+            return false
+        }
         guard values.allSatisfy(\.isFinite) else { return false }
         guard saved.screenConfiguration == AuxiliaryWindowFramePolicy.screenConfiguration() else { return false }
         guard saved.width >= Double(ProgressPanelAppearance.defaultMinWidth) else { return false }
@@ -157,7 +190,6 @@ extension ProgressPanel {
 
     func hostWindowFrame() -> NSRect? {
         if let presentationHostWindow, presentationHostWindow.isVisible { return presentationHostWindow.frame }
-        if let parent = panel?.parent { return parent.frame }
         if let mainWindow = NSApp.mainWindow, mainWindow !== panel { return mainWindow.frame }
         if let keyWindow = NSApp.keyWindow, keyWindow !== panel, !(keyWindow is NSPanel) { return keyWindow.frame }
         return NSApp.windows.first { $0 !== panel && !($0 is NSPanel) && $0.isVisible }?.frame

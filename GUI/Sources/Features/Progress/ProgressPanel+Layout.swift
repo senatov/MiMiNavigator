@@ -94,11 +94,13 @@ extension ProgressPanel {
     }
 
     // MARK: - Panel Presentation
-    func attachPanelToMainWindow(_ panel: NSPanel) {
+    /// Orders the panel above its host without making it a child window. Child
+    /// windows follow every host move; progress must keep its own screen frame.
+    func orderPanelAboveHost(_ panel: NSPanel) {
         guard !isBackground else { return }
         if let window = presentationHostWindow ?? WindowContextResolver.presentationHost(excluding: panel),
-           window !== panel {
-            window.addChildWindow(panel, ordered: .above)
+           window !== panel, window.isVisible {
+            panel.order(.above, relativeTo: window.windowNumber)
         }
     }
 

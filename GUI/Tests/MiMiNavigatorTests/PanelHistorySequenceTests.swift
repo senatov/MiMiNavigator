@@ -89,13 +89,7 @@ final class ProgressPanelFrameTests: XCTestCase {
         host.center()
         host.makeKeyAndOrderFront(nil)
         let key = "frame-test-\(UUID().uuidString.lowercased())"
-        let saved = ProgressPanelFrame(
-            relativeX: 30,
-            relativeY: 35,
-            width: 420,
-            height: 210,
-            screenConfiguration: AuxiliaryWindowFramePolicy.screenConfiguration()
-        )
+        let saved = ProgressPanelFrame(relativeX: 30, relativeY: 35, width: 420, height: 210, screenConfiguration: AuxiliaryWindowFramePolicy.screenConfiguration())
         progress.appearance.framesByOperation[key] = saved
         defer {
             progress.hide()
@@ -105,9 +99,16 @@ final class ProgressPanelFrameTests: XCTestCase {
         progress.show(title: "Progress frame test", status: "Starting", operationKey: key)
         let window = try XCTUnwrap(progress.panel)
         XCTAssertTrue(window.isVisible)
+        XCTAssertNil(window.parent)
         let parentFrame = try XCTUnwrap(progress.hostWindowFrame())
         let expected = NSRect(x: parentFrame.minX + 30, y: parentFrame.minY + 35, width: 420, height: 210)
         XCTAssertEqual(window.frame, expected)
+        let migrated = try XCTUnwrap(progress.appearance.frame(for: key))
+        XCTAssertEqual(migrated.absoluteX, Double(expected.minX))
+        XCTAssertEqual(migrated.absoluteY, Double(expected.minY))
+        let restoredFrame = window.frame
+        host.setFrameOrigin(NSPoint(x: host.frame.minX + 200, y: host.frame.minY + 100))
+        XCTAssertEqual(window.frame, restoredFrame)
         progress.appendLog("First log entry")
         try await Task.sleep(for: .milliseconds(150))
         XCTAssertEqual(window.frame, expected)

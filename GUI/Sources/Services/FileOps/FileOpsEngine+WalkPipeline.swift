@@ -122,7 +122,7 @@ extension FileOpsEngine {
     static let externalMaxLookaheadEvents = 1024
     static let walkConcurrency = 8
     static let externalInitialConcurrency = 4
-    nonisolated(unsafe) private static let maxWalkDepth = 128
+    nonisolated private static let maxWalkDepth = 128
     private static let freeSpaceCheckBytes: Int64 = 256 * 1024 * 1024
     private static let freeSpaceMargin: Int64 = 32 * 1024 * 1024
 

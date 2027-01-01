@@ -38,7 +38,8 @@ extension FindFilesResultsView {
     /// Double-click / Return opens actionable results directly. Results that
     /// cannot be opened (inside archives, password-protected, remote) fall back
     /// to Go to File in the panel when appState is available.
-    func openSelectedResults(_ selection: Set<FindFilesResult.ID>) {
+    func openSelectedResults(_ rawSelection: Set<FindFilesResult.ID>) {
+        let selection = effectiveSelectionIDs(rawSelection)
         let selected = viewModel.results.filter { selection.contains($0.id) }
         let actionable = selected.filter { $0.fileURL.isFileURL && !$0.isInsideArchive && !$0.isPasswordProtected }
         if !actionable.isEmpty {
@@ -49,7 +50,8 @@ extension FindFilesResultsView {
         viewModel.goToFile(result: first, appState: state)
     }
 
-    func trashSelectedResults(_ selection: Set<FindFilesResult.ID>) {
+    func trashSelectedResults(_ rawSelection: Set<FindFilesResult.ID>) {
+        let selection = effectiveSelectionIDs(rawSelection)
         let actionable = viewModel.results.filter {
             selection.contains($0.id) && $0.fileURL.isFileURL && !$0.isInsideArchive && !$0.isPasswordProtected
         }

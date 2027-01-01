@@ -1,7 +1,6 @@
 // ProgressPanelAppearance.swift
 // MiMiNavigator
 //
-// Created by Claude on 19.03.2026.
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Persisted appearance for ProgressPanel — bg color, log font/color, panel size.
 //   Stored in ~/.mimi/progress_appearance.json. Editable via Settings → Progress Panel.
@@ -194,10 +193,50 @@ final class ProgressPanelAppearance {
 
 // MARK: - Progress Panel Frame
 struct ProgressPanelFrame: Codable, Equatable {
-    var relativeX: Double
-    var relativeY: Double
+    var absoluteX: Double?
+    var absoluteY: Double?
+    // Legacy host-relative origins remain decodable so existing settings migrate
+    // to absolute screen coordinates on the next presentation.
+    var relativeX: Double?
+    var relativeY: Double?
     var width: Double
     var height: Double
     var lineCount: Int?
     var screenConfiguration: String?
+
+    init(
+        absoluteX: Double,
+        absoluteY: Double,
+        width: Double,
+        height: Double,
+        lineCount: Int? = nil,
+        screenConfiguration: String? = nil
+    ) {
+        self.absoluteX = absoluteX
+        self.absoluteY = absoluteY
+        self.relativeX = nil
+        self.relativeY = nil
+        self.width = width
+        self.height = height
+        self.lineCount = lineCount
+        self.screenConfiguration = screenConfiguration
+    }
+
+    init(
+        relativeX: Double,
+        relativeY: Double,
+        width: Double,
+        height: Double,
+        lineCount: Int? = nil,
+        screenConfiguration: String? = nil
+    ) {
+        self.absoluteX = nil
+        self.absoluteY = nil
+        self.relativeX = relativeX
+        self.relativeY = relativeY
+        self.width = width
+        self.height = height
+        self.lineCount = lineCount
+        self.screenConfiguration = screenConfiguration
+    }
 }
