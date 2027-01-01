@@ -65,7 +65,8 @@ extension SFTPFileProvider {
             try await downloadDirectory(
                 entries: entries,
                 to: localURL,
-                using: sftp
+                using: sftp,
+                semaphore: TransferSemaphore(permits: SFTPTransferConcurrency.maxConcurrentFileTransfers)
             )
             return
         }
@@ -81,17 +82,36 @@ extension SFTPFileProvider {
     }
 
     // MARK: - Download Listed Directory
-    private func downloadDirectory(entries: [RemoteFileItem], to localURL: URL, using sftp: SFTPClient) async throws {
+    /// Children transfer concurrently, bounded globally by the shared semaphore
+    /// (permits are held only during file bodies, never during recursion).
+    /// In-flight tasks per group are capped so huge directories do not
+    /// allocate one task per entry.
+    private func downloadDirectory(entries: [RemoteFileItem], to localURL: URL, using sftp: SFTPClient, semaphore: TransferSemaphore) async throws {
         try FileManager.default.createDirectory(at: localURL, withIntermediateDirectories: true)
-        for entry in entries {
-            try Task.checkCancellation()
-            let childURL = localURL.appendingPathComponent(entry.name)
-            if entry.isDirectory {
-                let children = try await listDirectory(entry.path)
-                try await downloadDirectory(entries: children, to: childURL, using: sftp)
-            } else {
-                try await downloadRegularFile(at: entry.path, to: childURL, using: sftp)
+        let maxInFlight = SFTPTransferConcurrency.maxConcurrentFileTransfers * 4
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            var running = 0
+            for entry in entries {
+                try Task.checkCancellation()
+                if running >= maxInFlight {
+                    try await group.next()
+                    running -= 1
+                }
+                group.addTask {
+                    let childURL = localURL.appendingPathComponent(entry.name)
+                    if entry.isDirectory {
+                        let children = try await self.listDirectory(entry.path)
+                        try await self.downloadDirectory(entries: children, to: childURL, using: sftp, semaphore: semaphore)
+                    } else {
+                        await semaphore.acquire()
+                        defer { semaphore.release() }
+                        try Task.checkCancellation()
+                        try await self.downloadRegularFile(at: entry.path, to: childURL, using: sftp)
+                    }
+                }
+                running += 1
             }
+            try await group.waitForAll()
         }
     }
 

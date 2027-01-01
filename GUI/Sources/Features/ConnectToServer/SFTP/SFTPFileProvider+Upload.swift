@@ -39,7 +39,12 @@ extension SFTPFileProvider {
             }
 
             log.info("[SFTP] recursive upload '\(localURL.path)' → '\(normalizedRemotePath)'")
-            try await uploadDirectory(from: localURL, to: normalizedRemotePath, progress: progress)
+            try await uploadDirectory(
+                from: localURL,
+                to: normalizedRemotePath,
+                progress: progress,
+                semaphore: TransferSemaphore(permits: SFTPTransferConcurrency.maxConcurrentFileTransfers)
+            )
             return
         }
 
@@ -197,7 +202,10 @@ extension SFTPFileProvider {
     }
 
     // MARK: - Upload Directory
-    private func uploadDirectory(from localURL: URL, to remotePath: String, progress: UploadProgress?) async throws {
+    /// Children upload concurrently, bounded globally by the shared semaphore
+    /// (permits held only during file bodies). Progress fractions derive from a
+    /// locked completed-counter, not from completion order.
+    private func uploadDirectory(from localURL: URL, to remotePath: String, progress: UploadProgress?, semaphore: TransferSemaphore) async throws {
         try await progress?(remotePath, 0, nil)
         let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
         let created = try await ensureUploadDirectory(at: normalizedRemotePath)
@@ -207,28 +215,49 @@ extension SFTPFileProvider {
             includingPropertiesForKeys: [.isDirectoryKey],
             options: []
         )
-
-        for (index, childURL) in childURLs.enumerated() {
-            let childProgress: UploadProgress?
-            if let progress {
-                let count = Double(childURLs.count)
-                childProgress = { path, fraction, created in
-                    try progress(path, (Double(index) + fraction) / count, created)
+        let counter = UploadProgressCounter(total: childURLs.count)
+        let maxInFlight = SFTPTransferConcurrency.maxConcurrentFileTransfers * 4
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            var running = 0
+            for childURL in childURLs {
+                try Task.checkCancellation()
+                if running >= maxInFlight {
+                    try await group.next()
+                    running -= 1
                 }
-            } else {
-                childProgress = nil
+                group.addTask {
+                    let childName = childURL.lastPathComponent
+                    let childRemotePath = self.appendUploadRemoteComponent(childName, to: normalizedRemotePath)
+                    let values = try childURL.resourceValues(forKeys: [.isDirectoryKey])
+                    let childProgress = self.mappedProgress(progress, counter: counter)
+                    if values.isDirectory == true {
+                        try await self.uploadDirectory(from: childURL, to: childRemotePath, progress: childProgress, semaphore: semaphore)
+                        counter.markCompleted()
+                    } else {
+                        await semaphore.acquire()
+                        defer { semaphore.release() }
+                        try Task.checkCancellation()
+                        try await self.uploadRegularFile(from: childURL, to: childRemotePath, progress: childProgress)
+                        counter.markCompleted()
+                    }
+                }
+                running += 1
             }
-            let childName = childURL.lastPathComponent
-            let childRemotePath = appendUploadRemoteComponent(childName, to: normalizedRemotePath)
-            let values = try childURL.resourceValues(forKeys: [.isDirectoryKey])
-
-            if values.isDirectory == true {
-                try await uploadDirectory(from: childURL, to: childRemotePath, progress: childProgress)
-            } else {
-                try await uploadRegularFile(from: childURL, to: childRemotePath, progress: childProgress)
-            }
+            try await group.waitForAll()
         }
         try await progress?(remotePath, 1, created)
+    }
+
+    // MARK: - Mapped Progress
+
+    /// Wraps the parent progress closure so fractions reflect the shared
+    /// completed-counter instead of completion order. Kept as a separate
+    /// method — nested closure literals crash the Swift 6.4 type checker.
+    private func mappedProgress(_ progress: UploadProgress?, counter: UploadProgressCounter) -> UploadProgress? {
+        guard let progress else { return nil }
+        return { path, fraction, createdFlag in
+            try progress(path, counter.fraction(adding: fraction), createdFlag)
+        }
     }
 
     private func ensureRemoteParentDirectoryExists(for remotePath: String) async throws {
