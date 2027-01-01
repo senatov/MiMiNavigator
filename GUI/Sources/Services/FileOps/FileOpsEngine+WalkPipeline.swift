@@ -68,6 +68,41 @@ final class WalkVisitGuard {
     }
 }
 
+// MARK: - Concurrency Controller
+/// AIMD-style adaptive copy parallelism: halve on I/O failure, raise by one
+/// after a window of stable successes, bounded by [1, maxConcurrency]. The walk
+/// starts fast and backs off only when the volume actually struggles, then
+/// recovers on its own — degraded media no longer stalls the whole operation.
+@MainActor
+final class WalkConcurrencyController {
+    private(set) var current: Int
+    private let maxConcurrency: Int
+    private let raiseWindow: Int
+    private var successesSinceRaise = 0
+    init(initial: Int, maxConcurrency: Int, raiseWindow: Int = 64) {
+        current = Swift.max(1, min(initial, maxConcurrency))
+        self.maxConcurrency = Swift.max(1, maxConcurrency)
+        self.raiseWindow = Swift.max(1, raiseWindow)
+    }
+    var limit: Int { current }
+    func note(succeeded: Bool) {
+        guard succeeded else {
+            successesSinceRaise = 0
+            let reduced = Swift.max(1, current / 2)
+            if reduced != current {
+                log.info("[FileOps] walk: I/O error — concurrency \(current) → \(reduced)")
+                current = reduced
+            }
+            return
+        }
+        successesSinceRaise += 1
+        guard successesSinceRaise >= raiseWindow, current < maxConcurrency else { return }
+        current += 1
+        successesSinceRaise = 0
+        log.info("[FileOps] walk: stable — concurrency raised to \(current)")
+    }
+}
+
 // MARK: - Removal Tracker
 /// MainActor-only bookkeeping for post-order source removal during move:
 /// in-flight direct files per directory plus subdirectories awaiting removal.
@@ -84,9 +119,9 @@ extension FileOpsEngine {
 
     /// Maximum discovered-not-yet-processed events buffered in RAM.
     static let maxLookaheadEvents = 4096
-    static let externalMaxLookaheadEvents = 256
+    static let externalMaxLookaheadEvents = 1024
     static let walkConcurrency = 8
-    static let externalWalkConcurrency = 2
+    static let externalInitialConcurrency = 4
     nonisolated(unsafe) private static let maxWalkDepth = 128
     private static let freeSpaceCheckBytes: Int64 = 256 * 1024 * 1024
     private static let freeSpaceMargin: Int64 = 32 * 1024 * 1024
@@ -184,7 +219,8 @@ extension FileOpsEngine {
         backlog: TransferSemaphore,
         token: CancelToken,
         control: WalkControl,
-        concurrency: Int
+        initialConcurrency: Int,
+        maxConcurrency: Int
     ) async throws {
         var memorized: ConflictResolution? = nil
         var bytesSinceSpaceCheck: Int64 = 0
@@ -192,6 +228,7 @@ extension FileOpsEngine {
         let tracker = WalkRemovalTracker()
         try await withThrowingTaskGroup(of: WalkOutcome.self) { group in
             var running = 0
+            let controller = WalkConcurrencyController(initial: initialConcurrency, maxConcurrency: maxConcurrency)
             do {
                 for await event in stream {
                     backlog.release()
@@ -226,11 +263,12 @@ extension FileOpsEngine {
                             }
                             target = resolution.target
                         }
-                        if running >= concurrency {
+                        if running >= controller.limit {
                             if let done = try await group.next() {
                                 await applyWalkOutcome(
                                     done, operation: operation, progress: progress,
                                     token: token, tracker: tracker)
+                                controller.note(succeeded: done.result.succeeded)
                                 running -= 1
                             }
                         }
@@ -280,6 +318,7 @@ extension FileOpsEngine {
             while let done = try await group.next() {
                 await applyWalkOutcome(
                     done, operation: operation, progress: progress, token: token, tracker: tracker)
+                controller.note(succeeded: done.result.succeeded)
             }
         }
     }

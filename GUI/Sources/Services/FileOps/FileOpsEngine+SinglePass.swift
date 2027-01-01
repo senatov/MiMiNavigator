@@ -100,8 +100,8 @@ extension FileOpsEngine {
         let seededFiles = probe.entries.filter { !$0.isDirectory }.count
         progress.addDiscovered(files: seededFiles, bytes: probe.knownFileBytes)
         let stream = AsyncStream<WalkEvent>.makeStream()
-        // External media get a smaller look-ahead and copy parallelism: their
-        // drivers (fskit/NTFS, degraded USB) serialize and hang under load.
+        // External media start with a moderate look-ahead and initial parallelism;
+        // the walk controller backs off on I/O errors and recovers when stable.
         let external = items.contains { Self.isExternalVolume($0) }
         let backlog = TransferSemaphore(permits: external ? Self.externalMaxLookaheadEvents : Self.maxLookaheadEvents)
         let control = WalkControl()
@@ -115,7 +115,8 @@ extension FileOpsEngine {
         try await consumeWalk(
             stream: stream.stream, destination: destination, operation: operation,
             progress: progress, backlog: backlog, token: token, control: control,
-            concurrency: external ? Self.externalWalkConcurrency : Self.walkConcurrency)
+            initialConcurrency: external ? Self.externalInitialConcurrency : Self.walkConcurrency,
+            maxConcurrency: Self.walkConcurrency)
         await producer.value
     }
 
