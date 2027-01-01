@@ -74,7 +74,16 @@ enum VolumeStatusInfo {
     }
 
     // MARK: - Available Capacity
+    /// Prefers physical free space (.volumeAvailableCapacityKey — matches df and the system).
+    /// Falls back to the purgeable-inclusive important-usage key only when the physical
+    /// key is unavailable, then to physicalFreeSpace.
     static func availableCapacity(for url: URL) -> Int64? {
+        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
+           let capacity = values.volumeAvailableCapacity,
+           capacity >= 0
+        {
+            return Int64(capacity)
+        }
         if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
            let capacity = values.volumeAvailableCapacityForImportantUsage,
            capacity > 0

@@ -115,6 +115,9 @@ final class MemoryDiagnostics {
     // MARK: - Idle Trimming
     private func trimCachesIfIdle() {
         guard !isTrimmingCaches else { return }
+        // User-input idle does not mean the app is idle: a long copy runs for
+        // minutes without keyboard/mouse events. Never trim mid-operation.
+        guard FileOpProgress.activeOperationCount == 0 else { return }
         let now = ContinuousClock.now
         if let lastIdleTrimAt, now - lastIdleTrimAt < idleTrimInterval { return }
         guard let inputType = Self.anyInputEvent else { return }

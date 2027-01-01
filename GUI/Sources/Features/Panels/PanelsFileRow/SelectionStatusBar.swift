@@ -7,6 +7,7 @@
 //  Shows disk space / marked files info, filter bar, jump controls and position indicator.
 //
 
+import AppKit
 import FileModelKit
 import SwiftUI
 
@@ -198,8 +199,13 @@ struct SelectionStatusBar: View {
         }
         .task(id: currentPath) {
             while !Task.isCancelled {
-                await appState.refreshDiskSpace(for: panelSide)
-                try? await Task.sleep(for: .seconds(15))
+                if NSApplication.shared.isActive {
+                    await appState.refreshDiskSpace(for: panelSide)
+                }
+                // Local volumes are cheap to poll; remote panels pay a network
+                // round-trip per poll, so they keep the slower cadence.
+                let interval: Double = AppState.isRemotePath(currentURL) ? 15 : 5
+                try? await Task.sleep(for: .seconds(interval))
             }
         }
     }

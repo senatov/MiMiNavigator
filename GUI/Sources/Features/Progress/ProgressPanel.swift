@@ -128,6 +128,7 @@ final class ProgressPanel: NSObject {
         lineCount = 0
         onCancel = cancelHandler
         cancelAutoCloseTimer()
+        if framePersistenceTask != nil { persistFrameForCurrentOperation() }
         framePersistenceTask?.cancel()
         framePersistenceTask = nil
         self.operationKey = normalizedOperationKey(operationKey ?? title)
@@ -228,17 +229,26 @@ final class ProgressPanel: NSObject {
     }
 
     // MARK: - Update Status
+    /// Accepts multi-line text; the status label renders up to 3 lines for
+    /// large operations and stays single-line for small ones.
     func updateStatus(_ text: String) {
-        statusLabel?.stringValue = text.components(separatedBy: .newlines).first ?? ""
+        statusLabel?.stringValue = text
     }
 
     func updateProgress(_ fraction: Double?) {
+        updateProgress(fraction, detail: nil)
+    }
+
+    /// Preferred for live file operations: the caller supplies a detail string
+    /// computed from the same numbers as the status text, so the bar and the
+    /// status line never contradict each other.
+    func updateProgress(_ fraction: Double?, detail: String?) {
         guard let indicator = progressIndicator else { return }
         setProgressVisible(true)
         if let fraction {
             let clampedFraction = min(max(fraction, 0), 1)
             updateProgressRate(fraction: clampedFraction)
-            indicator.setProgress(clampedFraction, detail: progressDetailText(fraction: clampedFraction))
+            indicator.setProgress(clampedFraction, detail: detail ?? progressDetailText(fraction: clampedFraction))
         } else {
             indicator.setIndeterminate()
         }

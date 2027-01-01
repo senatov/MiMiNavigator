@@ -46,6 +46,9 @@ extension ProgressPanel {
         if isBackground { panel.isExcludedFromWindowsMenu = false }
         panel.hasShadow = true
         panel.isOpaque = false
+        // Background dragging steals clicks from the action button and the log
+        // text view (mouseDownCanMoveWindow defaults to true for non-opaque
+        // views); the header drag handle in ProgressPanelWindow replaces it.
         panel.isMovableByWindowBackground = false
         panel.titlebarAppearsTransparent = true
         panel.titleVisibility = .hidden
@@ -55,6 +58,9 @@ extension ProgressPanel {
         if let progressPanel = panel as? ProgressPanelWindow {
             progressPanel.onInteraction = { [weak self] in
                 self?.registerUserInteraction(source: "window")
+            }
+            progressPanel.headerDragRect = { [weak self] in
+                self?.headerDragRectInWindowCoordinates()
             }
             progressPanel.onPrimaryMouseDown = { [weak self] event in
                 Task { @MainActor in
@@ -68,6 +74,23 @@ extension ProgressPanel {
             }
         }
         panel.delegate = self
+    }
+
+    // MARK: - Header Drag Rect
+    /// Drag handle covering the header block (icon, title, status label) in window
+    /// base coordinates. The block holds no interactive controls, so dragging here
+    /// never conflicts with the action button, checkbox, or log text selection.
+    func headerDragRectInWindowCoordinates() -> NSRect? {
+        guard let container, let statusLabel else { return nil }
+        let statusFrame = statusLabel.convert(statusLabel.bounds, to: container)
+        let dragBottom = statusFrame.minY - Layout.statusTopSpacing
+        let dragRect = NSRect(
+            x: container.bounds.minX,
+            y: dragBottom,
+            width: container.bounds.width,
+            height: container.bounds.maxY - dragBottom
+        )
+        return container.convert(dragRect, to: nil)
     }
 
     // MARK: - Add Header
@@ -86,7 +109,11 @@ extension ProgressPanel {
         containerView.addSubview(title)
         titleLabel = title
         let status = makeLabel(font: appearance.statusFont, color: appearance.statusColor)
+        // Multi-line for large operations (file ops pass up to 3 lines); the
+        // constraint chain lets the bar and log shift down accordingly.
+        status.maximumNumberOfLines = 3
         status.lineBreakMode = .byTruncatingMiddle
+        status.cell?.truncatesLastVisibleLine = true
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         status.setAccessibilityLabel("Operation status")
         containerView.addSubview(status)

@@ -85,6 +85,7 @@ extension AppState {
             log.debug("[REFRESH] stale disk space skipped panel=\(panel) path='\(refreshedURL.path)'")
             return
         }
+        guard self[panel: panel].diskSpaceStatus != status else { return }
         self[panel: panel].diskSpaceStatus = status
     }
 
@@ -93,7 +94,9 @@ extension AppState {
     /// ask the connection's provider (SFTP uses statvfs@openssh.com).
     private func refreshRemoteDiskSpace(for panel: FavPanelSide, url: URL) async {
         guard let connection = RemoteConnectionManager.shared.connection(for: url) else {
-            self[panel: panel].diskSpaceStatus = nil
+            if self[panel: panel].diskSpaceStatus != nil {
+                self[panel: panel].diskSpaceStatus = nil
+            }
             return
         }
         let space = await connection.provider.fetchDiskSpace()
@@ -101,12 +104,14 @@ extension AppState {
             log.debug("[REFRESH] stale remote disk space skipped panel=\(panel) path='\(url.absoluteString)'")
             return
         }
-        self[panel: panel].diskSpaceStatus = space.map {
-            VolumeStatusInfo.remoteCapacity(freeBytes: $0.freeBytes, totalBytes: $0.totalBytes)
-        }
         if space == nil {
             log.debug("[REFRESH] remote disk space unavailable panel=\(panel) host='\(url.host ?? "")'")
         }
+        let newStatus = space.map {
+            VolumeStatusInfo.remoteCapacity(freeBytes: $0.freeBytes, totalBytes: $0.totalBytes)
+        }
+        guard self[panel: panel].diskSpaceStatus != newStatus else { return }
+        self[panel: panel].diskSpaceStatus = newStatus
     }
 
     /// Backward-compatible wrapper.

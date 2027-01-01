@@ -47,7 +47,7 @@ final class FileOpProgress {
     var isCancelled: Bool = false
     var isCompleted: Bool = false
     var usesProgressPanel: Bool = false
-    private let progressPanel = ProgressPanel.shared
+    let progressPanel = ProgressPanel.shared
     var errors: [FileOpErrorInfo] = []
     var replacedCopyDestination = false
     private(set) var completedTransfers: [FileOpTransfer] = []
@@ -63,20 +63,16 @@ final class FileOpProgress {
     /// flushed at most every 0.3 s; counters always update immediately.
     private var pendingLogLines: [String] = []
     private var logFlushTask: Task<Void, Never>?
-    private var lastRefresh = Date.distantPast
     private static let logFlushInterval: Duration = .milliseconds(300)
-    private static let refreshInterval: TimeInterval = 0.2
     private static let maxRecordedTransfers = 50_000
-    private static let informativeElapsed: TimeInterval = 2.0
-    private static let informativeBytes: Int64 = 256 * 1024 * 1024
 
     // MARK: - Computed
 
     var fraction: Double {
-        let fileFraction = totalFiles > 0 ? min(Double(processedFiles + skippedFiles) / Double(totalFiles), 1) : 0
-        guard totalBytes > 0 else { return fileFraction }
-        let byteFraction = min(Double(processedBytes) / Double(totalBytes), 1)
-        return byteFraction * 0.7 + fileFraction * 0.3
+        // Bytes are the work measure whenever totals are known; the same value
+        // drives the bar, the percent text and the ETA so they never disagree.
+        if totalBytes > 0 { return min(Double(processedBytes) / Double(totalBytes), 1) }
+        return totalFiles > 0 ? min(Double(processedFiles + skippedFiles) / Double(totalFiles), 1) : 0
     }
 
     var statusText: String {
@@ -105,22 +101,17 @@ final class FileOpProgress {
         return lines.joined(separator: "\n")
     }
 
-    var bytesText: String {
-        guard totalBytes > 0 else { return "\(processedFiles) / \(totalFiles)" }
-        let done = ByteCountFormatter.string(fromByteCount: processedBytes, countStyle: .file)
-        let total = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
-        return "\(done) / \(total)"
-    }
-
     var elapsed: TimeInterval {
         (endTime ?? Date()).timeIntervalSince(startTime)
     }
 
-    var estimatedRemaining: TimeInterval? {
-        guard processedBytes > 0, !isCompleted else { return nil }
-        let rate = elapsed / Double(processedBytes)
-        return Double(totalBytes - processedBytes) * rate
-    }
+    // MARK: - ETA State (used by FileOpProgress+Status.swift)
+    var smoothedRateBps: Double = 0
+    var cachedRateBps: Double = 0
+    var cachedETA: TimeInterval?
+    var lastETACompute = Date.distantPast
+    var displayedFraction: Double = 0
+    var lastRefresh = Date.distantPast
 
     var showsProgressBar: Bool {
         totalFiles > 1 || totalBytes >= 8 * 1024 * 1024
@@ -133,11 +124,29 @@ final class FileOpProgress {
         self.totalBytes = totalBytes
         self.operationType = type
         self.destinationURL = destination
+        Self.activeOperationCount += 1
+        countedActive = true
+    }
+
+    // MARK: - Active Operation Tracking
+    /// MainActor-isolated count of live operations; diagnostics use it to
+    /// avoid cache trims and other maintenance while a copy is running.
+    static var activeOperationCount = 0
+    private var countedActive = false
+
+    private func unregisterActive() {
+        guard countedActive else { return }
+        countedActive = false
+        Self.activeOperationCount = max(0, Self.activeOperationCount - 1)
     }
 
     func setTotals(files: Int, bytes: Int64) {
         totalFiles = files
         totalBytes = bytes
+        displayedFraction = 0
+        smoothedRateBps = 0
+        cachedETA = nil
+        lastETACompute = Date.distantPast
         refreshPanel(force: true)
     }
 
@@ -193,6 +202,7 @@ final class FileOpProgress {
 
     func cancel() {
         flushLog()
+        unregisterActive()
         isCancelled = true
         cancelToken.cancel()
         endTime = Date()
@@ -205,6 +215,7 @@ final class FileOpProgress {
     // MARK: - Silent Cancel
 
     func cancelSilently() {
+        unregisterActive()
         isCancelled = true
         cancelToken.cancel()
         endTime = Date()
@@ -219,6 +230,7 @@ final class FileOpProgress {
 
     func complete() {
         guard !isCancelled, !isCompleted else { return }
+        unregisterActive()
         isCompleted = true
         endTime = Date()
         flushLog()
@@ -238,41 +250,6 @@ final class FileOpProgress {
         progressPanel.updateStatus(text)
     }
 
-    // MARK: - Panel Refresh (throttled)
-
-    /// Rich status line with bytes, speed and ETA — only for long-running operations;
-    /// small/medium jobs keep the classic short status untouched.
-    private var showsInformativeStatus: Bool {
-        totalBytes >= Self.informativeBytes || elapsed >= Self.informativeElapsed
-    }
-
-    private var liveStatusText: String {
-        guard showsInformativeStatus else {
-            return "\(operationType.title) \(min(processedFiles + 1, totalFiles)) / \(totalFiles)"
-        }
-        var parts = ["\(operationType.title) \(min(processedFiles + 1, totalFiles)) / \(totalFiles)"]
-        if totalBytes > 0 { parts.append(bytesText) }
-        let rate = averageBps
-        if rate > 0 {
-            parts.append("\(ByteCountFormatter.string(fromByteCount: Int64(rate), countStyle: .file))/s")
-        }
-        if let eta = estimatedRemaining {
-            parts.append("≈ \(progressPanel.formatRemainingTime(eta)) left")
-        }
-        if !currentFileName.isEmpty {
-            parts.append((currentFileName as NSString).lastPathComponent)
-        }
-        return parts.joined(separator: " • ")
-    }
-
-    /// Average throughput since start — stable under instant APFS clones,
-    /// unlike windowed samples which spiked to absurd GB/s values.
-    private var averageBps: Double {
-        let window = elapsed
-        guard window > 0.5, processedBytes > 0 else { return 0 }
-        return Double(processedBytes) / window
-    }
-
     // MARK: - Log Buffering
 
     private func enqueueLog(_ line: String) {
@@ -288,33 +265,20 @@ final class FileOpProgress {
 
     /// Flushes buffered log lines to the panel; called by the flush task and
     /// synchronously on finish/cancel so no line is lost at operation end.
+    /// Per-flush volume is capped so a 100k-file batch cannot block the main
+    /// thread with one giant text storage append.
     func flushLog() {
         logFlushTask?.cancel()
         logFlushTask = nil
         guard !pendingLogLines.isEmpty else { return }
         let lines = pendingLogLines
         pendingLogLines.removeAll(keepingCapacity: true)
-        for line in lines { progressPanel.appendLog(line) }
-    }
-
-    private func refreshPanel(force: Bool) {
-        guard usesProgressPanel, !isCancelled else { return }
-        let now = Date()
-        guard force || now.timeIntervalSince(lastRefresh) >= Self.refreshInterval else { return }
-        lastRefresh = now
-        progressPanel.updateStatus(liveStatusText)
-        updateProgressDisplay()
-    }
-
-    private func updateProgressDisplay() {
-        guard usesProgressPanel else { return }
-        if showsProgressBar {
-            // Never display a full bar before the operation actually finished:
-            // with dynamic totals the raw fraction pins near 1.0 mid-flight.
-            let shown = isCompleted ? 1.0 : min(fraction, 0.99)
-            progressPanel.updateProgress(shown)
+        let maxPerFlush = 400
+        if lines.count > maxPerFlush {
+            for line in lines.prefix(maxPerFlush) { progressPanel.appendLog(line) }
+            progressPanel.appendLog("… \(lines.count - maxPerFlush) more entries …")
         } else {
-            progressPanel.hideProgress()
+            for line in lines { progressPanel.appendLog(line) }
         }
     }
 }

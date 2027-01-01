@@ -125,7 +125,13 @@ extension DualDirectoryScanner {
         }
         lastFSEventsPatch[side] = Date()
         if batchMutationDepth > 0 {
-            log.debug("[FSEvents] patch deferred during batch mutation for \(side)")
+            // Queue instead of dropping: the consolidated refresh at
+            // endBatchMutation applies the accumulated changes.
+            let previous = pendingPatches[side]
+            let queued = previous?.watcher == watcherID ? previous?.patch : nil
+            let combined = patch.mergingEarlier(queued)
+            pendingPatches[side] = (watcherID, combined)
+            log.debug("[FSEvents] patch queued during batch mutation for \(side)")
             return
         }
         if scanInProgress[side] == true {
