@@ -32,13 +32,19 @@ extension CntMenuCoord {
     func requestDelete(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState) {
         let items = files.filter { !ParentDirectoryEntry.isParentEntry($0) }
         guard !items.isEmpty else { return }
+        guard activeDialog == nil, BatchOpsCoord.shared.beginExternalForegroundOperation() else {
+            log.warning("[CntMenu] delete rejected: operation or dialog already active")
+            return
+        }
         let panelURL = appState.url(for: sourcePanel)
         let forceConfirm = AppState.isRemotePath(panelURL) || AppState.isOSMountedRemotePath(panelURL)
         guard !forceConfirm && !FileOperationConfirmation.isRequired(for: items.count) else {
+            BatchOpsCoord.shared.endExternalForegroundOperation()
             activeDialog = .deleteConfirmation(files: items, sourcePanel: sourcePanel)
             return
         }
         Task {
+            defer { BatchOpsCoord.shared.endExternalForegroundOperation() }
             await ProgressPanel.runFileOperation(inBackground: false, historyOnly: true, operation: .delete) {
                 await performDelete(files: items, sourcePanel: sourcePanel, appState: appState)
             }

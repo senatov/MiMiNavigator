@@ -21,6 +21,17 @@ final class BatchOpsCoord {
     /// Set synchronously when a foreground transfer starts, cleared when it
     /// ends; rejects re-entrant operations that would share the singleton UI.
     private var transferInFlight = false
+    /// Shared with other coordinators so no foreground operation can hijack the
+    /// singleton progress panel while another one is running.
+    var isTransferInFlight: Bool { transferInFlight }
+    @discardableResult func beginExternalForegroundOperation() -> Bool {
+        guard !transferInFlight else { return false }
+        transferInFlight = true
+        return true
+    }
+    func endExternalForegroundOperation() {
+        transferInFlight = false
+    }
 
     private init() {
         log.debug("[BatchOperationCoordinator] initialized")
@@ -171,6 +182,10 @@ final class BatchOpsCoord {
     /// Initiate batch delete on focused panel
     func initiateDelete(appState: AppState) {
         hideTransientPopups("delete")
+        guard !transferInFlight, CntMenuCoord.shared.activeDialog == nil else {
+            log.warning("[BatchOps] delete rejected: operation or dialog already active")
+            return
+        }
         let sourcePanel = appState.focusedPanel
         let files = appState.filesForOperation(on: sourcePanel).filter { !ParentDirectoryEntry.isParentEntry($0) }
 
@@ -196,9 +211,20 @@ final class BatchOpsCoord {
     // MARK: - Execute Delete
     func executeDelete(files: [CustomFile], sourcePanel: FavPanelSide, appState: AppState, inBackground: Bool = false, historyOnly: Bool = false) {
         hideTransientPopups("delete-execute")
+        // Foreground deletes share the singleton progress panel with copy/move:
+        // without this guard a delete mid-copy hijacks the panel, and its
+        // auto-close hides the window while the copy keeps running invisibly.
+        if !inBackground {
+            guard !transferInFlight else {
+                log.warning("[BatchOps] delete rejected: another operation is already in flight")
+                return
+            }
+            transferInFlight = true
+        }
         let source = appState.url(for: sourcePanel)
         let isRemote = AppState.isRemotePath(source)
         Task {
+            defer { if !inBackground { transferInFlight = false } }
             await ProgressPanel.runFileOperation(inBackground: inBackground, historyOnly: historyOnly, operation: isRemote ? .remoteDelete : .delete) {
                 if isRemote {
                     await performRemoteDelete(files: files, source: source, sourcePanel: sourcePanel, appState: appState)
