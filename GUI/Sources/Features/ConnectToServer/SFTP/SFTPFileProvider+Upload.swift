@@ -74,18 +74,22 @@ extension SFTPFileProvider {
     private func ensureUploadDirectory(at remotePath: String) async throws -> Bool {
         let sftp = try requireSFTPClient()
         let normalizedRemotePath = normalizeUploadRemotePath(remotePath)
+        if isDirectoryEnsured(normalizedRemotePath) { return false }
 
         do {
             try await sftp.createDirectory(atPath: normalizedRemotePath)
+            markDirectoryEnsured(normalizedRemotePath)
             log.info("[SFTP] mkdir '\(normalizedRemotePath)'")
             return true
         } catch {
             let message = error.localizedDescription.lowercased()
             if message.contains("file exists") {
+                markDirectoryEnsured(normalizedRemotePath)
                 log.debug("[SFTP] mkdir ignored for '\(normalizedRemotePath)': \(error.localizedDescription)")
                 return false
             }
             if (try? await sftp.listDirectory(atPath: normalizedRemotePath)) != nil {
+                markDirectoryEnsured(normalizedRemotePath)
                 log.debug("[SFTP] mkdir target already exists '\(normalizedRemotePath)'")
                 return false
             }
@@ -237,6 +241,7 @@ extension SFTPFileProvider {
         var currentPath = ""
         for component in normalizedParent.split(separator: "/") {
             currentPath += "/\(component)"
+            if isDirectoryEnsured(currentPath) { continue }
             try await createDirectory(at: currentPath)
         }
     }

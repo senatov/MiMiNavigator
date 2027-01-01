@@ -31,6 +31,24 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
     private let authType: RemoteAuthType
     private let privateKeyPath: String
 
+    // MARK: - Ensured Directory Cache
+    /// Directories verified/created this session — avoids repeated mkdir round
+    /// trips when uploading many files into the same remote tree.
+    private let ensuredDirsLock = NSLock()
+    private var ensuredDirs = Set<String>()
+
+    func isDirectoryEnsured(_ path: String) -> Bool {
+        ensuredDirsLock.lock()
+        defer { ensuredDirsLock.unlock() }
+        return ensuredDirs.contains(path)
+    }
+
+    func markDirectoryEnsured(_ path: String) {
+        ensuredDirsLock.lock()
+        ensuredDirs.insert(path)
+        ensuredDirsLock.unlock()
+    }
+
     // MARK: - Init
 
     init(authType: RemoteAuthType = .password, privateKeyPath: String = "") {
@@ -49,6 +67,9 @@ final class SFTPFileProvider: RemoteFileProvider, @unchecked Sendable {
         port = 22
         username = ""
         remoteRootPath = "/"
+        ensuredDirsLock.lock()
+        ensuredDirs.removeAll()
+        ensuredDirsLock.unlock()
     }
 
     func requireSSHClient(function: String = #function) throws -> SSHClient {

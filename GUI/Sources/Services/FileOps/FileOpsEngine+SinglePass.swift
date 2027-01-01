@@ -218,9 +218,16 @@ extension FileOpsEngine {
             let chunk = files[index..<end]
             index = end
             // Conflict resolution stays serial on MainActor (memorized apply-to-all).
+            // Fast path: no existing destination means no conflict — skip the async
+            // dialog machinery entirely (identical outcome, no actor hops).
             var resolved: [(source: URL, target: URL, size: Int64)] = []
             for file in chunk {
                 if progress.cancelToken.isCancelled || stop.stop { return }
+                let prospective = targetDir.appendingPathComponent(file.url.lastPathComponent)
+                if !FileManager.default.fileExists(atPath: prospective.path) {
+                    resolved.append((file.url, prospective, file.size))
+                    continue
+                }
                 let remaining = max(0, progress.totalFiles - progress.processedFiles)
                 let (target, skip, shouldStop) = try await resolveConflictIfNeeded(
                     source: file.url, destination: targetDir, operation: operation,
@@ -233,14 +240,16 @@ extension FileOpsEngine {
                 resolved.append((file.url, target, file.size))
             }
             guard !resolved.isEmpty else { continue }
-            // Parallel copy, bounded concurrency.
+            // Parallel copy, bounded concurrency. Outcomes are collected on the
+            // MainActor via group.next() — no per-file MainActor.run hops.
             let token = progress.cancelToken
-            try await withThrowingTaskGroup(of: Void.self) { group in
+            var outcomes: [(entry: (source: URL, target: URL, size: Int64), result: IOResult)] = []
+            try await withThrowingTaskGroup(of: (entry: (source: URL, target: URL, size: Int64), result: IOResult).self) { group in
                 var running = 0
                 for entry in resolved {
                     if token.isCancelled || stop.stop { break }
                     if running >= Self.walkConcurrency {
-                        try await group.next()
+                        if let done = try await group.next() { outcomes.append(done) }
                         running -= 1
                     }
                     progress.setCurrentFile(entry.source.path)
@@ -248,25 +257,29 @@ extension FileOpsEngine {
                         let outcome = await Self.copyOneDetached(
                             source: entry.source, target: entry.target, size: entry.size,
                             operation: operation, token: token, progress: progress)
-                        await MainActor.run {
-                            if token.isCancelled { return }
-                            if outcome.succeeded {
-                                if operation == .copy {
-                                    progress.recordCompletedTransfer(from: entry.source, to: entry.target)
-                                }
-                                if operation == .move {
-                                    try? FileManager.default.removeItem(at: entry.source)
-                                }
-                                progress.fileCompleted(name: entry.source.lastPathComponent, success: true)
-                                progress.add(bytes: outcome.bytes)
-                            } else if let diagnostic = outcome.diagnostic {
-                                self.recordFailure(diagnostic, progress: progress)
-                            }
-                        }
+                        return (entry, outcome)
                     }
                     running += 1
                 }
-                try await group.waitForAll()
+                while let done = try await group.next() {
+                    outcomes.append(done)
+                }
+            }
+            // Single MainActor pass applying all batch outcomes.
+            for (entry, outcome) in outcomes {
+                if token.isCancelled { break }
+                if outcome.succeeded {
+                    if operation == .copy {
+                        progress.recordCompletedTransfer(from: entry.source, to: entry.target)
+                    }
+                    if operation == .move {
+                        try? FileManager.default.removeItem(at: entry.source)
+                    }
+                    progress.fileCompleted(name: entry.source.lastPathComponent, success: true)
+                    progress.add(bytes: outcome.bytes)
+                } else if let diagnostic = outcome.diagnostic {
+                    recordFailure(diagnostic, progress: progress)
+                }
             }
             // Periodic free-space re-check during long walks.
             bytesSinceSpaceCheck += resolved.reduce(Int64(0)) { $0 + $1.size }

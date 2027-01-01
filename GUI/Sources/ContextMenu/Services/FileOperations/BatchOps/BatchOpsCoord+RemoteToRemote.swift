@@ -32,6 +32,9 @@ extension BatchOpsCoord {
         let destinationPath = destination.path.isEmpty ? "/" : destination.path
         let sameServer = AppState.remoteOrigin(from: appState.url(for: sourcePanel).absoluteString)
             == AppState.remoteOrigin(from: destination.absoluteString)
+        // Same-server moves use server-side rename — never stage speculatively.
+        // Copies and cross-server moves pipeline: stage item N+1 while uploading N.
+        let pipelining = !(moveSource && sameServer)
         let progress = ProgressPanel.shared
         progress.showFileOp(
             icon: moveSource ? "arrow.right.doc.fill" : "doc.on.doc.fill",
@@ -43,6 +46,8 @@ extension BatchOpsCoord {
         var succeeded = 0
         var failed = 0
         var firstFailure: String?
+        var lookahead: Task<StagedRemoteItem, Error>?
+        defer { lookahead?.cancel() }
         for (index, file) in files.enumerated() {
             guard !progress.isCancelled else {
                 progress.appendLog("⛔ Cancelled")
@@ -75,7 +80,20 @@ extension BatchOpsCoord {
                     }
                 }
                 if !movedOnServer {
-                    try await copyRemoteItem(file, to: targetPath, from: sourceConnection.provider, using: destinationConnection.provider)
+                    // Await this item's staging (started during the previous iteration).
+                    let staged: StagedRemoteItem
+                    if let pending = lookahead {
+                        staged = try await pending.value
+                        lookahead = nil
+                    } else {
+                        staged = try await stageRemoteItem(file, from: sourceConnection.provider)
+                    }
+                    // Speculatively stage the next item while this one uploads.
+                    if pipelining, index + 1 < files.count {
+                        let nextFile = files[index + 1]
+                        lookahead = Task { try await self.stageRemoteItem(nextFile, from: sourceConnection.provider) }
+                    }
+                    try await publishStagedItem(staged, to: targetPath, using: destinationConnection.provider)
                     if moveSource {
                         guard !progress.isCancelled else { break }
                         try await sourceConnection.provider.deleteItem(at: file.pathStr, recursive: file.isDirectory)
@@ -113,17 +131,33 @@ extension BatchOpsCoord {
     }
 
     // MARK: - Stage One Remote Item
-    private func copyRemoteItem(
-        _ file: CustomFile,
-        to targetPath: String,
-        from source: any RemoteFileProvider,
-        using destination: any RemoteFileProvider
-    ) async throws {
+
+    /// Item downloaded to a local staging directory, ready for upload.
+    private struct StagedRemoteItem {
+        let file: CustomFile
+        let stagedURL: URL
+        let stagingDirectory: URL
+    }
+
+    /// Downloads the item into its own staging directory. The caller publishes
+    /// it later — possibly while the next item is already staging (pipelining).
+    private func stageRemoteItem(_ file: CustomFile, from source: any RemoteFileProvider) async throws -> StagedRemoteItem {
         let stagingDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("mimi-remote-transfer-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: stagingDirectory) }
         let stagedItem = stagingDirectory.appendingPathComponent(file.nameStr, isDirectory: file.isDirectory)
-        try await source.downloadToLocal(remotePath: file.pathStr, localPath: stagedItem.path, recursive: file.isDirectory)
-        try await destination.uploadToRemote(localPath: stagedItem.path, remotePath: targetPath, recursive: file.isDirectory)
+        do {
+            try await source.downloadToLocal(remotePath: file.pathStr, localPath: stagedItem.path, recursive: file.isDirectory)
+        } catch {
+            try? FileManager.default.removeItem(at: stagingDirectory)
+            throw error
+        }
+        return StagedRemoteItem(file: file, stagedURL: stagedItem, stagingDirectory: stagingDirectory)
+    }
+
+    // MARK: - Publish One Staged Item
+
+    private func publishStagedItem(_ staged: StagedRemoteItem, to targetPath: String, using destination: any RemoteFileProvider) async throws {
+        defer { try? FileManager.default.removeItem(at: staged.stagingDirectory) }
+        try await destination.uploadToRemote(localPath: staged.stagedURL.path, remotePath: targetPath, recursive: staged.file.isDirectory)
     }
 }
