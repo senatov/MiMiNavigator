@@ -74,9 +74,17 @@ extension FileOpProgress {
             return "\(operationType.title) \(min(processedFiles + 1, totalFiles)) / \(totalFiles)"
         }
         let percent = Int((fraction * 100).rounded())
-        let current = currentFileName.isEmpty ? "" : " · \((currentFileName as NSString).lastPathComponent)"
-        let source = sourceShortDescription.map { " from \($0) ·" } ?? ""
-        let line1 = "\(operationType.title)…\(source) \(processedFiles) of \(totalFiles) files\(current)"
+        // Show the directory of the file being copied right now, never the file
+        // itself: «Copying: Untitled/abc/cde…/.git/aaa · N of M files».
+        let dirLabel: String
+        if currentFileName.isEmpty {
+            dirLabel = sourceShortDescription ?? ""
+        } else {
+            dirLabel = middleTruncate(volumeRelativePath((currentFileName as NSString).deletingLastPathComponent))
+        }
+        let line1 = dirLabel.isEmpty
+            ? "\(operationType.title)… \(processedFiles) of \(totalFiles) files"
+            : "\(operationType.title): \(dirLabel) · \(processedFiles) of \(totalFiles) files"
         let line2 = totalBytes > 0 ? "\(byteCount(processedBytes)) of \(byteCount(totalBytes)) (\(percent)%)" : ""
         let etaText = eta.map { "≈ \(progressPanel.formatRemainingTime($0)) left" } ?? ""
         let line3 = [speedText, etaText, "elapsed \(progressPanel.formatRemainingTime(elapsed))"]

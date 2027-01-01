@@ -33,7 +33,7 @@ extension FileOpsEngine {
         } else {
             root = commonPathPrefix(items.map { $0.path })
         }
-        let label = truncateMiddle(shortVolumePath(root))
+        let label = middleTruncate(volumeRelativePath(root))
         return label.isEmpty ? nil : label
     }
 
@@ -47,27 +47,10 @@ extension FileOpsEngine {
         return prefix
     }
 
-    private func shortVolumePath(_ path: String) -> String {
-        let comps = (path as NSString).pathComponents.filter { $0 != "/" }
-        if path.hasPrefix("/Volumes/"), comps.count > 1 {
-            return comps.dropFirst().joined(separator: "/")
-        }
-        return comps.suffix(2).joined(separator: "/")
-    }
-
-    private func truncateMiddle(_ text: String, maxLength: Int = 48) -> String {
-        guard text.count > maxLength else { return text }
-        let comps = text.split(separator: "/").map(String.init)
-        guard comps.count > 2 else { return String(text.prefix(maxLength - 1)) + "…" }
-        return comps[0] + "/…/" + comps[comps.count - 1]
-    }
-
-
-
     func showPanel(progress: FileOpProgress, itemCount: Int, operation: String = "items") {
         log.info("[FileOpsEngine] showing ProgressPanel for \(itemCount) \(operation)")
         progress.usesProgressPanel = true
-        let sourcePrefix = progress.sourceShortDescription.map { " from \($0)" } ?? ""
+        let sourcePrefix = progress.sourceShortDescription.map { " · \($0)" } ?? ""
         panel.show(
             icon: progress.operationType.systemImage,
             title: progress.operationType.title,
@@ -191,6 +174,24 @@ extension FileOpsEngine {
     }
 }
 
+// MARK: - Path Label Helpers
+
+/// Volume-first relative path: «Untitled/dir/sub» for /Volumes paths,
+/// full component path otherwise.
+func volumeRelativePath(_ path: String) -> String {
+    let comps = (path as NSString).pathComponents.filter { $0 != "/" }
+    if path.hasPrefix("/Volumes/"), comps.count > 1 {
+        return comps.dropFirst().joined(separator: "/")
+    }
+    return comps.joined(separator: "/")
+}
+
+/// Middle truncation preserving both ends: «Untitled/abc/cde…/.git/aaa».
+func middleTruncate(_ text: String, maxLength: Int = 56) -> String {
+    guard text.count > maxLength else { return text }
+    let head = maxLength * 2 / 3
+    return String(text.prefix(head)) + "…" + String(text.suffix(maxLength - 1 - head))
+}
 
 // MARK: - Cleanup & Error Reporting
 
