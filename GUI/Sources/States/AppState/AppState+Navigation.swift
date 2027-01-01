@@ -135,7 +135,9 @@ extension AppState {
         for attempt in 1...maxAttempts {
             await scanner.clearCooldown(for: panel)
             guard directoryNavigationIDs[panel] == navigationID else { return }
-            await setScannerDirectoryAndRefresh(newPath, for: panel)
+            // Navigation is an explicit user action: it must scan even during a
+            // batch mutation, otherwise the panel stays empty until manual refresh.
+            await setScannerDirectoryAndRefresh(newPath, for: panel, force: true)
             guard directoryNavigationIDs[panel] == navigationID else { return }
             let files = displayedFiles(for: panel)
             if !files.isEmpty && PathUtils.areEqual(path(for: panel), newPath) {
@@ -174,7 +176,7 @@ extension AppState {
             log.error("\(#function) \(panel): nav failed after \(maxAttempts) attempts → back to '\(previousPath)'")
             await synchronizeArchiveState(for: previousPath, on: panel)
             updateKnownDirectoryPath(URL(fileURLWithPath: previousPath), for: panel)
-            await setScannerDirectoryAndRefresh(previousPath, for: panel)
+            await setScannerDirectoryAndRefresh(previousPath, for: panel, force: true)
             if Self.isUserNavigablePath(newPath) {
                 Self.showNavFailAlert(path: newPath, panel: panel)
             }
