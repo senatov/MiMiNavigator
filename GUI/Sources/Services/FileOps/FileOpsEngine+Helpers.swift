@@ -12,7 +12,54 @@ import Foundation
 extension FileOpsEngine {
 
     func createProgress(items: [URL], type: FileOpType, destination: URL?) -> FileOpProgress {
-        FileOpProgress(totalFiles: items.count, totalBytes: 0, type: type, destination: destination)
+        let progress = FileOpProgress(totalFiles: items.count, totalBytes: 0, type: type, destination: destination)
+        progress.sourceShortDescription = shortSourceDescription(items: items, type: type)
+        return progress
+    }
+
+    // MARK: - Source Label
+
+    /// Short source label for copy/move progress: «volume/top-dir» style, so the
+    /// panel shows where the data comes from without a full path. Delete has no
+    /// meaningful source direction and gets no label.
+    func shortSourceDescription(items: [URL], type: FileOpType) -> String? {
+        guard type == .copy || type == .move, let first = items.first else { return nil }
+        var root = first.path
+        if items.count == 1 {
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: root, isDirectory: &isDir), !isDir.boolValue {
+                root = (root as NSString).deletingLastPathComponent
+            }
+        } else {
+            root = commonPathPrefix(items.map { $0.path })
+        }
+        let label = truncateMiddle(shortVolumePath(root))
+        return label.isEmpty ? nil : label
+    }
+
+    private func commonPathPrefix(_ paths: [String]) -> String {
+        guard var prefix = paths.first else { return "" }
+        for path in paths.dropFirst() {
+            while prefix != "/" && path != prefix && !path.hasPrefix(prefix + "/") {
+                prefix = (prefix as NSString).deletingLastPathComponent
+            }
+        }
+        return prefix
+    }
+
+    private func shortVolumePath(_ path: String) -> String {
+        let comps = (path as NSString).pathComponents.filter { $0 != "/" }
+        if path.hasPrefix("/Volumes/"), comps.count > 1 {
+            return comps.dropFirst().joined(separator: "/")
+        }
+        return comps.suffix(2).joined(separator: "/")
+    }
+
+    private func truncateMiddle(_ text: String, maxLength: Int = 48) -> String {
+        guard text.count > maxLength else { return text }
+        let comps = text.split(separator: "/").map(String.init)
+        guard comps.count > 2 else { return String(text.prefix(maxLength - 1)) + "…" }
+        return comps[0] + "/…/" + comps[comps.count - 1]
     }
 
 
@@ -20,10 +67,11 @@ extension FileOpsEngine {
     func showPanel(progress: FileOpProgress, itemCount: Int, operation: String = "items") {
         log.info("[FileOpsEngine] showing ProgressPanel for \(itemCount) \(operation)")
         progress.usesProgressPanel = true
+        let sourcePrefix = progress.sourceShortDescription.map { " from \($0)" } ?? ""
         panel.show(
             icon: progress.operationType.systemImage,
             title: progress.operationType.title,
-            status: "\(itemCount) item(s) → \(panel.abbreviatePath(progress.destinationURL?.path ?? ""))",
+            status: "\(itemCount) item(s)\(sourcePrefix) → \(panel.abbreviatePath(progress.destinationURL?.path ?? ""))",
             cancelHandler: { progress.cancel() }
         )
         if progress.showsProgressBar {

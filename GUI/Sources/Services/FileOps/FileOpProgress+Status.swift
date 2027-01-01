@@ -75,7 +75,8 @@ extension FileOpProgress {
         }
         let percent = Int((fraction * 100).rounded())
         let current = currentFileName.isEmpty ? "" : " · \((currentFileName as NSString).lastPathComponent)"
-        let line1 = "\(operationType.title)… \(processedFiles) of \(totalFiles) files\(current)"
+        let source = sourceShortDescription.map { " from \($0) ·" } ?? ""
+        let line1 = "\(operationType.title)…\(source) \(processedFiles) of \(totalFiles) files\(current)"
         let line2 = totalBytes > 0 ? "\(byteCount(processedBytes)) of \(byteCount(totalBytes)) (\(percent)%)" : ""
         let etaText = eta.map { "≈ \(progressPanel.formatRemainingTime($0)) left" } ?? ""
         let line3 = [speedText, etaText, "elapsed \(progressPanel.formatRemainingTime(elapsed))"]

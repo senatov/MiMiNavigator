@@ -38,6 +38,8 @@ final class FileOpProgress {
     private(set) var totalBytes: Int64
     let operationType: FileOpType
     let destinationURL: URL?
+    /// Short «volume/top-dir» source label shown after the operation title.
+    var sourceShortDescription: String? = nil
 
     // MARK: - Live state
     var processedFiles: Int = 0
