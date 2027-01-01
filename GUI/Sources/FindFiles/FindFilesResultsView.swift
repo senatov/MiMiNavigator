@@ -294,15 +294,23 @@ struct FindFilesResultsView: View {
         .contextMenu(forSelectionType: FindFilesResult.ID.self) { selection in
             resultContextMenu(selection: selection)
         } primaryAction: { selection in
-            if let id = selection.first,
-               let result = viewModel.results.first(where: { $0.id == id }),
-               let state = appState
-            {
-                viewModel.goToFile(result: result, appState: state)
-            }
+            openSelectedResults(selection)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: true))
         .background(FindFilesResultsAutofit(widths: fittedWidths, revision: fitRevision))
+        .onKeyPress { press in
+            guard !viewModel.selectedResultIDs.isEmpty else { return .ignored }
+            switch press.key {
+            case .return:
+                openSelectedResults(viewModel.selectedResultIDs)
+                return .handled
+            case .delete:
+                trashSelectedResults(viewModel.selectedResultIDs)
+                return .handled
+            default:
+                return .ignored
+            }
+        }
     }
 
     // MARK: - Row Background Helper
