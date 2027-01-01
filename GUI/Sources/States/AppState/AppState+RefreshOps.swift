@@ -86,6 +86,7 @@ extension AppState {
             return
         }
         guard self[panel: panel].diskSpaceStatus != status else { return }
+        log.info("[DiskSpace] panel=\(panel) path='\(refreshedURL.path)' status='\(status?.label ?? "nil")'")
         self[panel: panel].diskSpaceStatus = status
     }
 

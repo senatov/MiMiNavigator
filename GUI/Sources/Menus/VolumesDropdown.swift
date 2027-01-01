@@ -256,7 +256,7 @@ struct VolumesDropdown: View {
             let title = values?.volumeLocalizedName ?? values?.volumeName ?? url.lastPathComponent
             guard !title.isEmpty else { return nil }
             var mounted = location(url: url, title: title, kind: .mounted)
-            mounted.capacity = VolumeStatusInfo.details(forMountedVolume: url, usePhysicalFreeSpace: true)
+            mounted.capacity = VolumeStatusInfo.details(forMountedVolume: url)
             mounted.canEject = url.path.hasPrefix("/Volumes/") && values?.volumeIsEjectable == true && values?.volumeIsInternal != true
             return mounted
         }

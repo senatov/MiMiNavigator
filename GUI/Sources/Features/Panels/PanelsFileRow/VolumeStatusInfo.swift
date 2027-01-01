@@ -44,9 +44,8 @@ enum VolumeStatusInfo {
     }
 
     // MARK: - Mounted Volume Details
-    static func details(forMountedVolume volumeURL: URL, usePhysicalFreeSpace: Bool = false) -> Capacity? {
-        let free = usePhysicalFreeSpace ? physicalFreeSpace(for: volumeURL) : availableCapacity(for: volumeURL)
-        guard let free else { return nil }
+    static func details(forMountedVolume volumeURL: URL) -> Capacity? {
+        guard let free = availableCapacity(for: volumeURL) else { return nil }
         let freeText = "\(formatBytes(free)) free"
         let total = totalCapacity(for: volumeURL)
         let totalText = total.map(formatBytes)
@@ -74,27 +73,10 @@ enum VolumeStatusInfo {
     }
 
     // MARK: - Available Capacity
-    /// Prefers physical free space (.volumeAvailableCapacityKey — matches df and the system).
-    /// Falls back to the purgeable-inclusive important-usage key only when the physical
-    /// key is unavailable, then to physicalFreeSpace.
+    /// Strictly physical free space, matching df and Disk Utility by construction.
+    /// Purgeable-inclusive keys (important/opportunistic usage) are deliberately
+    /// never used: they inflated the panel by tens of GB versus the system.
     static func availableCapacity(for url: URL) -> Int64? {
-        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
-           let capacity = values.volumeAvailableCapacity,
-           capacity >= 0
-        {
-            return Int64(capacity)
-        }
-        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-           let capacity = values.volumeAvailableCapacityForImportantUsage,
-           capacity > 0
-        {
-            return capacity
-        }
-        return physicalFreeSpace(for: url)
-    }
-
-    // MARK: - Physical Free Space
-    private static func physicalFreeSpace(for url: URL) -> Int64? {
         if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
            let capacity = values.volumeAvailableCapacity,
            capacity >= 0
@@ -106,13 +88,16 @@ enum VolumeStatusInfo {
 
     // MARK: - Total Capacity
     static func totalCapacity(for url: URL) -> Int64? {
+        let capacity: Int64?
         if let values = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey]),
-           let capacity = values.volumeTotalCapacity,
-           capacity > 0
+           let value = values.volumeTotalCapacity
         {
-            return Int64(capacity)
+            capacity = Int64(value)
+        } else {
+            capacity = fileSystemCapacity(for: url, key: .systemSize)
         }
-        return fileSystemCapacity(for: url, key: .systemSize)
+        guard let capacity else { return nil }
+        return capacity > 0 ? capacity : nil
     }
 
     // MARK: - Filesystem Format
@@ -156,11 +141,11 @@ enum VolumeStatusInfo {
     }
 
     // MARK: - File System Capacity
+    /// Raw statfs value (same source as df); callers validate positivity where needed.
     private static func fileSystemCapacity(for url: URL, key: FileAttributeKey) -> Int64? {
         guard
             let attrs = try? FileManager.default.attributesOfFileSystem(forPath: url.path),
-            let number = attrs[key] as? NSNumber,
-            number.int64Value > 0 || (key == .systemFreeSize && number.int64Value == 0)
+            let number = attrs[key] as? NSNumber
         else {
             return nil
         }
