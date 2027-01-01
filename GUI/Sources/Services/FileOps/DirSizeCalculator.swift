@@ -262,7 +262,7 @@ enum DirSizeCalculator {
         return Int64(size)
     }
 
-    private static func isServiceMetadataItem(_ url: URL) -> Bool {
+    static func isServiceMetadataItem(_ url: URL) -> Bool {
         let name = url.lastPathComponent
         if name.hasPrefix("._") { return true }
         return serviceMetadataNames.contains(name)
@@ -288,7 +288,7 @@ enum DirSizeCalculator {
     }
 
     /// Total size of all files inside a package/directory (for progress estimation)
-    private static func directoryTotalSize(at dirURL: URL, fm: FileManager) -> Int64 {
+    static func directoryTotalSize(at dirURL: URL, fm: FileManager) -> Int64 {
         guard let enumerator = fm.enumerator(
                 at: dirURL,
                 includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey],

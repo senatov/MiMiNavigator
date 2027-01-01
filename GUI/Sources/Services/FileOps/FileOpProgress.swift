@@ -138,6 +138,13 @@ final class FileOpProgress {
         refreshPanel(force: true)
     }
 
+    /// Grows the totals while a single-pass walk discovers new entries.
+    func addDiscovered(files: Int, bytes: Int64) {
+        totalFiles += files
+        totalBytes += bytes
+        refreshPanel(force: false)
+    }
+
     // MARK: - Updates (call from workers via MainActor hop)
 
     func setCurrentFile(_ name: String) {
@@ -209,7 +216,7 @@ final class FileOpProgress {
     }
 
     func complete() {
-        guard !isCancelled else { return }
+        guard !isCancelled, !isCompleted else { return }
         isCompleted = true
         endTime = Date()
         let succeededFiles = processedFiles - errors.count

@@ -34,9 +34,12 @@ final class BatchOperationManager {
         defer { MemoryDiagnostics.shared.checkpoint("copy.after") }
         log.info("[BatchOpMgr] copy \(files.count) → \(destination.path)")
         let urls = files.map(\.urlValue)
+        let known = Dictionary(uniqueKeysWithValues: files.map {
+            ($0.urlValue, KnownItemInfo(size: $0.sizeInBytes, isDirectory: $0.isDirectory))
+        })
         await appState.scanner.beginBatchMutation()
         do {
-            let progress = try await engine.copy(items: urls, to: destination)
+            let progress = try await engine.copy(items: urls, to: destination, known: known)
             if progress.errors.isEmpty && !progress.isCancelled {
                 appState.clearMarksAfterOperation(on: sourcePanel)
                 let undo = FileOperationOutcomePresenter.copyUndo(progress: progress, sources: urls) {
@@ -68,9 +71,12 @@ final class BatchOperationManager {
         defer { MemoryDiagnostics.shared.checkpoint("move.after") }
         log.info("[BatchOpMgr] move \(files.count) → \(destination.path)")
         let urls = files.map(\.urlValue)
+        let known = Dictionary(uniqueKeysWithValues: files.map {
+            ($0.urlValue, KnownItemInfo(size: $0.sizeInBytes, isDirectory: $0.isDirectory))
+        })
         await appState.scanner.beginBatchMutation()
         do {
-            let progress = try await engine.move(items: urls, to: destination)
+            let progress = try await engine.move(items: urls, to: destination, known: known)
             let undo = transferUndo(for: progress, appState: appState)
             if progress.errors.isEmpty && !progress.isCancelled {
                 for file in files {

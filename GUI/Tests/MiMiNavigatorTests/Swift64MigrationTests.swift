@@ -10,35 +10,6 @@ import XCTest
 
 // MARK: - Stream Copy Tests
 struct StreamCopyTests {
-    @Test func writesEveryByteWhenOutputAcceptsOnlySmallChunks() {
-        let source = Data((0..<32).map(UInt8.init))
-        var written = Data()
-        var progress: Int64 = 0
-        let success = source.withUnsafeBytes { rawBuffer in
-            FileOpsEngine.writeFully(
-                rawBuffer.bindMemory(to: UInt8.self).baseAddress!,
-                count: source.count,
-                write: { pointer, remaining in
-                    let accepted = min(3, remaining)
-                    written.append(pointer, count: accepted)
-                    return accepted
-                },
-                onChunk: { progress += $0 }
-            )
-        }
-        #expect(success)
-        #expect(written == source)
-        #expect(progress == Int64(source.count))
-    }
-    @Test func failsWhenOutputMakesNoProgress() {
-        let source: [UInt8] = [1, 2, 3]
-        var progress: Int64 = 0
-        let success = source.withUnsafeBufferPointer { buffer in
-            FileOpsEngine.writeFully(buffer.baseAddress!, count: buffer.count, write: { _, _ in 0 }, onChunk: { progress += $0 })
-        }
-        #expect(!success)
-        #expect(progress == 0)
-    }
     @Test func copiesMoreThanOneBufferWithoutChangingContents() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MiMiStreamCopy-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }

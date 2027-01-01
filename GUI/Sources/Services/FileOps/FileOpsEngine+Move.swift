@@ -11,7 +11,11 @@ import Foundation
 
 extension FileOpsEngine {
 
-    func performMove(items: [URL], to destination: URL) async throws -> FileOpProgress {
+    func performMove(
+        items: [URL],
+        to destination: URL,
+        known: [URL: KnownItemInfo]? = nil
+    ) async throws -> FileOpProgress {
         let progress = createProgress(items: items, type: .move, destination: destination)
         var memorized: ConflictResolution? = nil
         if items.count == 1,
@@ -42,10 +46,15 @@ extension FileOpsEngine {
                 progress.fileCompleted(name: item.lastPathComponent, success: true)
                 progress.recordCompletedTransfer(from: item, to: target)
             } else if isDirectory(url: item) {
-                let succeeded = await executeOpaqueDirectory(
-                    source: item, target: target,
-                    size: fileSize(url: item), operation: .move, progress: progress)
-                if succeeded {
+                // Cross-volume directory move: single-pass walk copies with live
+                // progress and removes sources post-order (replaces opaque moveItem).
+                let token = progress.cancelToken
+                let probe = await probeItems([item], known: known)
+                guard !token.isCancelled else { break }
+                try await executeSinglePass(
+                    items: [item], destination: target.deletingLastPathComponent(), operation: .move,
+                    progress: progress, probe: probe, topLevelName: target.lastPathComponent)
+                if !fm.fileExists(atPath: item.path), fm.fileExists(atPath: target.path) {
                     progress.recordCompletedTransfer(from: item, to: target)
                 }
             } else {

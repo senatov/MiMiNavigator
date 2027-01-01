@@ -42,10 +42,10 @@ final class FileOpsEngine {
 extension FileOpsEngine {
 
     @discardableResult
-    func copy(items: [URL], to destination: URL) async throws -> FileOpProgress {
+    func copy(items: [URL], to destination: URL, known: [URL: KnownItemInfo]? = nil) async throws -> FileOpProgress {
         log.info("[FileOpsEngine] copy \(items.count) items → \(destination.path)")
         do {
-            let progress = try await performCopy(items: items, to: destination)
+            let progress = try await performCopy(items: items, to: destination, known: known)
             await DirectorySizeService.shared.invalidateCache(affectedBy: [destination])
             return progress
         } catch {
@@ -57,11 +57,11 @@ extension FileOpsEngine {
 
 
     @discardableResult
-    func move(items: [URL], to destination: URL) async throws -> FileOpProgress {
+    func move(items: [URL], to destination: URL, known: [URL: KnownItemInfo]? = nil) async throws -> FileOpProgress {
         log.info("[FileOpsEngine] move \(items.count) items → \(destination.path)")
         let affectedURLs = items + [destination]
         do {
-            let progress = try await performMove(items: items, to: destination)
+            let progress = try await performMove(items: items, to: destination, known: known)
             await DirectorySizeService.shared.invalidateCache(affectedBy: affectedURLs)
             return progress
         } catch {
