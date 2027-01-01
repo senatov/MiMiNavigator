@@ -72,20 +72,6 @@ struct FindFilesGeneralTab: View {
             sectionHeader(title: "Options", icon: "gearshape", color: .secondary)
             VStack(spacing: 0) {
                 optionToggle(
-                    title: "Case sensitive",
-                    icon: "textformat",
-                    iconColor: .indigo,
-                    isOn: $viewModel.caseSensitive
-                )
-                optionDivider()
-                optionToggle(
-                    title: "Regular expressions",
-                    icon: "chevron.left.forwardslash.chevron.right",
-                    iconColor: .teal,
-                    isOn: $viewModel.useRegex
-                )
-                optionDivider()
-                optionToggle(
                     title: "Include subdirectories",
                     icon: "folder.fill.badge.gearshape",
                     iconColor: .blue,
@@ -97,6 +83,20 @@ struct FindFilesGeneralTab: View {
                     icon: "archivebox.fill",
                     iconColor: .brown,
                     isOn: $viewModel.searchInArchives
+                )
+                optionDivider()
+                optionToggle(
+                    title: "Case sensitive",
+                    icon: "textformat",
+                    iconColor: .indigo,
+                    isOn: $viewModel.caseSensitive
+                )
+                optionDivider()
+                optionToggle(
+                    title: "Regular expressions",
+                    icon: "chevron.left.forwardslash.chevron.right",
+                    iconColor: .teal,
+                    isOn: $viewModel.useRegex
                 )
             }
             .background(
