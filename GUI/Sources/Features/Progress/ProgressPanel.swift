@@ -62,6 +62,8 @@ final class ProgressPanel: NSObject {
     var autoCloseGeneration = 0
     var lastActionButtonActionTime: TimeInterval = 0
     var lineCount = 0
+    var logCapped = false
+    private static let maxLogLines = 2000
     var onCancel: (() -> Void)?
     var eventMonitor: Any?
     var operationKey = "default"
@@ -177,27 +179,47 @@ final class ProgressPanel: NSObject {
             cancelHandler: cancelHandler)
     }
     // MARK: - Append Log Line
+    /// Text storage is capped at maxLogLines so a huge batch (100k+ files) cannot
+    /// grow the text view without bound; lineCount still tracks the true total
+    /// for the finish summary. Scrolling is throttled to every 16th line.
     func appendLog(_ line: String) {
         guard let tv = logTextView else { return }
-        scrollView?.isHidden = false
         lineCount += 1
+        guard !logCapped else { return }
+        if lineCount > Self.maxLogLines {
+            logCapped = true
+            let notice = "… log truncated after \(Self.maxLogLines) lines\n"
+            tv.textStorage?.append(NSAttributedString(string: notice, attributes: logAttributes()))
+            return
+        }
+        scrollView?.isHidden = false
         let entry = "\(lineCount). \(line)\n"
+        tv.textStorage?.append(NSAttributedString(string: entry, attributes: logAttributes()))
+        if lineCount % 16 == 0 { tv.scrollToEndOfDocument(nil) }
+    }
+
+    private func logAttributes() -> [NSAttributedString.Key: Any] {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineBreakMode = .byCharWrapping
-        let attrs: [NSAttributedString.Key: Any] = [
+        return [
             .font: appearance.logFont,
             .foregroundColor: appearance.logColor,
             .paragraphStyle: paragraphStyle,
         ]
-        tv.textStorage?.append(NSAttributedString(string: entry, attributes: attrs))
-        tv.scrollToEndOfDocument(nil)
     }
 
     // MARK: - Append Attributed Log
     func appendAttributedLog(_ content: NSAttributedString) {
         guard let tv = logTextView else { return }
-        scrollView?.isHidden = false
         lineCount += 1
+        guard !logCapped else { return }
+        if lineCount > Self.maxLogLines {
+            logCapped = true
+            let notice = "… log truncated after \(Self.maxLogLines) lines\n"
+            tv.textStorage?.append(NSAttributedString(string: notice, attributes: logAttributes()))
+            return
+        }
+        scrollView?.isHidden = false
         let prefix = NSAttributedString(
             string: "\(lineCount). ",
             attributes: [.font: appearance.logFont, .foregroundColor: appearance.logColor])
@@ -208,7 +230,7 @@ final class ProgressPanel: NSObject {
         paragraphStyle.lineBreakMode = .byCharWrapping
         entry.addAttribute(.paragraphStyle, value: paragraphStyle, range: NSRange(location: 0, length: entry.length))
         tv.textStorage?.append(entry)
-        tv.scrollToEndOfDocument(nil)
+        if lineCount % 16 == 0 { tv.scrollToEndOfDocument(nil) }
     }
 
     // MARK: - Update Status

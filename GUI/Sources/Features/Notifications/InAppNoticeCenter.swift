@@ -176,7 +176,7 @@ final class InAppNoticeCenter {
     // MARK: - Perform Action
     func performAction(for notice: InAppNotice) {
         guard isActionAvailable(for: notice) else { return }
-        if notice.actionTitle != "Report" { performedActionIDs.insert(notice.id) }
+        markActionPerformed(notice)
         dismiss(scope: notice.scope)
         notice.action?()
     }
@@ -184,8 +184,15 @@ final class InAppNoticeCenter {
     // MARK: - Perform History Action
     func performHistoryAction(for notice: InAppNotice) {
         guard isActionAvailable(for: notice) else { return }
-        if notice.actionTitle != "Report" { performedActionIDs.insert(notice.id) }
+        markActionPerformed(notice)
         notice.action?()
+    }
+
+    /// Remember performed actions to hide their buttons — capped so the set cannot grow forever.
+    private func markActionPerformed(_ notice: InAppNotice) {
+        guard notice.actionTitle != "Report" else { return }
+        if performedActionIDs.count >= 512 { performedActionIDs.removeAll() }
+        performedActionIDs.insert(notice.id)
     }
 
     func isActionAvailable(for notice: InAppNotice) -> Bool {
