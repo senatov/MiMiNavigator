@@ -8,6 +8,10 @@
 set -euo pipefail
 cd "${0:A:h:h}"
 ROOT="$PWD"
+# Git hooks export GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE etc., which would
+# redirect every git command below to the committing (Packages) repo.
+# Detach from any invoking repository before touching the app repo.
+for v in ${(k)parameters[(I)GIT_*]}; do unset "$v"; done
 # Re-entrancy guard: the sync itself may commit inside Packages (hook skips).
 export MIMI_KITS_SYNC_RUNNING=1
 
@@ -57,8 +61,10 @@ if python3 Scripts/BinaryPackages/public_release.py sync "$head" "$branch"; then
     print '[kits-sync] Public wrappers synchronized and published.'
     notify 'Kits re-synced and published successfully'
 else
-    status=$?
-    print -u2 "[kits-sync] Sync failed (exit $status)."
+    rc=$?
+    print -u2 "[kits-sync] Sync failed (exit $rc)."
     notify 'Kits sync FAILED — inspect build/kits-sync.log'
-    exit "$status"
+    # Fatal zsh errors can bypass the EXIT trap, so restore explicitly here.
+    restore_dev_mode
+    exit "$rc"
 fi
