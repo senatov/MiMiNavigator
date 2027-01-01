@@ -51,7 +51,7 @@ final class FileConflictPanelCoordinator: NSObject, NSWindowDelegate {
         )
         let hostingView = NSHostingView(rootView: content)
         let panel = NSPanel(
-            contentRect: NSRect(origin: .zero, size: NSSize(width: 640, height: 360)),
+            contentRect: NSRect(origin: .zero, size: NSSize(width: 720, height: 360)),
             styleMask: [.titled, .closable, .utilityWindow],
             backing: .buffered,
             defer: false
@@ -65,7 +65,7 @@ final class FileConflictPanelCoordinator: NSObject, NSWindowDelegate {
         panel.delegate = self
         PanelTitleHelper.applyIconTitle(to: panel, systemImage: "doc.badge.exclamationmark", title: "File Conflict")
         let fittingSize = hostingView.fittingSize
-        panel.setContentSize(NSSize(width: 640, height: max(320, fittingSize.height)))
+        panel.setContentSize(NSSize(width: 720, height: max(320, fittingSize.height)))
         AuxiliaryWindowFramePolicy.restoreOrCenter(
             panel,
             autosaveName: "MiMiNavigator.FileConflictWindow",

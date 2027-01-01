@@ -23,11 +23,15 @@ struct FileConflictDialog: View {
             headerSection
             Divider()
             contentSection
+            if remainingCount > 1 {
+                Divider()
+                applyToAllSection
+            }
             Divider()
             buttonSection
         }
         .keyboardFocusSection()
-        .frame(width: 640)
+        .frame(width: 720)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 }
@@ -125,27 +129,31 @@ private extension FileConflictDialog {
     }
 
 
+    /// Batch reuse checkbox on its own row — a plain checkbox, not a fake button.
+    /// Only meaningful when further conflicts remain after this one.
+    var applyToAllSection: some View {
+        HStack(spacing: 8) {
+            Toggle(isOn: $applyToAll) {
+                Text("Apply to all remaining conflicts (\(remainingCount - 1) more)")
+                    .font(.system(size: 13))
+            }
+            .toggleStyle(.checkbox)
+            .help("Use the selected action for all remaining conflicts without showing this dialog again.")
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
     var buttonSection: some View {
         HStack(spacing: 8) {
             ConflictButton(title: "Cancel", systemImage: "xmark", iconTint: .red, action: { resolve(.stop) })
+                .keyboardShortcut(.cancelAction)
             Spacer()
-            Toggle(isOn: $applyToAll) {
-                Text("Apply to remaining")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 1)
-                    }
-            }
-            .toggleStyle(.checkbox)
-            .help("Use the selected action for the remaining conflicts without showing this dialog again.")
             ConflictButton(title: "Skip Incoming", systemImage: "arrow.right", iconTint: .purple, action: { resolve(.skip) })
             ConflictButton(title: "Save as Copy", systemImage: "doc.on.doc", iconTint: .blue, action: { resolve(.keepBoth) })
             ConflictButton(title: "Replace Existing", systemImage: "arrow.clockwise", iconTint: .red, isPrimary: true, action: { resolve(.replace) })
+                .keyboardShortcut(.defaultAction)
         }
         .padding(12)
         .background(.clear)
