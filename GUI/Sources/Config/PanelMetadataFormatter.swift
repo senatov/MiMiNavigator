@@ -52,9 +52,8 @@ enum PanelMetadataFormatter {
         switch format {
         case "short": formatter.dateFormat = "dd.MM.yy HH:mm"
         case "long": formatter.dateFormat = "dd.MM.yyyy HH:mm"
-        case "medium":
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
+        case "seconds": formatter.dateFormat = "dd.MM.yyyy HH:mm:ss"
+        case "dateOnly": formatter.dateFormat = "dd.MM.yyyy"
         case "relative":
             formatter.dateStyle = .short
             formatter.timeStyle = .short

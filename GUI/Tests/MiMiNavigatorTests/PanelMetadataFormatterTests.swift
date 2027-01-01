@@ -43,4 +43,38 @@ final class PanelMetadataFormatterTests: XCTestCase {
         XCTAssertNotNil(formatted.range(of: numericPattern, options: .regularExpression),
                         "Fallback must be numeric dd.MM.yyyy HH:mm, got: \(formatted)")
     }
+
+    func testSecondsFormatIncludesSeconds() {
+        let date = Date(timeIntervalSince1970: 0)
+        let formatted = PanelMetadataFormatter.date(date, format: "seconds")
+        let pattern = #"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}$"#
+        XCTAssertNotNil(formatted.range(of: pattern, options: .regularExpression),
+                        "Seconds format must be dd.MM.yyyy HH:mm:ss, got: \(formatted)")
+    }
+
+    func testDateOnlyFormatHasNoTime() {
+        let date = Date(timeIntervalSince1970: 0)
+        let formatted = PanelMetadataFormatter.date(date, format: "dateOnly")
+        let pattern = #"^\d{2}\.\d{2}\.\d{4}$"#
+        XCTAssertNotNil(formatted.range(of: pattern, options: .regularExpression),
+                        "Date-only format must be dd.MM.yyyy, got: \(formatted)")
+    }
+
+    func testShortFormatUsesTwoDigitYear() {
+        let date = Date(timeIntervalSince1970: 0)
+        let formatted = PanelMetadataFormatter.date(date, format: "short")
+        let pattern = #"^\d{2}\.\d{2}\.\d{2} \d{2}:\d{2}$"#
+        XCTAssertNotNil(formatted.range(of: pattern, options: .regularExpression),
+                        "Short format must be dd.MM.yy HH:mm, got: \(formatted)")
+    }
+
+    func testRemovedMediumFormatFallsBackToNumeric() {
+        // "medium" was removed from the picker (locale month names); a saved
+        // preference with that value must degrade to the numeric system format.
+        let date = Date(timeIntervalSince1970: 0)
+        let formatted = PanelMetadataFormatter.date(date, format: "medium")
+        let pattern = #"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$"#
+        XCTAssertNotNil(formatted.range(of: pattern, options: .regularExpression),
+                        "Removed medium format must fall back to numeric, got: \(formatted)")
+    }
 }

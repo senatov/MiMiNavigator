@@ -179,12 +179,12 @@ struct SettingsPanelsPane: View {
                 VStack(spacing: 0) {
                     SettingsRow(label: "Date format:", help: "How dates are shown in file list columns") {
                         Picker("", selection: prefBinding(\.dateFormat)) {
-                            Text("System (03.08.2019 14:43)").tag("system")
-                            Text("Short (14.02.26 09:30)").tag("short")
-                            Text("Full year (14.02.2026 09:30)").tag("long")
-                            Text("Medium (Feb 14, 2026)").tag("medium")
-                            Text("Relative (Today, 09:30)").tag("relative")
-                            Text("ISO (2026-02-14 09:30)").tag("iso")
+                            Text("System (01.12.2014 11:56)").tag("system")
+                            Text("Short (01.12.14 11:56)").tag("short")
+                            Text("With seconds (01.12.2014 11:56:33)").tag("seconds")
+                            Text("Date only (01.12.2014)").tag("dateOnly")
+                            Text("ISO (2014-12-01 11:56)").tag("iso")
+                            Text("Relative (Today, 11:56)").tag("relative")
                         }
                         .labelsHidden()
                         .frame(width: 240)

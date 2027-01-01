@@ -48,7 +48,7 @@ struct PreferencesSnapshot: Codable, Sendable {
     var panelSortPresentation: PanelSortPresentation?
     var sortAscending: Bool
     var excludeDirectoriesFromSorting: Bool?
-    var dateFormat: String               // "system", "short", "long", "medium", "relative", "iso"
+    var dateFormat: String               // "system", "short", "long", "seconds", "dateOnly", "relative", "iso"
     var sizeFormat: String?              // nil/"system", "decimal", "binary", "bytes"
     var thumbnailMapProvider: String?
     var historyDelaySeconds: Int?
