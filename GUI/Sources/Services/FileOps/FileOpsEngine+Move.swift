@@ -33,9 +33,21 @@ extension FileOpsEngine {
         for (index, item) in items.enumerated() {
             guard !progress.isCancelled else { break }
             let remaining = items.count - index
-            let (target, skip, stop) = try await resolveConflictIfNeeded(
-                source: item, destination: destination, operation: .move, remaining: remaining,
-                progress: progress, memorized: &memorized)
+            let resolution: (target: URL, skip: Bool, stop: Bool)
+            do {
+                resolution = try await resolveConflictIfNeeded(
+                    source: item, destination: destination, operation: .move, remaining: remaining,
+                    progress: progress, memorized: &memorized)
+            } catch {
+                // One unresolvable conflict must not abort the whole batch.
+                recordFailure(
+                    FileOperationDiagnostics.make(
+                        operation: .move, source: item,
+                        target: destination.appendingPathComponent(item.lastPathComponent), error: error),
+                    progress: progress)
+                continue
+            }
+            let (target, skip, stop) = resolution
             if stop { break }
             if skip {
                 progress.fileSkipped(name: item.lastPathComponent)
@@ -76,14 +88,26 @@ extension FileOpsEngine {
         progress: FileOpProgress,
         memorized: inout ConflictResolution?
     ) async throws -> FileOpProgress? {
-        let (target, skip, stop) = try await resolveConflictIfNeeded(
-            source: item,
-            destination: destination,
-            operation: .move,
-            remaining: 1,
-            progress: progress,
-            memorized: &memorized
-        )
+        let resolution: (target: URL, skip: Bool, stop: Bool)
+        do {
+            resolution = try await resolveConflictIfNeeded(
+                source: item,
+                destination: destination,
+                operation: .move,
+                remaining: 1,
+                progress: progress,
+                memorized: &memorized
+            )
+        } catch {
+            recordFailure(
+                FileOperationDiagnostics.make(
+                    operation: .move, source: item,
+                    target: destination.appendingPathComponent(item.lastPathComponent), error: error),
+                progress: progress)
+            progress.complete()
+            return progress
+        }
+        let (target, skip, stop) = resolution
         if stop {
             return progress
         }

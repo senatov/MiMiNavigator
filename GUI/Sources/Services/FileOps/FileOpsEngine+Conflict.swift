@@ -73,9 +73,20 @@ extension FileOpsEngine {
     }
 
     private func removeExistingTarget(_ target: URL) async throws {
-        try await Task.detached(priority: .userInitiated) {
-            try FileManager.default.removeItem(at: target)
-        }.value
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try FileManager.default.removeItem(at: target)
+            }.value
+        } catch {
+            // Targets copied from read-only volumes may carry the uchg flag,
+            // which blocks removal even for the owner; clear it and retry once.
+            await Task.detached(priority: .utility) {
+                Self.clearImmutableFlagRecursively(at: target)
+            }.value
+            try await Task.detached(priority: .userInitiated) {
+                try FileManager.default.removeItem(at: target)
+            }.value
+        }
     }
 
     nonisolated private func sameFileURL(_ lhs: URL, _ rhs: URL) -> Bool {

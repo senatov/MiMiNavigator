@@ -17,9 +17,21 @@ extension FileOpsEngine {
         for (index, item) in plan.items.enumerated() {
             guard !progress.isCancelled else { break }
             let remaining = plan.items.count - index
-            let (target, skip, stop) = try await resolveConflictIfNeeded(
-                source: item, destination: plan.destination, operation: operation, remaining: remaining,
-                progress: progress, memorized: &memorized)
+            let resolution: (target: URL, skip: Bool, stop: Bool)
+            do {
+                resolution = try await resolveConflictIfNeeded(
+                    source: item, destination: plan.destination, operation: operation, remaining: remaining,
+                    progress: progress, memorized: &memorized)
+            } catch {
+                // One unresolvable conflict must not abort the whole batch.
+                recordFailure(
+                    FileOperationDiagnostics.make(
+                        operation: operation, source: item,
+                        target: plan.destination.appendingPathComponent(item.lastPathComponent), error: error),
+                    progress: progress)
+                continue
+            }
+            let (target, skip, stop) = resolution
             if stop { break }
             if skip {
                 progress.fileSkipped(name: item.lastPathComponent)
@@ -62,6 +74,9 @@ extension FileOpsEngine {
             case .copy: try fm.copyItem(at: source, to: target)
             case .move: try fm.moveItem(at: source, to: target)
             case .delete: try fm.removeItem(at: source)
+            }
+            if operation != .delete {
+                Self.clearReadOnlyVolumeFlags(source: source, target: target)
             }
             let size: Int64
             if let fileSize = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize {

@@ -164,9 +164,19 @@ extension FileOpsEngine {
                         var target = prospective
                         if FileManager.default.fileExists(atPath: prospective.path) {
                             let remaining = max(0, progress.totalFiles - progress.processedFiles)
-                            let resolution = try await resolveConflictIfNeeded(
-                                source: source, destination: targetDir, operation: operation,
-                                remaining: remaining, progress: progress, memorized: &memorized)
+                            let resolution: (target: URL, skip: Bool, stop: Bool)
+                            do {
+                                resolution = try await resolveConflictIfNeeded(
+                                    source: source, destination: targetDir, operation: operation,
+                                    remaining: remaining, progress: progress, memorized: &memorized)
+                            } catch {
+                                // One unresolvable conflict must not abort the whole batch.
+                                recordFailure(
+                                    FileOperationDiagnostics.make(
+                                        operation: operation, source: source, target: prospective, error: error),
+                                    progress: progress)
+                                continue
+                            }
                             if resolution.stop { stop = true; control.stop(); continue }
                             if resolution.skip {
                                 progress.fileSkipped(name: source.lastPathComponent)

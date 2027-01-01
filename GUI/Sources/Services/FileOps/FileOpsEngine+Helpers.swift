@@ -74,6 +74,35 @@ extension FileOpsEngine {
         }.value
     }
 
+    // MARK: - Immutable Flag Handling
+
+    /// Read-only source volumes (NTFS via fskit maps the read-only attribute to
+    /// the uchg flag) make copyItem preserve that flag, so copies become
+    /// undeletable even for their owner. Flags imposed by a read-only source
+    /// volume must not follow the copy; deliberate locks on writable volumes
+    /// are preserved.
+    nonisolated static func clearReadOnlyVolumeFlags(source: URL, target: URL) {
+        guard let vals = try? source.resourceValues(forKeys: [.volumeIsReadOnlyKey]),
+              vals.volumeIsReadOnly == true else { return }
+        clearImmutableFlagRecursively(at: target)
+    }
+
+    nonisolated static func clearImmutableFlagRecursively(at url: URL) {
+        clearImmutableFlag(at: url)
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else { return }
+        guard let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil) else { return }
+        for case let child as URL in enumerator {
+            clearImmutableFlag(at: child)
+        }
+    }
+
+    nonisolated static func clearImmutableFlag(at url: URL) {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              (attrs[.immutable] as? NSNumber)?.boolValue == true else { return }
+        try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: url.path)
+    }
+
 
 
     func executeOpaqueDirectory(

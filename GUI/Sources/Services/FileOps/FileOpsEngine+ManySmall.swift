@@ -34,9 +34,20 @@ extension FileOpsEngine {
             let targetURL = targetDir.appendingPathComponent(entry.url.lastPathComponent)
             let resolved: ResolvedEntry
             if fm.fileExists(atPath: targetURL.path) {
-                let (finalTarget, skip, stop) = try await resolveConflictIfNeeded(
-                    source: entry.url, destination: targetDir, operation: operation, remaining: remaining,
-                    progress: progress, memorized: &memorized)
+                let resolution: (target: URL, skip: Bool, stop: Bool)
+                do {
+                    resolution = try await resolveConflictIfNeeded(
+                        source: entry.url, destination: targetDir, operation: operation, remaining: remaining,
+                        progress: progress, memorized: &memorized)
+                } catch {
+                    // One unresolvable conflict must not abort the whole batch.
+                    recordFailure(
+                        FileOperationDiagnostics.make(
+                            operation: operation, source: entry.url, target: targetURL, error: error),
+                        progress: progress)
+                    continue
+                }
+                let (finalTarget, skip, stop) = resolution
                 if stop { break }
                 if skip { progress.fileSkipped(name: entry.url.lastPathComponent); continue }
                 resolved = ResolvedEntry(source: entry.url, target: finalTarget, size: entry.size)

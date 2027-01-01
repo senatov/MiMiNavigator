@@ -270,4 +270,108 @@ final class FileOpsSinglePassTests: XCTestCase {
         XCTAssertLessThanOrEqual(progress.processedFiles, 300)
         if flag.finished { await copyTask.value }
     }
+
+    // MARK: - Immutable Flag Handling
+
+    func testClearImmutableFlagRemovesUchg() async throws {
+        let file = root.appendingPathComponent("locked.txt")
+        try Data("x".utf8).write(to: file)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        let before = try? FileManager.default.attributesOfItem(atPath: file.path)
+        XCTAssertEqual((before?[.immutable] as? NSNumber)?.boolValue, true)
+        FileOpsEngine.clearImmutableFlag(at: file)
+        let after = try? FileManager.default.attributesOfItem(atPath: file.path)
+        XCTAssertEqual((after?[.immutable] as? NSNumber)?.boolValue ?? true, false)
+        try FileManager.default.removeItem(at: file)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testReplaceRetriesAfterClearingImmutableFlag() async throws {
+        let src = root.appendingPathComponent("src", isDirectory: true)
+        try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
+        let sourceFile = src.appendingPathComponent("f.txt")
+        try Data("new".utf8).write(to: sourceFile)
+        let dst = root.appendingPathComponent("dst", isDirectory: true)
+        try FileManager.default.createDirectory(at: dst, withIntermediateDirectories: true)
+        let existing = dst.appendingPathComponent("f.txt")
+        try Data("old".utf8).write(to: existing)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: existing.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: existing.path) }
+        FileOpsEngine.shared.conflictHandler = { _, _ in BatchConflictDecision(resolution: .replace, applyToAll: true) }
+        defer { FileOpsEngine.shared.conflictHandler = nil }
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: dst)
+        let probe = await FileOpsEngine.shared.probeItems([sourceFile], known: nil)
+        try await FileOpsEngine.shared.executeSinglePass(
+            items: [sourceFile], destination: dst, operation: .copy, progress: progress, probe: probe)
+        XCTAssertEqual(try? Data(contentsOf: existing), Data("new".utf8))
+        let attrs = try? FileManager.default.attributesOfItem(atPath: existing.path)
+        XCTAssertEqual((attrs?[.immutable] as? NSNumber)?.boolValue ?? true, false)
+        XCTAssertTrue(progress.errors.isEmpty)
+    }
+
+    func testCopyFromReadOnlyVolumeDoesNotPropagateImmutableFlag() async throws {
+        // Marker file holds the source directory path; absent on other machines.
+        let marker = URL(fileURLWithPath: "/tmp/mimi_readonly_test_src")
+        guard let srcDir = try? String(contentsOf: marker, encoding: .utf8)
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !srcDir.isEmpty else {
+            throw XCTSkip("create /tmp/mimi_readonly_test_src with a directory on a read-only volume")
+        }
+        let src = URL(fileURLWithPath: srcDir, isDirectory: true)
+        guard let vals = try? src.resourceValues(forKeys: [.volumeIsReadOnlyKey]), vals.volumeIsReadOnly == true else {
+            throw XCTSkip("source volume is not read-only")
+        }
+        let items = (try? FileManager.default.contentsOfDirectory(
+            at: src, includingPropertiesForKeys: nil)) ?? []
+        // Pick an item that actually carries the immutable flag.
+        guard let first = items.first(where: { item in
+            let attrs = try? FileManager.default.attributesOfItem(atPath: item.path)
+            return (attrs?[.immutable] as? NSNumber)?.boolValue == true
+        }) else {
+            throw XCTSkip("no immutable item in source directory")
+        }
+        let dst = root.appendingPathComponent("dst", isDirectory: true)
+        try FileManager.default.createDirectory(at: dst, withIntermediateDirectories: true)
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: dst)
+        let probe = await FileOpsEngine.shared.probeItems([first], known: nil)
+        try await FileOpsEngine.shared.executeSinglePass(
+            items: [first], destination: dst, operation: .copy, progress: progress, probe: probe)
+        let copied = dst.appendingPathComponent(first.lastPathComponent)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copied.path))
+        let attrs = try? FileManager.default.attributesOfItem(atPath: copied.path)
+        XCTAssertEqual(
+            (attrs?[.immutable] as? NSNumber)?.boolValue ?? true, false,
+            "immutable flag must not propagate from a read-only volume")
+    }
+
+    // MARK: - Batch Error Isolation
+
+    func testBatchContinuesAfterConflictResolutionFailure() async throws {
+        let src = root.appendingPathComponent("src", isDirectory: true)
+        let srcA = src.appendingPathComponent("dirA", isDirectory: true)
+        let srcB = src.appendingPathComponent("dirB", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: srcB, withIntermediateDirectories: true)
+        try Data("newA".utf8).write(to: srcA.appendingPathComponent("f.txt"))
+        try Data("newB".utf8).write(to: srcB.appendingPathComponent("f.txt"))
+        let dst = root.appendingPathComponent("dst", isDirectory: true)
+        let dstA = dst.appendingPathComponent("dirA", isDirectory: true)
+        let dstB = dst.appendingPathComponent("dirB", isDirectory: true)
+        try FileManager.default.createDirectory(at: dstA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dstB, withIntermediateDirectories: true)
+        try Data("oldA".utf8).write(to: dstA.appendingPathComponent("f.txt"))
+        // dstA stays non-writable so replacing its existing file always fails.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dstA.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dstA.path) }
+        FileOpsEngine.shared.conflictHandler = { _, _ in BatchConflictDecision(resolution: .replace, applyToAll: true) }
+        defer { FileOpsEngine.shared.conflictHandler = nil }
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: dst)
+        let probe = await FileOpsEngine.shared.probeItems([srcA, srcB], known: nil)
+        try await FileOpsEngine.shared.executeSinglePass(
+            items: [srcA, srcB], destination: dst, operation: .copy, progress: progress, probe: probe)
+        // The failing item is recorded, but the rest of the batch still copies.
+        XCTAssertEqual(try? Data(contentsOf: dstB.appendingPathComponent("f.txt")), Data("newB".utf8))
+        XCTAssertEqual(try? Data(contentsOf: dstA.appendingPathComponent("f.txt")), Data("oldA".utf8))
+        XCTAssertFalse(progress.errors.isEmpty)
+    }
 }
