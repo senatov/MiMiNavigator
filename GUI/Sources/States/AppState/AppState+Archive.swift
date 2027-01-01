@@ -66,7 +66,8 @@ extension AppState {
                     progressPanel.finish(success: false, message: "❌ \(L10n.ArchiveDamage.progress)")
                     ErrorAlertService.showAlert(
                         title: L10n.ArchiveDamage.title,
-                        message: report.diagnosticMessage(archiveName: damagedURL.lastPathComponent)
+                        message: report.diagnosticMessage(archiveName: damagedURL.lastPathComponent),
+                        explainWithAI: true
                     )
                 } else {
                     progressPanel.finish(success: false, message: "❌ \(error.localizedDescription)")

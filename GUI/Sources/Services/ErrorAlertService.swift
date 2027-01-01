@@ -38,11 +38,14 @@ enum ErrorAlertService {
     // MARK: - Detailed modal alert (multi-line reports)
 
     /// Present a modal sheet alert for multi-line diagnostic reports that a banner would clip.
+    /// When `explainWithAI` is set and the AI explainer is configured, a second button
+    /// asks the AI to explain the exact diagnostic text shown here.
     static func showAlert(
         title: String,
         message: String,
         style: NSAlert.Style = .critical,
-        buttonTitle: String = L10n.Button.ok
+        buttonTitle: String = L10n.Button.ok,
+        explainWithAI: Bool = false
     ) {
         log.warning("\(#function) '\(title)' — \(message.prefix(120))")
         guard let parent = WindowContextResolver.presentationHost() else {
@@ -54,7 +57,14 @@ enum ErrorAlertService {
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: buttonTitle)
-        alert.beginSheetModal(for: parent) { _ in }
+        let offersAI = explainWithAI && AIExplainerConfig.isConfigured
+        if offersAI {
+            alert.addButton(withTitle: L10n.AIAssistant.explainButton)
+        }
+        alert.beginSheetModal(for: parent) { response in
+            guard offersAI, response == .alertSecondButtonReturn else { return }
+            AIExplanationPresenter.shared.explain(title: L10n.AIAssistant.windowTitle, diagnostic: message)
+        }
     }
 
     // MARK: - Two-button confirmation

@@ -26,6 +26,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case archives       = "Archives"
     case network        = "Network"
     case cloudLink      = "Cloud Share+Link"
+    case ai             = "AI Assistant"
     case diffTool       = "Diff Tool"
     case gitClients     = "Git Clients"
     case progress       = "Progress Panel"
@@ -71,6 +72,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .archives:          return "archivebox"
         case .network:           return "network"
         case .cloudLink:         return "link.badge.plus"
+        case .ai:                return "sparkles"
         case .diffTool:          return "arrow.left.arrow.right"
         case .gitClients:        return "arrow.triangle.branch"
         case .progress:          return "chart.bar.doc.horizontal"
@@ -95,6 +97,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .archives: return "Archive formats, extraction and compression"
         case .network: return "Network discovery and remote connection behavior"
         case .cloudLink: return "Cloud providers, sharing and shortened links"
+        case .ai: return "AI error explanations, endpoint, model and API key"
         case .diffTool: return "Comparison tools, paths and launch behavior"
         case .gitClients: return "Preferred Git client and installation"
         case .progress: return "Operation progress window appearance and behavior"
@@ -136,6 +139,8 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
             return "timeout retry reconnect fing discovery cache offline history bonjour fritzbox local api port key password keychain sidebar connected servers"
         case .cloudLink:
             return "google client secret refresh token dropbox oauth tinyurl api token credentials save reload clear reveal keychain"
+        case .ai:
+            return "ai assistant explain error diagnostic openai mistral openrouter ollama lm studio llama.cpp endpoint base url model api key keychain test connection chat completions privacy"
         case .diffTool:
             return "compare active tool auto kdiff3 beyond compare custom application binary arguments left right priority installed path scope"
         case .gitClients:

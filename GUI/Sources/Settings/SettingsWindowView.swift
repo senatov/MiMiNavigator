@@ -229,6 +229,7 @@ struct SettingsWindowView: View {
                             case .archives:           SettingsArchivesPane()
                             case .network:            SettingsNetworkPane()
                             case .cloudLink:          SettingsCloudLinkPane()
+                            case .ai:                SettingsAIPane()
                             case .diffTool:           SettingsDiffToolPane()
                             case .gitClients:         SettingsGitClientsPane()
                             case .progress:           SettingsProgressPane()

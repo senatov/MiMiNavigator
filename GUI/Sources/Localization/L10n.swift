@@ -20,6 +20,7 @@ enum L10n {
         static let move = String(localized: "Move", comment: "Move button")
         static let replace = String(localized: "Replace", comment: "Replace button")
         static let select = String(localized: "Select", comment: "Select button")
+        static let close = String(localized: "Close", comment: "Close button")
     }
     
     // MARK: - Toolbar Buttons (labels only, hotkeys added dynamically)
@@ -233,6 +234,35 @@ enum L10n {
     enum ArchiveDamage {
         static let title = String(localized: "Damaged Archive", comment: "Archive integrity damage alert title")
         static let progress = String(localized: "Archive is damaged — see the report", comment: "Archive progress message for a damaged archive")
+    }
+
+    // MARK: - AI Assistant
+    enum AIAssistant {
+        static let explainButton = String(localized: "Explain with AI…", comment: "Error alert button that asks the configured AI to explain the diagnostic")
+        static let windowTitle = String(localized: "AI Explanation", comment: "Title of the AI explanation panel")
+        static let contacting = String(localized: "Contacting the AI service…", comment: "AI explanation panel loading message")
+        static let failedHint = String(localized: "Check the endpoint, model and API key in Settings → AI Assistant. Local servers must be running.", comment: "AI explanation panel hint shown after a failed request")
+        static let openSettings = String(localized: "Open AI Settings", comment: "Button that opens the AI Assistant settings pane")
+        static let enabledToggle = String(localized: "Enable AI explanations", comment: "AI Assistant settings toggle label")
+        static let presetLabel = String(localized: "Provider preset:", comment: "AI Assistant settings preset picker label")
+        static let baseURLLabel = String(localized: "Base URL:", comment: "AI Assistant settings base URL field label")
+        static let modelLabel = String(localized: "Model:", comment: "AI Assistant settings model field label")
+        static let apiKeyLabel = String(localized: "API key:", comment: "AI Assistant settings API key field label")
+        static let apiKeyHelp = String(localized: "Stored in Keychain, never in plain files. Local servers usually need no key.", comment: "AI Assistant settings API key field help text")
+        static let saveKey = String(localized: "Save Key", comment: "AI Assistant settings save API key button")
+        static let deleteKey = String(localized: "Delete Key", comment: "AI Assistant settings delete API key button")
+        static let keySaved = String(localized: "API key saved in Keychain.", comment: "AI Assistant settings status after saving the API key")
+        static let keyDeleted = String(localized: "API key deleted from Keychain.", comment: "AI Assistant settings status after deleting the API key")
+        static let keyMissing = String(localized: "No API key stored.", comment: "AI Assistant settings status when no API key exists")
+        static let testConnection = String(localized: "Test Connection", comment: "AI Assistant settings connection test button")
+        static let testing = String(localized: "Testing…", comment: "AI Assistant settings status while the connection test runs")
+        static func testOK(_ reply: String) -> String {
+            String(localized: "Connection OK — reply: \(reply)", comment: "AI Assistant settings status after a successful connection test")
+        }
+        static func testFailed(_ message: String) -> String {
+            String(localized: "Connection failed: \(message)", comment: "AI Assistant settings status after a failed connection test")
+        }
+        static let privacyNote = String(localized: "Only the diagnostic text shown in the error dialog is sent to the configured endpoint — never file contents. Nothing is sent automatically; only when you click \"Explain with AI\".", comment: "AI Assistant settings privacy note")
     }
 
     // MARK: - Connect to Server

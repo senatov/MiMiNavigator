@@ -109,7 +109,8 @@ struct ArchiveCommands: View {
                     if show { progress.finish(success: false, message: "❌ \(L10n.ArchiveDamage.progress)") }
                     ErrorAlertService.showAlert(
                         title: L10n.ArchiveDamage.title,
-                        message: report.diagnosticMessage(archiveName: damagedURL.lastPathComponent)
+                        message: report.diagnosticMessage(archiveName: damagedURL.lastPathComponent),
+                        explainWithAI: true
                     )
                 } else {
                     if show { progress.finish(success: false, message: cancelled ? "Cancelled" : error.localizedDescription) }
