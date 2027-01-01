@@ -11,15 +11,18 @@ struct FindFilesGeneralTab: View {
     @Bindable var viewModel: FindFilesViewModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // Left column keeps a stable reading width for the input fields; the
+        // options column takes the remaining space and shrinks first, so the
+        // two never overlap on narrow windows.
+        HStack(alignment: .top, spacing: DesignTokens.Spacing.group) {
             searchCriteria
-                .frame(maxWidth: .infinity, alignment: .top)
+                .frame(minWidth: 320, idealWidth: 400, alignment: .top)
             ScrollView {
                 options
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(12)
+        .padding(DesignTokens.Spacing.group)
     }
 
     // MARK: - Search Criteria
@@ -125,7 +128,7 @@ struct FindFilesGeneralTab: View {
                 .font(DesignTokens.Typography.sectionTitle)
             Spacer()
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DesignTokens.Spacing.section)
         .padding(.vertical, 11)
         .background(DialogColors.stripe.opacity(0.24))
         .overlay(alignment: .bottom) {
@@ -176,6 +179,7 @@ struct FindFilesGeneralTab: View {
                 .frame(width: 22, alignment: .center)
             Text(title)
                 .font(.body)
+                .lineLimit(1)
             Spacer()
             Toggle("", isOn: isOn)
                 .labelsHidden()
@@ -185,7 +189,7 @@ struct FindFilesGeneralTab: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: DesignTokens.Radius.control, style: .continuous)
                 .fill(isOn.wrappedValue ? Color.accentColor.opacity(0.075) : Color.clear)
         )
     }

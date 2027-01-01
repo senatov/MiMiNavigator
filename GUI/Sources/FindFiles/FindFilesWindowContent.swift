@@ -12,7 +12,7 @@ struct FindFilesWindowContent: View {
     @Bindable var viewModel: FindFilesViewModel
     var appState: AppState?
     @State private var selectedTab: FindFilesTab = .general
-    @State private var criteriaHeight: CGFloat = 10000
+    @State private var criteriaHeight: CGFloat = 320
     @State private var didRestoreLayout = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -209,10 +209,6 @@ struct FindFilesWindowContent: View {
             }
 
             Spacer()
-            DownToolbarButtonView(title: "Results Window", systemImage: "arrow.up.forward.square", iconTint: .blue) {
-                FindFilesCoordinator.shared.showResultsWindow()
-            }
-            .help("Open live search results in a separate resizable window")
 
             // Show in Panel — inject results into focused panel
             if let appState, !viewModel.results.isEmpty, !viewModel.isRemoteLocation {
@@ -223,10 +219,27 @@ struct FindFilesWindowContent: View {
                 .help("Display search results in the focused panel")
             }
 
-            DownToolbarButtonView(title: "Clear Results", systemImage: "xmark.bin", iconTint: .blue) {
-                viewModel.clearResults()
+            // Secondary actions collapse into a menu so the bar stays usable
+            // on narrow windows instead of overlapping.
+            Menu {
+                Button {
+                    FindFilesCoordinator.shared.showResultsWindow()
+                } label: {
+                    Label("Results Window", systemImage: "arrow.up.forward.square")
+                }
+                Button {
+                    viewModel.clearResults()
+                } label: {
+                    Label("Clear Results", systemImage: "xmark.bin")
+                }
+                .disabled(viewModel.results.isEmpty || viewModel.searchState == .searching)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.body)
             }
-            .disabled(viewModel.results.isEmpty || viewModel.searchState == .searching)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("More actions")
 
             // Primary: Search / Stop (rightmost)
             if viewModel.searchState == .searching {
@@ -269,6 +282,17 @@ struct FindFilesWindowContent: View {
     }
 
     // MARK: - Status Bar
+    /// One-line, truncatable scan summary; keeps the status bar from
+    /// overlapping on narrow windows.
+    private var statsSummaryText: String {
+        var parts = ["\(viewModel.stats.directoriesScanned) dirs", "\(viewModel.stats.filesScanned) files"]
+        if viewModel.stats.archivesScanned > 0 { parts.append("\(viewModel.stats.archivesScanned) archives") }
+        parts.append(viewModel.stats.formattedElapsed)
+        parts.append(viewModel.stats.backend == .spotlight ? "Spotlight" : "find")
+        if viewModel.stats.resultLimitReached { parts.append("result limit reached") }
+        return parts.joined(separator: " · ")
+    }
+
     /// HIG-compliant status bar: system colors, readable font, live path display during search
     private var statusBar: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -303,31 +327,21 @@ struct FindFilesWindowContent: View {
                     }
                 }
                 .font(.body)
+                .fixedSize()
 
                 FindFilesCriteriaHeader(criteria: viewModel.searchState == .idle
                     ? viewModel.activeCriteriaSummary : viewModel.submittedCriteriaSummary)
-                Spacer()
-                if viewModel.stats.filesScanned > 0 {
-                    HStack(spacing: 6) {
-                        Text("\(viewModel.stats.directoriesScanned) dirs")
-                        Text("\u{00B7}")
-                        Text("\(viewModel.stats.filesScanned) files")
-                        if viewModel.stats.archivesScanned > 0 {
-                            Text("\u{00B7}")
-                            Text("\(viewModel.stats.archivesScanned) archives")
-                        }
-                        Text("\u{00B7}")
-                        Text(viewModel.stats.formattedElapsed)
-                        Text("\u{00B7}")
-                        Text(viewModel.stats.backend == .spotlight ? "Spotlight" : "find")
-                        if viewModel.stats.resultLimitReached {
-                            Text("\u{00B7} result limit reached")
-                                .foregroundStyle(.orange)
-                        }
-                    }
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(.primary)
-                }
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+            }
+            if viewModel.stats.filesScanned > 0 {
+                Text(statsSummaryText)
+                    .font(DesignTokens.Typography.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if viewModel.searchState == .searching, !viewModel.stats.currentPath.isEmpty {
                 Text(viewModel.stats.currentPath)
