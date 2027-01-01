@@ -2,6 +2,13 @@ import Foundation
 import XCTest
 @testable import MiMiNavigator
 
+// MARK: - Test Completion Flag
+/// MainActor-only completion flag for bounding unstructured copy tasks in tests.
+@MainActor
+private final class TestCompletionFlag {
+    var finished = false
+}
+
 // MARK: - FileOps Single-Pass Tests
 /// Functional tests for the hybrid copy engine: top-level probe, file-only plans
 /// and the single-pass walk+copy used when directories are selected.
@@ -181,5 +188,86 @@ final class FileOpsSinglePassTests: XCTestCase {
         XCTAssertEqual((attrs?[.size] as? NSNumber)?.int64Value, size)
         XCTAssertEqual(progress.processedBytes, size)
         XCTAssertTrue(progress.errors.isEmpty)
+    }
+
+    // MARK: - Pipeline: Deep Move Removal Cascade
+
+    func testSinglePassMovesDeepTreeRemovesAllSources() async throws {
+        let src = root.appendingPathComponent("deep-src", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: src.appendingPathComponent("l1/l2/l3", isDirectory: true),
+            withIntermediateDirectories: true)
+        try Data("a".utf8).write(to: src.appendingPathComponent("top.txt"))
+        try Data("b".utf8).write(to: src.appendingPathComponent("l1/mid.txt"))
+        try Data("c".utf8).write(to: src.appendingPathComponent("l1/l2/low.txt"))
+        try Data("d".utf8).write(to: src.appendingPathComponent("l1/l2/l3/bottom.txt"))
+        let dst = root.appendingPathComponent("dst", isDirectory: true)
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .move, destination: dst)
+        let probe = await FileOpsEngine.shared.probeItems([src], known: nil)
+        try await FileOpsEngine.shared.executeSinglePass(
+            items: [src], destination: dst, operation: .move, progress: progress, probe: probe)
+        XCTAssertEqual(
+            try? Data(contentsOf: dst.appendingPathComponent("deep-src/l1/l2/l3/bottom.txt")),
+            Data("d".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: src.path))
+        XCTAssertEqual(progress.processedFiles, 4)
+        XCTAssertTrue(progress.errors.isEmpty)
+    }
+
+    // MARK: - Pipeline: Look-Ahead Backlog Bound
+
+    func testSinglePassCopiesManyFilesThroughBoundedBacklog() async throws {
+        let src = root.appendingPathComponent("many-src", isDirectory: true)
+        try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
+        let count = 5000
+        for i in 0..<count {
+            try Data([UInt8(i % 251)]).write(to: src.appendingPathComponent("f\(i).bin"))
+        }
+        let dst = root.appendingPathComponent("dst", isDirectory: true)
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: dst)
+        let probe = await FileOpsEngine.shared.probeItems([src], known: nil)
+        try await FileOpsEngine.shared.executeSinglePass(
+            items: [src], destination: dst, operation: .copy, progress: progress, probe: probe)
+        XCTAssertEqual(progress.processedFiles, count)
+        XCTAssertEqual(progress.totalFiles, count)
+        XCTAssertTrue(progress.errors.isEmpty)
+        let copied = try FileManager.default.contentsOfDirectory(
+            atPath: dst.appendingPathComponent("many-src").path)
+        XCTAssertEqual(copied.count, count)
+    }
+
+    // MARK: - Pipeline: Mid-Operation Cancellation
+
+    func testSinglePassMidOperationCancellationDoesNotHang() async throws {
+        let src = root.appendingPathComponent("cancel-src", isDirectory: true)
+        try FileManager.default.createDirectory(at: src, withIntermediateDirectories: true)
+        for i in 0..<300 {
+            try Data(repeating: 0x55, count: 4096).write(to: src.appendingPathComponent("f\(i).bin"))
+        }
+        let dst = root.appendingPathComponent("dst", isDirectory: true)
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: dst)
+        let probe = await FileOpsEngine.shared.probeItems([src], known: nil)
+        let flag = TestCompletionFlag()
+        let copyTask = Task { @MainActor in
+            try? await FileOpsEngine.shared.executeSinglePass(
+                items: [src], destination: dst, operation: .copy, progress: progress, probe: probe)
+            flag.finished = true
+        }
+        // Cancel once copying has actually started, then bound the wait.
+        var waited = 0
+        while progress.processedFiles == 0 && waited < 100 {
+            try await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
+        progress.cancel()
+        waited = 0
+        while !flag.finished && waited < 400 {
+            try await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
+        XCTAssertTrue(flag.finished, "pipeline deadlocked on mid-operation cancel")
+        XCTAssertTrue(progress.isCancelled)
+        XCTAssertLessThanOrEqual(progress.processedFiles, 300)
+        if flag.finished { await copyTask.value }
     }
 }

@@ -62,7 +62,6 @@ final class ProgressPanel: NSObject {
     var autoCloseGeneration = 0
     var lastActionButtonActionTime: TimeInterval = 0
     var lineCount = 0
-    var logCapped = false
     private static let maxLogLines = 2000
     var onCancel: (() -> Void)?
     var eventMonitor: Any?
@@ -179,18 +178,16 @@ final class ProgressPanel: NSObject {
             cancelHandler: cancelHandler)
     }
     // MARK: - Append Log Line
-    /// Text storage is capped at maxLogLines so a huge batch (100k+ files) cannot
-    /// grow the text view without bound; lineCount still tracks the true total
-    /// for the finish summary. Scrolling is throttled to every 16th line.
+    /// Text storage is cleared every maxLogLines lines so a huge batch (100k+ files)
+    /// cannot grow the text view without bound; lineCount still tracks the true total
+    /// so numbering stays continuous across clears and the finish summary stays accurate.
+    /// Scrolling is throttled to every 16th line.
     func appendLog(_ line: String) {
         guard let tv = logTextView else { return }
         lineCount += 1
-        guard !logCapped else { return }
-        if lineCount > Self.maxLogLines {
-            logCapped = true
-            let notice = "… log truncated after \(Self.maxLogLines) lines\n"
-            tv.textStorage?.append(NSAttributedString(string: notice, attributes: logAttributes()))
-            return
+        if lineCount % Self.maxLogLines == 0 {
+            let marker = "… \(lineCount) earlier lines cleared to keep the log bounded …\n"
+            tv.textStorage?.setAttributedString(NSAttributedString(string: marker, attributes: logAttributes()))
         }
         scrollView?.isHidden = false
         let entry = "\(lineCount). \(line)\n"
@@ -212,12 +209,9 @@ final class ProgressPanel: NSObject {
     func appendAttributedLog(_ content: NSAttributedString) {
         guard let tv = logTextView else { return }
         lineCount += 1
-        guard !logCapped else { return }
-        if lineCount > Self.maxLogLines {
-            logCapped = true
-            let notice = "… log truncated after \(Self.maxLogLines) lines\n"
-            tv.textStorage?.append(NSAttributedString(string: notice, attributes: logAttributes()))
-            return
+        if lineCount % Self.maxLogLines == 0 {
+            let marker = "… \(lineCount) earlier lines cleared to keep the log bounded …\n"
+            tv.textStorage?.setAttributedString(NSAttributedString(string: marker, attributes: logAttributes()))
         }
         scrollView?.isHidden = false
         let prefix = NSAttributedString(
@@ -272,11 +266,12 @@ final class ProgressPanel: NSObject {
     }
 
     func progressDetailText(fraction: Double) -> String {
-        let percentage = Int((fraction * 100).rounded())
-        guard fraction < 1, let startedAt = progressStartedAt, Date().timeIntervalSince(startedAt) >= 1, let rate = smoothedProgressRate, rate > 0.0001 else {
-            return fraction >= 1 ? "100% • Complete" : "\(percentage)%"
+        let clamped = min(max(fraction, 0), 1)
+        let percentage = Int((clamped * 100).rounded())
+        guard clamped < 1, let startedAt = progressStartedAt, Date().timeIntervalSince(startedAt) >= 1, let rate = smoothedProgressRate, rate > 0.0001 else {
+            return "\(percentage)%"
         }
-        let seconds = min((1 - fraction) / rate, 359_999)
+        let seconds = min((1 - clamped) / rate, 359_999)
         return "\(percentage)% • ≈ \(formatRemainingTime(seconds)) remaining"
     }
 

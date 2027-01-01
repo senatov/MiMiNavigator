@@ -4,9 +4,10 @@
 // Description: Hybrid copy/move without a tree pre-scan.
 //   - Plain files: plan built from a parallel top-level probe (O(selected items),
 //     not O(tree)); existing strategies execute it unchanged.
-//   - Directories: single-pass walk fused with copying — dynamic totals grow as
-//     entries are discovered, conflicts resolve at encounter, free space is
-//     re-checked periodically, cancellation propagates through the walk.
+//   - Directories: look-ahead walk pipeline (see FileOpsEngine+WalkPipeline.swift)
+//     fuses discovery with copying — dynamic totals grow ahead of the copy front,
+//     conflicts resolve at encounter, free space is re-checked periodically,
+//     cancellation propagates through walk and copies.
 
 import Foundation
 
@@ -82,18 +83,9 @@ extension FileOpsEngine {
 
 extension FileOpsEngine {
 
-    /// MainActor-only stop flag shared across the recursive walk.
-    private final class StopFlag {
-        var stop = false
-    }
-
-    private static let walkBatchSize = 64
-    private static let walkConcurrency = 8
-    private static let freeSpaceCheckBytes: Int64 = 256 * 1024 * 1024
-    private static let freeSpaceMargin: Int64 = 32 * 1024 * 1024
-
-    /// Copies (or cross-volume moves) items in one pass: directories are walked
-    /// and copied simultaneously; totals grow as entries are discovered.
+    /// Copies (or cross-volume moves) items in one pass: a detached producer
+    /// walks directories ahead of the copy front while the MainActor consumer
+    /// dispatches bounded-parallel copies. Totals grow as entries are discovered.
     func executeSinglePass(
         items: [URL],
         destination: URL,
@@ -102,80 +94,30 @@ extension FileOpsEngine {
         probe: ProbeResult,
         topLevelName: String? = nil
     ) async throws {
-        let stop = StopFlag()
-        var memorized: ConflictResolution? = nil
-        var bytesSinceSpaceCheck: Int64 = 0
+        let token = progress.cancelToken
+        guard !token.isCancelled else { return }
         // Seed totals with what the probe already knows (leaf files only).
         let seededFiles = probe.entries.filter { !$0.isDirectory }.count
         progress.addDiscovered(files: seededFiles, bytes: probe.knownFileBytes)
-        for entry in probe.entries {
-            if progress.cancelToken.isCancelled || stop.stop { break }
-            if entry.isDirectory {
-                let name = topLevelName ?? entry.url.lastPathComponent
-                try await walkDirectory(
-                    source: entry.url,
-                    targetDir: destination.appendingPathComponent(name),
-                    operation: operation, progress: progress, memorized: &memorized,
-                    stop: stop, bytesSinceSpaceCheck: &bytesSinceSpaceCheck, destination: destination)
-            } else {
-                try await copyFileBatch(
-                    files: [(entry.url, entry.size)], targetDir: destination,
-                    operation: operation, progress: progress, memorized: &memorized,
-                    stop: stop, bytesSinceSpaceCheck: &bytesSinceSpaceCheck, destination: destination)
-            }
+        let stream = AsyncStream<WalkEvent>.makeStream()
+        let backlog = TransferSemaphore(permits: Self.maxLookaheadEvents)
+        let control = WalkControl()
+        let producer = Task.detached(priority: .userInitiated) {
+            await Self.produceWalk(
+                probe: probe, destination: destination, operation: operation,
+                topLevelName: topLevelName, progress: progress,
+                continuation: stream.continuation, backlog: backlog, token: token, control: control)
+            stream.continuation.finish()
         }
+        try await consumeWalk(
+            stream: stream.stream, destination: destination, operation: operation,
+            progress: progress, backlog: backlog, token: token, control: control)
+        await producer.value
     }
 
-    // MARK: - Directory Walk
-
-    private func walkDirectory(
-        source: URL,
-        targetDir: URL,
-        operation: FileOpType,
-        progress: FileOpProgress,
-        memorized: inout ConflictResolution?,
-        stop: StopFlag,
-        bytesSinceSpaceCheck: inout Int64,
-        destination: URL
-    ) async throws {
-        if progress.cancelToken.isCancelled || stop.stop { return }
-        await Task.detached(priority: .userInitiated) {
-            try? FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
-        }.value
-        let entries = await Self.listEntries(source)
-        let files = entries.filter { !$0.isDirectory }.map { ($0.url, $0.size) }
-        let dirs = entries.filter { $0.isDirectory }
-        progress.addDiscovered(files: files.count, bytes: files.reduce(Int64(0)) { $0 + $1.1 })
-        try await copyFileBatch(
-            files: files, targetDir: targetDir, operation: operation, progress: progress,
-            memorized: &memorized, stop: stop, bytesSinceSpaceCheck: &bytesSinceSpaceCheck,
-            destination: destination)
-        for dir in dirs {
-            if progress.cancelToken.isCancelled || stop.stop { return }
-            try await walkDirectory(
-                source: dir.url,
-                targetDir: targetDir.appendingPathComponent(dir.url.lastPathComponent),
-                operation: operation, progress: progress, memorized: &memorized,
-                stop: stop, bytesSinceSpaceCheck: &bytesSinceSpaceCheck, destination: destination)
-        }
-        // Move: post-order source removal — succeeds only when the dir is empty
-        // (skipped files keep it alive, which is correct).
-        if operation == .move && !progress.cancelToken.isCancelled && !stop.stop {
-            await Task.detached(priority: .utility) {
-                try? FileManager.default.removeItem(at: source)
-            }.value
-        }
-    }
-
-    /// One detached hop per directory: entries with isDirectory/size; packages stay
-    /// opaque (copied whole via performIO) exactly like the manifest path treated them.
-    nonisolated static func listEntries(_ dir: URL) async -> [(url: URL, size: Int64, isDirectory: Bool)] {
-        await Task.detached(priority: .userInitiated) { collectEntries(dir) }.value
-    }
-
-    /// Sync helper: direct children only — recursion is walkDirectory's job.
+    /// Sync helper: direct children only — recursion is the producer's job.
     /// (FileManager.enumerator(at:) is recursive and caused duplicate flat copies.)
-    private nonisolated static func collectEntries(_ dir: URL) -> [(url: URL, size: Int64, isDirectory: Bool)] {
+    nonisolated static func collectEntries(_ dir: URL) -> [(url: URL, size: Int64, isDirectory: Bool)] {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.fileSizeKey, .isDirectoryKey, .isPackageKey]
         guard let urls = try? fm.contentsOfDirectory(
@@ -199,111 +141,12 @@ extension FileOpsEngine {
         return result
     }
 
-    // MARK: - File Batch
-
-    private func copyFileBatch(
-        files: [(url: URL, size: Int64)],
-        targetDir: URL,
-        operation: FileOpType,
-        progress: FileOpProgress,
-        memorized: inout ConflictResolution?,
-        stop: StopFlag,
-        bytesSinceSpaceCheck: inout Int64,
-        destination: URL
-    ) async throws {
-        var index = 0
-        while index < files.count {
-            if progress.cancelToken.isCancelled || stop.stop { return }
-            let end = min(index + Self.walkBatchSize, files.count)
-            let chunk = files[index..<end]
-            index = end
-            // Conflict resolution stays serial on MainActor (memorized apply-to-all).
-            // Fast path: no existing destination means no conflict — skip the async
-            // dialog machinery entirely (identical outcome, no actor hops).
-            var resolved: [(source: URL, target: URL, size: Int64)] = []
-            for file in chunk {
-                if progress.cancelToken.isCancelled || stop.stop { return }
-                let prospective = targetDir.appendingPathComponent(file.url.lastPathComponent)
-                if !FileManager.default.fileExists(atPath: prospective.path) {
-                    resolved.append((file.url, prospective, file.size))
-                    continue
-                }
-                let remaining = max(0, progress.totalFiles - progress.processedFiles)
-                let (target, skip, shouldStop) = try await resolveConflictIfNeeded(
-                    source: file.url, destination: targetDir, operation: operation,
-                    remaining: remaining, progress: progress, memorized: &memorized)
-                if shouldStop { stop.stop = true; return }
-                if skip {
-                    progress.fileSkipped(name: file.url.lastPathComponent)
-                    continue
-                }
-                resolved.append((file.url, target, file.size))
-            }
-            guard !resolved.isEmpty else { continue }
-            // Parallel copy, bounded concurrency. Outcomes are collected on the
-            // MainActor via group.next() — no per-file MainActor.run hops.
-            let token = progress.cancelToken
-            var outcomes: [(entry: (source: URL, target: URL, size: Int64), result: IOResult)] = []
-            try await withThrowingTaskGroup(of: (entry: (source: URL, target: URL, size: Int64), result: IOResult).self) { group in
-                var running = 0
-                for entry in resolved {
-                    if token.isCancelled || stop.stop { break }
-                    if running >= Self.walkConcurrency {
-                        if let done = try await group.next() { outcomes.append(done) }
-                        running -= 1
-                    }
-                    progress.setCurrentFile(entry.source.path)
-                    group.addTask(priority: .userInitiated) {
-                        let outcome = await Self.copyOneDetached(
-                            source: entry.source, target: entry.target, size: entry.size,
-                            operation: operation, token: token, progress: progress)
-                        return (entry, outcome)
-                    }
-                    running += 1
-                }
-                while let done = try await group.next() {
-                    outcomes.append(done)
-                }
-            }
-            // Single MainActor pass applying all batch outcomes.
-            for (entry, outcome) in outcomes {
-                if token.isCancelled { break }
-                if outcome.succeeded {
-                    if operation == .copy {
-                        progress.recordCompletedTransfer(from: entry.source, to: entry.target)
-                    }
-                    if operation == .move {
-                        try? FileManager.default.removeItem(at: entry.source)
-                    }
-                    progress.fileCompleted(name: entry.source.lastPathComponent, success: true)
-                    progress.add(bytes: outcome.bytes)
-                } else if let diagnostic = outcome.diagnostic {
-                    recordFailure(diagnostic, progress: progress)
-                }
-            }
-            // Periodic free-space re-check during long walks.
-            bytesSinceSpaceCheck += resolved.reduce(Int64(0)) { $0 + $1.size }
-            if bytesSinceSpaceCheck >= Self.freeSpaceCheckBytes {
-                bytesSinceSpaceCheck = 0
-                if let free = await availableSpace(at: destination), free < Self.freeSpaceMargin {
-                    recordFailure(
-                        FileOperationDiagnostics.make(
-                            operation: operation, source: destination, target: destination,
-                            error: FileOpError.failed("Insufficient free space on destination")),
-                        progress: progress)
-                    stop.stop = true
-                    return
-                }
-            }
-        }
-    }
-
     // MARK: - One File, Detached
 
     /// Returns the shared IOResult so failures keep full diagnostics.
     /// Directories (packages) always go through performIO — FileManager copies
     /// them whole; only regular large files use the streaming path.
-    private nonisolated static func copyOneDetached(
+    nonisolated static func copyOneDetached(
         source: URL,
         target: URL,
         size: Int64,

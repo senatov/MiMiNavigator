@@ -84,7 +84,6 @@ extension ProgressPanel {
         smoothedProgressRate = nil
         setProgressVisible(false)
         logTextView?.string = ""
-        logCapped = false
         scrollView?.isHidden = true
         autoCloseCheckbox?.state = appearance.autoCloseEnabled ? .on : .off
         actionButton?.title = "Cancel"

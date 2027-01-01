@@ -4,6 +4,7 @@
 // Created by Iakov Senatov on 14.05.2026.
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Fast stream copy for large files — FileHandle I/O, APFS clone fast path,
+//   read-ahead double buffering (prefetch of chunk N+1 overlaps the write of chunk N),
 //   throttled byte progress and mid-file cancellation with partial-file cleanup.
 //   Only large files (> largeFileThreshold) reach this path; small files use performIO.
 
@@ -83,30 +84,55 @@ extension FileOpsEngine {
             return .failure(.writeFailed(destination.path))
         }
         let bufSize = 4 * 1024 * 1024
+        let readQueue = DispatchQueue(label: "MiMiNavigator.copy-read", qos: .userInitiated)
         var pending: Int64 = 0
         var lastReport = Date()
-        while true {
+        // Chunk 1 is read synchronously on the calling thread, as before.
+        var current: Data
+        do {
+            current = try input.read(upToCount: bufSize) ?? Data()
+        } catch {
+            return .failure(.readFailed(source.path))
+        }
+        // Double buffering: the read of chunk N+1 runs on readQueue while chunk N is written here.
+        while !current.isEmpty {
             if isCancelled?() == true { return .failure(.cancelled) }
-            let data: Data
-            do {
-                guard let chunk = try input.read(upToCount: bufSize) else { break }
-                data = chunk
-            } catch {
-                return .failure(.readFailed(source.path))
+            let box = ReadAheadBox()
+            let semaphore = DispatchSemaphore(value: 0)
+            readQueue.async {
+                do {
+                    let next = try input.read(upToCount: bufSize) ?? Data()
+                    box.store(.success(next))
+                } catch {
+                    box.store(.failure(error))
+                }
+                semaphore.signal()
             }
-            if data.isEmpty { break }
             do {
-                try output.write(contentsOf: data)
+                try output.write(contentsOf: current)
             } catch {
+                // Drain the in-flight prefetch read so the defer never closes the
+                // input handle while the read queue is still using it.
+                semaphore.wait()
                 return .failure(.writeFailed(destination.path))
             }
-            pending += Int64(data.count)
+            pending += Int64(current.count)
             let now = Date()
             // Throttle progress reports: ~32 MB or 0.25 s, not per chunk.
             if pending >= 32 * 1024 * 1024 || now.timeIntervalSince(lastReport) >= 0.25 {
                 onChunk(pending)
                 pending = 0
                 lastReport = now
+            }
+            semaphore.wait()
+            if isCancelled?() == true { return .failure(.cancelled) }
+            // Nil is unreachable: the read closure always stores before signaling.
+            guard let result = box.fetch() else { return .failure(.readFailed(source.path)) }
+            switch result {
+            case .success(let next):
+                current = next
+            case .failure:
+                return .failure(.readFailed(source.path))
             }
         }
         if pending > 0 { onChunk(pending) }
@@ -133,5 +159,29 @@ extension FileOpsEngine {
             destination.path.withCString { dst in fn(src, dst, 0) }
         }
         return result == 0
+    }
+}
+
+// MARK: - Read-Ahead Box
+
+/// Thread-safe handoff slot for one prefetched chunk: the read queue stores the read
+/// outcome, the copying thread fetches it after the semaphore wait.
+/// @unchecked Sendable — the mutable payload is only touched while holding the lock.
+private final class ReadAheadBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var payload: Result<Data, Error>?
+
+    // MARK: - Store Read Outcome
+    func store(_ result: Result<Data, Error>) {
+        lock.lock()
+        payload = result
+        lock.unlock()
+    }
+
+    // MARK: - Fetch Read Outcome
+    func fetch() -> Result<Data, Error>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload
     }
 }
