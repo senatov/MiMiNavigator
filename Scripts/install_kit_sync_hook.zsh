@@ -18,6 +18,8 @@ cat > "$HOOK" <<'EOF'
 #!/bin/zsh
 # Auto re-sync + publish public MiMiKits wrappers after every private kit commit.
 [[ "${MIMI_KITS_SYNC_RUNNING:-0}" == "1" ]] && exit 0
+# Skip commits that change no files (empty/test commits): nothing to re-sync.
+git diff-tree --root --no-commit-id --name-only -r HEAD -z 2>/dev/null | grep -q . || exit 0
 PRIVATE_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 APP_ROOT="$(dirname "$PRIVATE_ROOT")"
 [[ -f "$APP_ROOT/Scripts/sync_public_kits.zsh" ]] || exit 0

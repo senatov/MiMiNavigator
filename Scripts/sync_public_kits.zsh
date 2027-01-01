@@ -18,12 +18,20 @@ export MIMI_KITS_SYNC_RUNNING=1
 mkdir -p "$ROOT/build"
 LOCK="$ROOT/build/kits-sync.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
-    print -u2 '[kits-sync] Another sync is already running; skipping.'
-    exit 0
+    # A killed run leaves the lock behind; take over when the owner is gone.
+    owner=$(cat "$LOCK/pid" 2>/dev/null || true)
+    if [[ -z "$owner" ]] || ! kill -0 "$owner" 2>/dev/null; then
+        rm -rf "$LOCK"
+        mkdir "$LOCK"
+    else
+        print -u2 '[kits-sync] Another sync is already running; skipping.'
+        exit 0
+    fi
 fi
+print $$ > "$LOCK/pid"
 
 restore_dev_mode() {
-    rmdir "$LOCK" 2>/dev/null || true
+    rm -rf "$LOCK"
     zsh Scripts/use_source_packages.zsh >/dev/null 2>&1 || true
     git update-index --skip-worktree MiMiNavigator.xcodeproj/project.pbxproj 2>/dev/null || true
     git update-index --skip-worktree MiMiNavigator.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved 2>/dev/null || true
