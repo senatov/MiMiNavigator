@@ -72,7 +72,8 @@ MiMiNavigator is a dual-panel file manager for macOS, built with Swift 6.4 and S
 ### Packages workflow
 - Each kit under `Packages/` is an independent Swift package (ArchiveKit, CacheKit, ExternalToolsKit, FavoritesKit, FileModelKit, FindFilesKit, LogKit, MediaMetadataKit, NetworkKit, RenameKit, ScannerKit)
 - Put reusable domain and service fixes in the owning package; do not duplicate them in the application
-- After committing package source changes, update the relevant revision pin in `Scripts/BinaryPackages/` and run `zsh Scripts/rebuild_private_kits.zsh`
+- **Kit changes re-sync and publish automatically**: a post-commit hook in `Packages/.git/hooks/post-commit` (install once per clone: `zsh Scripts/install_kit_sync_hook.zsh`) runs `Scripts/sync_public_kits.zsh` after every commit in `Packages/`. It rebuilds stale artifacts, publishes the `kits-<id>` GitHub release, updates the committed `BinaryPackages/` wrappers and pins, then restores the local source-mode override. Log: `build/kits-sync.log`; a macOS notification reports success/failure. Manual run: `zsh Scripts/sync_public_kits.zsh`. Do not commit in `Packages` while a sync is running (lock file `build/kits-sync.lock`; a conflicting sync aborts loudly). This hook is the sanctioned exception to the no-auto-push rule below — it was requested explicitly.
+- Dev builds use source mode (`zsh Scripts/use_source_packages.zsh`); the override is protected with `git update-index --skip-worktree` on `project.pbxproj` and `Package.resolved` (done by the installer) so git operations never resurrect the stale binary mode. The committed pbxproj stays in public binary mode on purpose: public clones must build without the private `Packages/` repo; release gates (`Scripts/BinaryPackages/check_release.py`) enforce this.
 - Keep `Packages/` and the main repository changes separate for review and commit them separately
 
 ### Firmlink Handling

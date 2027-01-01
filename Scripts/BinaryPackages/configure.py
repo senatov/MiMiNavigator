@@ -104,13 +104,17 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if sum((args.stage, args.verify, args.release)) > 1:
         parser.error('--stage, --release and --verify are mutually exclusive')
+    if not (args.stage or args.verify or args.release):
+        parser.error('refusing to modify the working project in place; '
+                     'pass --stage, --verify or --release')
     if args.release and not (OUT / 'artifacts' / 'build-info.json').exists():
         parser.error('Pinned archives missing. Run zsh Scripts/rebuild_private_kits.zsh first.')
     graph, tag = build_inputs()
-    destination = verification_checkout() if args.verify else ROOT
-    if args.release:
+    if args.verify:
+        destination = verification_checkout()
+    elif args.release:
         destination = verification_checkout('release')
-    if args.stage:
+    else:  # --stage: public manifests in the build directory, never the working tree
         destination = OUT / 'public-staging'
         project = destination / 'MiMiNavigator.xcodeproj'
         project.mkdir(parents=True, exist_ok=True)
