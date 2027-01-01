@@ -21,6 +21,11 @@ struct VolumesDropdown: View {
     @State private var monitors = PopupEventMonitors()
     @FocusState private var focusedLocationID: String?
 
+    // MARK: - Menu Open Binding
+    private var isMenuOpen: Binding<Bool> {
+        Binding(get: { appState.isVolumesMenuOpen }, set: { appState.isVolumesMenuOpen = $0 })
+    }
+
     // MARK: - Body
     var body: some View {
         let currentLocations = locations
@@ -35,28 +40,21 @@ struct VolumesDropdown: View {
         .controlSize(.small)
         .keyboardFocusable()
         .help("Mounted volumes and cloud storage")
-        .onDisappear { appState.isVolumesMenuOpen = false }
-        .anchorPreference(key: VolumesMenuPreference.self, value: .bounds) { anchor in
-            guard appState.isVolumesMenuOpen else { return nil }
-            let content = menuContent(for: currentLocations)
+        .popover(isPresented: isMenuOpen, arrowEdge: .bottom) {
+            menuContent(for: currentLocations)
                 .padding(8)
                 .frame(minWidth: 270)
                 .fixedSize(horizontal: true, vertical: true)
-                .background {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(.regularMaterial)
-                        .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-                }
                 .onAppear {
                     hoveredLocationID = nil
                     selectedLocationID = locations.first(where: \.canOpen)?.id
                     focusedLocationID = selectedLocationID
                     monitors.installKeyHandler(handleMenuKey)
                 }
-                .onDisappear { monitors.remove() }
-            return VolumesMenuPreference.Menu(anchor: anchor, content: AnyView(content)) {
-                appState.isVolumesMenuOpen = false
-            }
+                .onDisappear {
+                    monitors.remove()
+                    appState.isVolumesMenuOpen = false
+                }
         }
         .onChange(of: manager.connections.map(\.id)) { _, _ in
             if appState.isVolumesMenuOpen { refreshLocations() }

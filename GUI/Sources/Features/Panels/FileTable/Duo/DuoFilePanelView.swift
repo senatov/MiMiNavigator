@@ -51,9 +51,6 @@ struct DuoFilePanelView: View {
                 onExit: { actions.performExit() }
             )
         }
-        .overlayPreferenceValue(VolumesMenuPreference.self) { menu in
-            if let menu { VolumesMenuOverlay(menu: menu) }
-        }
         .onAppear(perform: onAppear)
         .onChange(of: appState.focusedPanel, initial: true) { _, panel in
             if previewStore.isVisible && previewStore.previewSide == panel { previewStore.swapSide() }
