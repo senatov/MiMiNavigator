@@ -62,10 +62,10 @@ enum PanelMetadataFormatter {
         case "iso":
             formatter.dateFormat = "yyyy-MM-dd HH:mm"
         default:
-            // System format: locale-aware but always with a FULL year
-            // (.short would render a 2-digit year in most locales).
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
+            // System format: fixed numeric pattern with a FULL year and 24-hour
+            // time. Locale-driven styles (.short/.medium) render 2-digit years
+            // or month names / AM-PM depending on locale — not acceptable here.
+            formatter.dateFormat = "dd.MM.yyyy HH:mm"
         }
         dateFormatters[format] = formatter
         return formatter.string(from: date)

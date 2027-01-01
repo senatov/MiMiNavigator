@@ -14,10 +14,13 @@ import XCTest
 final class PanelMetadataFormatterTests: XCTestCase {
 
     func testSystemDateFormatIncludesFullYear() {
-        let date = Date(timeIntervalSince1970: 0) // 01.01.1970
+        let date = Date(timeIntervalSince1970: 0) // 01.01.1970 UTC
         let formatted = PanelMetadataFormatter.date(date, format: "system")
         XCTAssertTrue(formatted.contains("1970"), "System format must show the full year, got: \(formatted)")
-        XCTAssertFalse(formatted.contains(", 70"), "System format must not use a 2-digit year: \(formatted)")
+        // Fixed numeric shape dd.MM.yyyy HH:mm — no month names, no AM/PM, any timezone.
+        let numericPattern = #"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$"#
+        XCTAssertNotNil(formatted.range(of: numericPattern, options: .regularExpression),
+                        "System format must be numeric dd.MM.yyyy HH:mm, got: \(formatted)")
     }
 
     func testLongDateFormatIncludesFullYear() {
@@ -36,5 +39,8 @@ final class PanelMetadataFormatterTests: XCTestCase {
         let date = Date(timeIntervalSince1970: 0)
         let formatted = PanelMetadataFormatter.date(date, format: "nonexistent-style")
         XCTAssertTrue(formatted.contains("1970"), "Fallback format must show the full year, got: \(formatted)")
+        let numericPattern = #"^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$"#
+        XCTAssertNotNil(formatted.range(of: numericPattern, options: .regularExpression),
+                        "Fallback must be numeric dd.MM.yyyy HH:mm, got: \(formatted)")
     }
 }
