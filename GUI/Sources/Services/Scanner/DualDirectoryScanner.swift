@@ -34,6 +34,7 @@ actor DualDirectoryScanner {
     var lastFSEventsPatch: [FavPanelSide: Date] = [:]
     var pendingPatches: [FavPanelSide: (watcher: UUID, patch: FSEventsDirectoryWatcher.DirectoryPatch)] = [:]
     var batchMutationDepth = 0
+    var batchFlushTask: Task<Void, Never>?
     let fallbackScanInterval: TimeInterval = 5 * 60
     let watcherIntegrityScanInterval: TimeInterval = 30 * 60
 
@@ -75,6 +76,7 @@ actor DualDirectoryScanner {
         if batchMutationDepth == 1 {
             cancelScan(for: .left)
             cancelScan(for: .right)
+            startBatchFlushTimer()
         }
         log.debug("[Scan] batch mutation begin depth=\(batchMutationDepth)")
     }
@@ -85,6 +87,7 @@ actor DualDirectoryScanner {
         // One consolidated refresh per panel once the operation finishes, so
         // panels show the final state without per-file rescan thrash.
         guard batchMutationDepth == 0 else { return }
+        stopBatchFlushTimer()
         await refreshFiles(currSide: .left, force: true)
         await refreshFiles(currSide: .right, force: true)
     }

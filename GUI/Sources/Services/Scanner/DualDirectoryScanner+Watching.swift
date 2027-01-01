@@ -165,7 +165,8 @@ extension DualDirectoryScanner {
     }
 
     // MARK: - Apply Incremental Patch
-    private func applyIncrementalPatch(
+    /// Internal (not private) so the batch-mutation flush can apply queued patches.
+    func applyIncrementalPatch(
         _ patch: FSEventsDirectoryWatcher.DirectoryPatch,
         for side: FavPanelSide,
         watcherID: UUID
