@@ -68,6 +68,7 @@ struct ArchiveVerificationSettings: View {
             case .automatic: "default"
             case .sevenZip: "7z"
             case .custom: "custom"
+            @unknown default: "default"
             }
         } set: { value in
             save(value == "default" ? nil : value == "7z" ? "7z" : "")
