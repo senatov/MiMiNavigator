@@ -69,12 +69,3 @@ brew install --cask zed@preview
 The presets launch the bundled CLI with `--diff` to compare files or recursively compare directories. Zed displays directory differences in a single Multi Diff view. The Compare action requires a Zed build with `--diff` support.
 
 See the [Zed CLI reference](https://zed.dev/docs/reference/cli).
-
-## Homebrew Tool Refresh
-
-Run the project maintenance script to remove DiffMerge/RAR, install KDiff3,
-`unar` and `sevenzip`, refresh packages, and relink configured formulas:
-
-```zsh
-zsh Scripts/update_external_tools.zsh
-```
