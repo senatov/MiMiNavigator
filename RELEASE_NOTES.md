@@ -1,3 +1,29 @@
+# MiMiNavigator v0.9.3.8
+
+Safer archive replacement, clearer panel menus and more reliable directory-size refreshes. Requires macOS 27 or later on Apple silicon.
+
+## Added
+
+- Option-click inspection tools and reorganized archive, sharing and folder commands while preserving the quick action bar.
+- Per-format archive verification choices for packed and repacked files.
+
+## Improved
+
+- Directory sizes refresh on filesystem event cadence with updated invalidation and persistence behavior.
+- Panel menus keep Paste available, reflect tree-panel state and show the opposite destination directly.
+
+## Fixed
+
+- ZIP, 7z and other supported archives are tested before staged output replaces an existing archive or sources are moved to Trash.
+- Quick Compress and Temp-Backup use verified staging; failed checks and cancellation leave originals untouched.
+- Binary package verification is isolated from git fsmonitor, and private archive copies are verified without modifying read-only originals.
+
+## Build and diagnostics
+
+- Public MiMiKits synchronized to 4bcb2ece0a31; obsolete local maintenance scripts and duplicate vendor data were retired.
+
+---
+
 # MiMiNavigator v0.9.3.7
 
 Faster large-file operations, a clearer Find Files workspace and reliable history cleanup. Requires macOS 27 or later on Apple silicon.

@@ -7,6 +7,29 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.3.8] - 2027-01-02
+
+### Added
+
+- Option-click inspection tools and reorganized archive, sharing and folder commands while preserving the quick action bar.
+- Per-format archive verification choices for packed and repacked files.
+
+### Changed
+
+- Directory sizes refresh on filesystem event cadence with updated invalidation and persistence behavior.
+- Panel menus keep Paste available, reflect tree-panel state and show the opposite destination directly.
+- Public MiMiKits synchronized to 4bcb2ece0a31.
+
+### Fixed
+
+- Verify staged archives before replacing originals or recycling sources in Pack, Quick Compress, Temp-Backup and edited archive sessions.
+- Drain process output and wait for termination so failed checks, cancellation and pipe pressure cannot publish incomplete archives.
+- Isolate binary package verification from git fsmonitor and verify private archive copies without modifying read-only originals.
+
+### Build and diagnostics
+
+- Retire obsolete local maintenance scripts and duplicate vendor data; add regression coverage for archive verification and directory-size refresh policy.
+
 ## [0.9.3.7] - 2027-01-02
 
 ### Added
