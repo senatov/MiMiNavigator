@@ -1,5 +1,13 @@
 # Supported Archive Formats
 
+## Verification after packing
+
+In **Settings → Archives → Verify after packing**, select a format to configure its test. Pack, Quick Compress, Temp-Backup and repacking test the closed file in the background. The standard test is mandatory. ZIP and CBZ use `unzip -t`, TAR readers stream the contents to the null device, and 7-Zip and RAR use their test commands. Raw streams use their decompressor. Install `xz` for raw Lzip verification. TAR has no per-file payload checksum.
+
+Choose **Standard + 7-Zip** for an additional test where 7-Zip supports the format. **Standard + custom tool** runs a trusted executable with the staged archive path as its only argument. Use a wrapper for extra flags. It receives no password and must finish with status zero without modifying the archive.
+
+A missing verifier, cancellation or failed test blocks publication, replacement and source recycling. Failed repacks keep the editing session open. To preserve encryption, save edited protected archives as a new password-protected archive.
+
 ## Format Categories
 
 ### Standard Archives (native macOS tools)
@@ -16,7 +24,7 @@
 | `.bz2` / `.bzip2` | ✅ | Single-file creation |
 | `.xz` | ✅ | Single-file creation |
 | `.lzma` | ✅ | Single-file creation |
-| `.Z` | ✅ tar -Z | ✅ tar -Z |
+| .Z | ✅ | Single-file creation |
 
 ### Modern compression
 

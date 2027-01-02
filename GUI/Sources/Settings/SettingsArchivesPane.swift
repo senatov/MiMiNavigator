@@ -113,6 +113,8 @@ struct SettingsArchivesPane: View {
                 }
             }
 
+            ArchiveVerificationSettings()
+
             // ── Create ────────────────────────────────────────
             SettingsGroupBox {
                 VStack(spacing: 0) {

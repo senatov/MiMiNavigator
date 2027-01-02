@@ -60,6 +60,7 @@ extension CntMenuCoord {
                 format: format,
                 compressionLevel: compressionLevel,
                 password: password,
+                verification: UserPreferences.shared.archiveVerification(for: format),
                 onProgress: { line in
                     Task { @MainActor in
                         progressPanel.appendLog(line)
@@ -72,6 +73,7 @@ extension CntMenuCoord {
             // delete source files if requested
             if deleteSource {
                 for url in sourceURLs {
+                    try handle.checkCancellation()
                     do {
                         _ = try await FileRecycleService.recycle(url)
                         log.debug("[Pack] trashed source: \(url.lastPathComponent)")

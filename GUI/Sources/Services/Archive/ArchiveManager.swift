@@ -212,7 +212,9 @@ actor ArchiveManager {
 
     /// Close archive session. Only removes tmp when refCount reaches 0.
     func closeArchive(at archiveURL: URL, repackIfDirty: Bool) async throws {
-        try await sessionStore.closeArchive(at: archiveURL, repackIfDirty: repackIfDirty)
+        guard let session = await sessionStore.sessionForArchive(at: archiveURL) else { return }
+        let verification = await UserPreferences.shared.archiveVerification(for: session.format)
+        try await sessionStore.closeArchive(at: archiveURL, repackIfDirty: repackIfDirty, verification: verification)
     }
 
     // MARK: - Dirty

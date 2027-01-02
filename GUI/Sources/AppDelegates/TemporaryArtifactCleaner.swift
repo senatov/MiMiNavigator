@@ -12,7 +12,6 @@ enum TemporaryArtifactCleaner {
         "MiMiFTP",
         "MiMiSMB",
         "MiMiSFTP",
-        "MiMiNavigator_archives",
     ]
     private static let temporaryPrefixes = [
         "MiMiNav_nested_",
@@ -23,6 +22,7 @@ enum TemporaryArtifactCleaner {
 
     // MARK: - Cleanup
     static func cleanup(reason: String) async {
+        guard !ProcessInfo.isNavigatorTestHost else { return }
         let artifacts = await Task.detached(priority: .utility) {
             let fileManager = FileManager.default
             let roots = [

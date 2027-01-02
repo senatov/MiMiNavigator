@@ -12,7 +12,6 @@ import Foundation
 final class CompressService: @unchecked Sendable {
 
     static let shared = CompressService()
-    private let fileManager = FileManager.default
 
     private init() {
         log.debug("\(#function) CompressService initialized")
@@ -42,7 +41,7 @@ final class CompressService: @unchecked Sendable {
             throw CompressError.noFilesToCompress
         }
 
-        let archiveURL = destination.appendingPathComponent(archiveName)
+        var archiveURL = destination.appendingPathComponent(archiveName)
         log.info("\(#function) compressing \(files.count) item(s) → '\(archiveURL.path)' level=\(compressionLevel.rawValue)")
         onStage?("Preparing compression…")
         onProgress?(0.05)
@@ -52,50 +51,36 @@ final class CompressService: @unchecked Sendable {
         onLog?("Level: \(compressionLevel.displayName)")
         onLog?("Encrypted: \((password?.isEmpty == false) ? "yes" : "no")")
 
-        // Use zip command for password support, ditto otherwise
-        if let password = password, !password.isEmpty {
-            try await compressWithZip(
-                files: files,
-                to: archiveURL,
-                compressionLevel: compressionLevel,
-                password: password,
-                onStage: onStage,
-                onLog: onLog,
-                onProgress: onProgress,
-                processHandle: processHandle
-            )
-        } else if files.count > 1 {
-            try await compressMultipleWithZip(
-                files: files,
-                to: archiveURL,
-                compressionLevel: compressionLevel,
-                onStage: onStage,
-                onLog: onLog,
-                onProgress: onProgress,
-                processHandle: processHandle
-            )
-        } else {
+        let verification = await UserPreferences.shared.archiveVerification(for: .zip)
+        if files.count == 1 && (password ?? "").isEmpty {
+            let staged = try StagedArchive(destination: archiveURL, sources: files)
+            defer { staged.cleanup() }
             try await compressWithDitto(
-                files: files,
-                to: archiveURL,
-                compressionLevel: compressionLevel,
-                onStage: onStage,
-                onLog: onLog,
-                onProgress: onProgress,
-                processHandle: processHandle
+                source: files[0], to: staged.url, compressionLevel: compressionLevel,
+                onStage: onStage, onLog: onLog, onProgress: onProgress, processHandle: processHandle
             )
+            onStage?("Verifying archive…")
+            onProgress?(0.95)
+            try await staged.commit(format: .zip, verification: verification, password: nil, handle: processHandle)
+        } else {
+            onStage?("Compressing with zip…")
+            onProgress?(nil)
+            let base = archiveName.hasSuffix(".zip") ? String(archiveName.dropLast(4)) : archiveName
+            let result = try await ArchiveService.shared.createArchive(
+                from: files, to: destination, archiveName: base, format: .zip,
+                compressionLevel: compressionLevel, password: password, verification: verification,
+                onProgress: onLog, processHandle: processHandle
+            )
+            archiveURL = result
         }
-
-        onStage?("Finalizing archive…")
-        onProgress?(0.95)
-        log.info("\(#function) SUCCESS created: '\(archiveURL.path)'")
-
         // Move originals to trash if requested
         if moveToArchive {
             onStage?("Removing source files…")
             for file in files {
+                try Task.checkCancellation()
+                try processHandle?.checkCancellation()
                 do {
-                    try fileManager.removeItem(at: file)
+                    _ = try await FileRecycleService.recycle(file)
                     log.debug("\(#function) removed original: '\(file.path)'")
                     onLog?("Removed source: \(file.lastPathComponent)")
                 } catch {
@@ -108,49 +93,10 @@ final class CompressService: @unchecked Sendable {
         return archiveURL
     }
 
-    // MARK: - Direct Multi-Item ZIP Compression
-    private func compressMultipleWithZip(
-        files: [URL],
-        to archiveURL: URL,
-        compressionLevel: CompressionLevel,
-        onStage: (@Sendable (String) -> Void)?,
-        onLog: (@Sendable (String) -> Void)?,
-        onProgress: (@Sendable (Double?) -> Void)?,
-        processHandle: ActiveArchiveProcess?
-    ) async throws {
-        guard let parent = files.first?.deletingLastPathComponent(), files.allSatisfy({ $0.deletingLastPathComponent() == parent }) else {
-            throw CompressError.sourcesMustShareDirectory
-        }
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-        task.currentDirectoryURL = parent
-        task.arguments = ["-q", "-r", "-\(compressionLevel.rawValue)", archiveURL.path] + files.map(\.lastPathComponent)
-        let errorPipe = Pipe()
-        let outputPipe = Pipe()
-        task.standardError = errorPipe
-        task.standardOutput = outputPipe
-        onStage?("Compressing with zip…")
-        onProgress?(nil)
-        onLog?("Tool: zip")
-        onLog?("Items: \(files.count)")
-        do {
-            try await ArchiveProcessRunner.runWithProgress(
-                task,
-                errorPipe: errorPipe,
-                outputPipe: outputPipe,
-                onLine: { line in onLog?(line) },
-                processHandle: processHandle
-            )
-        } catch {
-            log.error("[Compress] direct zip failed error='\(error.localizedDescription)'")
-            throw CompressError.compressionFailed(error.localizedDescription)
-        }
-    }
-    
     // MARK: - Ditto Compression (no password)
 
     private func compressWithDitto(
-        files: [URL],
+        source: URL,
         to archiveURL: URL,
         compressionLevel: CompressionLevel,
         onStage: (@Sendable (String) -> Void)?,
@@ -169,42 +115,12 @@ final class CompressService: @unchecked Sendable {
             args.append("\(compressionLevel.rawValue)")
         }
 
-        var temporaryStagingURL: URL?
-
-        if files.count == 1 {
+        var directory = ObjCBool(false)
+        if FileManager.default.fileExists(atPath: source.path, isDirectory: &directory), directory.boolValue {
             args.append("--keepParent")
-            args.append(files[0].path)
-            onLog?("Source: \(files[0].lastPathComponent)")
-        } else {
-            // Multiple files — stage in temp directory
-            onStage?("Preparing files…")
-            let stagingDirURL = fileManager.temporaryDirectory
-                .appendingPathComponent(".MiMiNavigator-Compress-\(UUID().uuidString)", isDirectory: true)
-            try fileManager.createDirectory(at: stagingDirURL, withIntermediateDirectories: true)
-            temporaryStagingURL = stagingDirURL
-
-            for (index, sourceURL) in files.enumerated() {
-                let targetURL = stagingDirURL.appendingPathComponent(sourceURL.lastPathComponent)
-                if fileManager.fileExists(atPath: targetURL.path) {
-                    try fileManager.removeItem(at: targetURL)
-                }
-                try fileManager.copyItem(at: sourceURL, to: targetURL)
-                onLog?("Staged [\(index + 1)/\(files.count)]: \(sourceURL.lastPathComponent)")
-                onProgress?(0.1 + (Double(index + 1) / Double(max(files.count, 1))) * 0.35)
-            }
-
-            args.append(stagingDirURL.path)
         }
-
-        args.append(archiveURL.path)
+        args += [source.path, archiveURL.path]
         task.arguments = args
-
-        defer {
-            if let temporaryStagingURL {
-                try? fileManager.removeItem(at: temporaryStagingURL)
-            }
-        }
-
         log.debug("\(#function) ditto \(args.joined(separator: " "))")
         onStage?("Compressing with ditto…")
         onProgress?(nil)
@@ -228,74 +144,6 @@ final class CompressService: @unchecked Sendable {
             throw CompressError.compressionFailed(error.localizedDescription)
         }
     }
-
-    // MARK: - Zip Compression (with password)
-
-    private func compressWithZip(
-        files: [URL],
-        to archiveURL: URL,
-        compressionLevel: CompressionLevel,
-        password: String,
-        onStage: (@Sendable (String) -> Void)?,
-        onLog: (@Sendable (String) -> Void)?,
-        onProgress: (@Sendable (Double?) -> Void)?,
-        processHandle: ActiveArchiveProcess?
-    ) async throws {
-        // zip -e -P password -r archive.zip files...
-        // Note: -P puts password on command line (visible in ps). For production, use expect or stdin.
-        // For now, using -e which prompts for password — we'll pipe it via stdin
-
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-
-        var args: [String] = []
-
-        // Compression level: zip uses -0 to -9
-        args.append("-\(compressionLevel.rawValue)")
-
-        // Encryption with password
-        args.append("-e")
-        args.append("-P")
-        args.append(password)
-
-        // Recurse into directories
-        args.append("-r")
-
-        // Output archive
-        args.append(archiveURL.path)
-
-        // Input files
-        for file in files {
-            args.append(file.path)
-        }
-
-        task.arguments = args
-        task.currentDirectoryURL = files[0].deletingLastPathComponent()
-
-        log.debug("\(#function) zip -\(compressionLevel.rawValue) -e -P *** -r \(archiveURL.path) ...")
-        onStage?("Compressing with zip…")
-        onProgress?(nil)
-        onLog?("Tool: zip")
-        onLog?("Encrypted ZIP archive")
-        onLog?("Command: zip -\(compressionLevel.rawValue) -e -P *** -r \(archiveURL.path) ...")
-
-        let errorPipe = Pipe()
-        let outputPipe = Pipe()
-        task.standardError = errorPipe
-        task.standardOutput = outputPipe
-        do {
-            try await ArchiveProcessRunner.runWithProgress(
-                task,
-                errorPipe: errorPipe,
-                outputPipe: outputPipe,
-                onLine: { line in onLog?(line) },
-                processHandle: processHandle
-            )
-        } catch {
-            log.error("\(#function) zip FAILED error='\(error.localizedDescription)'")
-            throw CompressError.compressionFailed(error.localizedDescription)
-        }
-    }
 }
 
 // MARK: - Compress Errors
@@ -304,7 +152,6 @@ enum CompressError: LocalizedError {
     case noFilesToCompress
     case compressionFailed(String)
     case moveToArchiveFailed(String, String)
-    case sourcesMustShareDirectory
 
     var errorDescription: String? {
         switch self {
@@ -314,8 +161,6 @@ enum CompressError: LocalizedError {
             return "Compression failed: \(message)"
         case .moveToArchiveFailed(let fileName, let message):
             return "Archive created, but failed to remove '\(fileName)': \(message)"
-        case .sourcesMustShareDirectory:
-            return "All archived items must be in the same directory"
         }
     }
 }

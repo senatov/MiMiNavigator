@@ -82,6 +82,7 @@ struct PreferencesSnapshot: Codable, Sendable {
     var archiveOpenOnDoubleClick: Bool
     var archiveConfirmOnModified: Bool
     var archiveAutoRepack: Bool
+    var archiveVerifiers: [String: String]?
 
     // MARK: - Network
     var networkTimeoutSec: Double
