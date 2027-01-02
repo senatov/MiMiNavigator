@@ -83,7 +83,7 @@ struct TransferMenu: View {
                     }
                 }
             }
-            Divider()
+            if !folders.isEmpty { Divider() }
             ForEach(folders, id: \.self) { folder in
                 Button(contextTitle: folder.lastPathComponent, systemImage: "folder") { transfer(folder) }
             }
@@ -119,6 +119,19 @@ struct FolderTools: View {
             HistoryCommands()
             FolderAnalysis(directory: directory)
         }
+    }
+}
+
+// MARK: - Paste in the current panel without the quick action bar
+struct PanelPasteCommand: View {
+    @Environment(AppState.self) private var state
+    let panel: FavPanelSide
+
+    var body: some View {
+        Button(contextTitle: PanelBackgroundAction.paste.title, systemImage: PanelBackgroundAction.paste.systemImage) {
+            Task { await CntMenuCoord.shared.performPaste(to: panel, appState: state) }
+        }
+        .disabled(!ClipboardManager.shared.hasContent)
     }
 }
 

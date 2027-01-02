@@ -16,7 +16,9 @@ extension FileContextMenu {
     @ViewBuilder
     var menuContent: some View {
         menuButton(.open)
-        if file.isAppBundle || file.isArchiveFile {
+        // Open already enters local browsable archives. Disk images keep both actions.
+        let opensArchive = file.isBrowsableArchive && operationsContext?.location.local == true
+        if file.isAppBundle || (file.isArchiveFile && !opensArchive) {
             menuButton(.browseContents)
         }
         OpenWithSubmenu(file: file, apps: resolvedApps)

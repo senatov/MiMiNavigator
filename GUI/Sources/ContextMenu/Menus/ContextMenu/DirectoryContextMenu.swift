@@ -127,6 +127,7 @@ struct DirectoryContextMenu: View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
+            if operationsContext?.location.local == true { PanelPasteCommand(panel: panelSide) }
         }
         if operationsContext == nil {
             menuButton(.duplicate)

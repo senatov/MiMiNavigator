@@ -183,7 +183,8 @@ struct DirectoryTreeView: View {
             currentPath: currentPath,
             canGoBack: appState.selectionsHistory.canGoBack,
             canGoForward: appState.selectionsHistory.canGoForward,
-            hasMarkedDirectories: false,
+            hasMarkedDirectories: appState.markedCustomFiles(for: panelSide).contains { $0.isDirectory },
+            sortKey: appState.sortKey,
             onAction: { action in CntMenuCoord.shared.handlePanelBackgroundAction(action, for: panelSide, appState: appState) }
         )
     }

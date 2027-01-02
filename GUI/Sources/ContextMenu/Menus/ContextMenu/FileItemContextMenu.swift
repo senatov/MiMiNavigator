@@ -48,6 +48,7 @@ struct FileMenuContent: View {
     let location: MenuLocation
     let folders: [URL]
     let quickBar: Bool
+    let isDirectory: Bool
 
     // MARK: - Capture action inputs once per opening
     init(file: CustomFile, panelSide: FavPanelSide, state: AppState) {
@@ -55,7 +56,9 @@ struct FileMenuContent: View {
         self.panelSide = panelSide
         files = state.filesForContextAction(clicked: file, on: panelSide)
         location = MenuLocation(state: state, panel: panelSide)
-        quickBar = UserDefaults.standard.object(forKey: "menu.quickBar") as? Bool ?? true
+        isDirectory = files.count == 1 && Self.isDirectory(file)
+        let defaults = UserDefaults.standard
+        quickBar = defaults.object(forKey: "menu.quickBar") == nil || defaults.bool(forKey: "menu.quickBar")
         let excluded = Set(files.map(\.id))
         folders = location.local ? state.displayedFiles(for: panelSide).lazy
             .filter { $0.isDirectory && !$0.isParentEntry && !excluded.contains($0.id) }
@@ -63,8 +66,7 @@ struct FileMenuContent: View {
     }
 
     // MARK: - Body
-    // The type-specific menu comes first so every menu starts with Open,
-    // matching Finder's frequency-based ordering; tool commands follow below.
+    // Local menus can show a quick action bar before the type-specific commands.
     var body: some View {
         let localSelection = location.local && !file.isParentEntry && !files.isEmpty
             && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
@@ -77,12 +79,11 @@ struct FileMenuContent: View {
         if files.count > 1 {
             Text("\(files.count) items selected")
             Divider()
-        }
-        if files.count > 1 {
             MultiSelectionContextMenu(
                 markedCount: files.count,
                 panelSide: panelSide,
-                compact: compact
+                compact: compact,
+                allowsPaste: localSelection
             ) { action in
                 log.debug("[ContextMenu] multi action=\(action.rawValue) panel=\(panelSide)")
                 CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState, selection: files)
@@ -99,15 +100,10 @@ struct FileMenuContent: View {
                 CntMenuCoord.shared.handleFileAction(action, for: file, panel: panelSide, appState: appState)
             }
         }
-        if !compact && !file.isParentEntry {
+        if !file.isParentEntry {
             Divider()
             PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders,
-                              includesTransferCommands: operationsContext == nil)
-        }
-        if compact {
-            Divider()
-            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders, compact: true,
-                              includesTransferCommands: operationsContext == nil)
+                              compact: compact, includesTransferCommands: operationsContext == nil)
         }
         if localSelection {
             ArchiveCommands(files: files, panel: panelSide, location: location, showsCreation: operationsContext == nil)
@@ -138,8 +134,9 @@ struct FileMenuContent: View {
     }
 
     // MARK: - Directory Detection
-    private var isDirectory: Bool {
+    private static func isDirectory(_ file: CustomFile) -> Bool {
         if file.isDirectory || file.isSymbolicDirectory { return true }
+        guard file.urlValue.isFileURL else { return false }
         var directoryFlag = ObjCBool(false)
         return FileManager.default.fileExists(atPath: file.urlValue.path, isDirectory: &directoryFlag)
             && directoryFlag.boolValue
