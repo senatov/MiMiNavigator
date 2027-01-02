@@ -14,7 +14,7 @@ struct MultiSelectionContextMenu: View {
     let markedCount: Int
     let panelSide: FavPanelSide
     var compact = false
-    var allowsPaste = false
+    var localSelection = false
     let onAction: (MultiSelectionAction) -> Void
 
     // MARK: - Body
@@ -23,7 +23,7 @@ struct MultiSelectionContextMenu: View {
         if !compact {
             menuButton(.cut)
             menuButton(.copy)
-            if allowsPaste { PanelPasteCommand(panel: panelSide) }
+            if localSelection { PanelPasteCommand(panel: panelSide) }
             menuButton(.delete)
             Divider()
         }
@@ -32,8 +32,7 @@ struct MultiSelectionContextMenu: View {
             menuButton(.console)
         }
         if !compact { menuButton(.share) }
-        Divider()
-        menuButton(.attributes)
+        if !localSelection { menuButton(.attributes) }
     }
 
     // MARK: - Menu Button Builder

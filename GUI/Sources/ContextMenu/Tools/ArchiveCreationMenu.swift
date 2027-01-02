@@ -41,10 +41,15 @@ struct ArchiveCreationMenu: View {
 
     var body: some View {
         let choices = ArchiveCreationChoices(files: files)
-        Menu(contextTitle: "Create Archive", systemImage: "archivebox") {
-            ForEach(choices.formats) { format in
-                Button(contextTitle: choices.title(format), systemImage: format.icon) {
-                    present(format)
+        let primary = choices.formats.filter { $0 == .zip || $0 == .sevenZip || $0 == choices.preferred || $0 == choices.recent }
+        let others = choices.formats.filter { !primary.contains($0) }
+        ForEach(primary) { format in
+            Button(contextTitle: "Create " + choices.title(format), systemImage: format.icon) { present(format) }
+        }
+        if !others.isEmpty {
+            Menu(contextTitle: "Other Formats", systemImage: "archivebox") {
+                ForEach(others) { format in
+                    Button(contextTitle: choices.title(format), systemImage: format.icon) { present(format) }
                 }
             }
         }

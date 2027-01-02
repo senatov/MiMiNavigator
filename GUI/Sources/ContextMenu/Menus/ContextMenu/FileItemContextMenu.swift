@@ -47,11 +47,13 @@ struct FileMenuContent: View {
     let files: [CustomFile]
     let location: MenuLocation
     let folders: [URL]
+    let option: Bool
     let quickBar: Bool
     let isDirectory: Bool
 
     // MARK: - Capture action inputs once per opening
-    init(file: CustomFile, panelSide: FavPanelSide, state: AppState) {
+    init(file: CustomFile, panelSide: FavPanelSide, state: AppState, option: Bool = NSEvent.modifierFlags.contains(.option)) {
+        self.option = option
         self.file = file
         self.panelSide = panelSide
         files = state.filesForContextAction(clicked: file, on: panelSide)
@@ -70,6 +72,15 @@ struct FileMenuContent: View {
     var body: some View {
         let localSelection = location.local && !file.isParentEntry && !files.isEmpty
             && files.allSatisfy { $0.urlValue.isFileURL && !$0.isParentEntry }
+        if option && localSelection {
+            ExtendedPanelMenu(files: files, panel: panelSide, state: appState)
+        } else {
+            standardMenu(localSelection: localSelection)
+        }
+    }
+
+    // MARK: - Standard commands
+    @ViewBuilder private func standardMenu(localSelection: Bool) -> some View {
         let compact = quickBar && localSelection
         let operationsContext = makeOperationsContext()
         if compact {
@@ -79,11 +90,18 @@ struct FileMenuContent: View {
         if files.count > 1 {
             Text("\(files.count) items selected")
             Divider()
+            OtherPanelTransfers(files: files, panel: panelSide, location: location)
+            if localSelection {
+                Menu(contextTitle: "File Operations", systemImage: "doc.on.doc") {
+                    TransferDestinations(files: files, panel: panelSide, location: location, folders: folders)
+                }
+                ArchiveCommands(files: files, panel: panelSide, location: location)
+            }
             MultiSelectionContextMenu(
                 markedCount: files.count,
                 panelSide: panelSide,
                 compact: compact,
-                allowsPaste: localSelection
+                localSelection: localSelection
             ) { action in
                 log.debug("[ContextMenu] multi action=\(action.rawValue) panel=\(panelSide)")
                 CntMenuCoord.shared.handleMultiSelectionAction(action, panel: panelSide, appState: appState, selection: files)
@@ -102,21 +120,17 @@ struct FileMenuContent: View {
         }
         if !file.isParentEntry {
             Divider()
-            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, folders: folders,
-                              compact: compact, includesTransferCommands: operationsContext == nil)
+            PanelItemCommands(files: files, clicked: file, panel: panelSide, location: location, compact: compact)
         }
         if localSelection {
-            ArchiveCommands(files: files, panel: panelSide, location: location, showsCreation: operationsContext == nil)
+            LocalCommands(files: files, panel: panelSide)
+            Button(contextTitle: FileAction.attributes.title, systemImage: FileAction.attributes.systemImage) {
+                CntMenuCoord.shared.presentAttributes(files, panel: panelSide, appState: appState)
+            }
         } else if !file.isParentEntry && !files.isEmpty {
             Button(contextTitle: "Create Archive…", systemImage: "archivebox") {
                 CntMenuCoord.shared.presentCompressDialog(for: files, panel: panelSide, appState: appState)
             }
-        }
-        if !location.inArchive && files.contains(where: PhotoMetadataUpdate.supports) {
-            Button(contextTitle: "Apply Photo Metadata", systemImage: "calendar.badge.clock") {
-                PhotoMetadataUpdate.shared.apply(to: files, on: panelSide, appState: appState)
-            }
-            .disabled(PhotoMetadataUpdate.shared.isRunning)
         }
     }
 

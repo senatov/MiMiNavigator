@@ -13,6 +13,7 @@ import SwiftUI
 /// Context menu for directory items.
 /// Matches Finder's context menu structure for folders.
 struct DirectoryContextMenu: View {
+    @Environment(AppState.self) private var state
     let file: CustomFile
     let panelSide: FavPanelSide
     var compact = false
@@ -31,6 +32,11 @@ struct DirectoryContextMenu: View {
             }
         }
         menuButton(.openInNewTab)
+        if operationsContext?.location.local == true {
+            Button(contextTitle: "Open in Background Tab", systemImage: "plus.square.on.square") {
+                _ = state.tabManager(for: panelSide).addTab(url: file.urlValue.resolvingSymlinksInPath(), activate: false)
+            }.disabled(!state.tabManager(for: panelSide).canAddTab)
+        }
         if operationsContext == nil { menuButton(.openOnOtherPanel) }
         menuButton(.viewLister)
         Divider()
@@ -43,9 +49,7 @@ struct DirectoryContextMenu: View {
             menuButton(.openInTerminal)
         }
         favoritesToggleButton
-        PanelShareMenu(url: file.urlValue, linksOnly: compact) { onAction(.share) }
-        Divider()
-        menuButton(.attributes)
+        PanelShareMenu(url: file.urlValue) { onAction(.share) }
         if !compact { menuButton(.getInfo) }
     }
 

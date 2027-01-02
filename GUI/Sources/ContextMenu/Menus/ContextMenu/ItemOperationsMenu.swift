@@ -33,9 +33,6 @@ struct ItemOperationsContext {
 }
 
 // MARK: - Item Operations Menu
-/// Groups transfer and creation commands into one per-type submenu.
-/// Local-only commands (Copy To, Move To, Shelf, Create Archive) require a local
-/// source; remote and in-archive menus keep their existing direct commands.
 struct ItemOperationsMenu: View {
     let context: ItemOperationsContext
     let panel: FavPanelSide
@@ -45,20 +42,33 @@ struct ItemOperationsMenu: View {
 
     // MARK: - Body
     var body: some View {
+        OtherPanelTransfers(files: context.files, panel: panel, location: context.location)
         Menu(contextTitle: context.kind.title, systemImage: context.kind.systemImage) {
             Button(contextTitle: "Open in Other Panel", systemImage: "arrow.left.arrow.right.square", action: openOtherPanel)
             if context.location.local {
-                TransferMenu(files: context.files, panel: panel, location: context.location, folders: context.folders, move: false)
-                TransferMenu(files: context.files, panel: panel, location: context.location, folders: context.folders, move: true)
+                TransferDestinations(files: context.files, panel: panel, location: context.location, folders: context.folders)
             }
             Button(contextTitle: "Duplicate", systemImage: "plus.square.on.square", action: duplicate)
             if let makeAlias {
                 Button(contextTitle: "Make Alias", systemImage: "link", action: makeAlias)
             }
-            if context.location.local {
-                ShelfCommand(files: context.files, panel: panel, directory: context.location.source)
-                ArchiveCreationMenu(files: context.files, panel: panel)
-            }
         }
+        if context.location.local {
+            ArchiveCommands(files: context.files, panel: panel, location: context.location)
+        }
+    }
+}
+
+// MARK: - Additional destinations shared by single and batch menus
+struct TransferDestinations: View {
+    let files: [CustomFile]
+    let panel: FavPanelSide
+    let location: MenuLocation
+    let folders: [URL]
+
+    var body: some View {
+        TransferMenu(files: files, panel: panel, location: location, folders: folders, move: false)
+        TransferMenu(files: files, panel: panel, location: location, folders: folders, move: true)
+        ShelfCommand(files: files, panel: panel, directory: location.source)
     }
 }

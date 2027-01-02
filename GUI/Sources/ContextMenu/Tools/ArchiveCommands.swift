@@ -13,15 +13,12 @@ struct ArchiveCommands: View {
     let files: [CustomFile]
     let panel: FavPanelSide
     let location: MenuLocation
-    /// Single local items create archives from ItemOperationsMenu instead.
-    var showsCreation = true
     private var directory: URL { location.source }
     var body: some View {
-        if showsCreation {
+        Menu(contextTitle: "Archive", systemImage: "archivebox") {
             ArchiveCreationMenu(files: files, panel: panel)
-        }
-        if files.allSatisfy({ !$0.isDirectory && ArchiveFormatDetector.detect(url: $0.urlValue) != nil }) {
-            Menu(contextTitle: "Extract Archive", systemImage: "archivebox") {
+            if ArchiveInspection.supports(files) {
+                Divider()
                 Button("Extract Smartly") { extract(.smart, directory) }
                 Button("Extract Here") { extract(.here, directory) }
                 Button(files.count == 1 ? "Extract to “\(Self.stem(files[0].urlValue))/”" : "Extract Each to Its Own Folder") { extract(.separate, directory) }
@@ -31,6 +28,8 @@ struct ArchiveCommands: View {
                 Button("Extract to…") {
                     if let target = FileTools.choose(directory) { extract(.smart, target) }
                 }
+                Divider()
+                ArchiveInspection(files: files)
             }
         }
     }
@@ -46,8 +45,7 @@ struct ArchiveCommands: View {
     static func unpack(_ state: AppState) {
         let side = state.focusedPanel
         let files = state.filesForOperation(on: side)
-        guard !state.isRemotePanel(side), !state.archiveState(for: side).isInsideArchive, !files.isEmpty,
-              files.allSatisfy({ !$0.isDirectory && $0.urlValue.isFileURL && ArchiveFormatDetector.detect(url: $0.urlValue) != nil }) else {
+        guard !state.isRemotePanel(side), !state.archiveState(for: side).isInsideArchive, ArchiveInspection.supports(files) else {
             ErrorAlertService.show(title: "Unpack", message: "Select one or more local archives.")
             return
         }

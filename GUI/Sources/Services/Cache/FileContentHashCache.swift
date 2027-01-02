@@ -34,6 +34,15 @@ actor FileContentHashCache {
         self.namespace = namespace
     }
 
+    // MARK: - Fresh checksum for an explicit user request
+    func checksum(for url: URL) async -> String? {
+        let target = url.resolvingSymlinksInPath()
+        guard let before = identity(for: target),
+              let data = await Task.detached(priority: .utility, operation: { Self.computeDigest(target) }).value,
+              identity(for: URL(fileURLWithPath: target.path)) == before else { return nil }
+        return data.map { String(format: "%02x", $0) }.joined()
+    }
+
     // MARK: - Compare
     func contentsEqual(_ firstURL: URL, _ secondURL: URL) async -> Bool? {
         guard let firstIdentity = identity(for: firstURL) else {

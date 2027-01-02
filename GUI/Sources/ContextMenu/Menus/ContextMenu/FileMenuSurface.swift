@@ -39,9 +39,9 @@ private struct FileMenuSurface: NSViewRepresentable {
     // MARK: - Update the next opening only
     func updateNSView(_ view: Surface, context: Context) {
         view.exclusion = exclusion
-        view.makeMenu = { [weak file, weak state, panel] in
+        view.makeMenu = { [weak file, weak state, panel] option in
             guard let file, let state else { return nil }
-            let content = FileMenuContent(file: file, panelSide: panel, state: state)
+            let content = FileMenuContent(file: file, panelSide: panel, state: state, option: option)
             log.debug("[ContextMenu] hosting panel=\(panel) files=\(content.files.count)")
             return NSHostingMenu(rootView: content.environment(state))
         }
@@ -51,7 +51,7 @@ private struct FileMenuSurface: NSViewRepresentable {
     final class Surface: NSView {
         override var isFlipped: Bool { true }
         var exclusion: CGRect?
-        var makeMenu: (() -> NSMenu?)?
+        var makeMenu: ((Bool) -> NSMenu?)?
 
         // MARK: - Leave selection, dragging and scrolling to the row
         override func hitTest(_ point: NSPoint) -> NSView? {
@@ -62,6 +62,6 @@ private struct FileMenuSurface: NSViewRepresentable {
         }
 
         // MARK: - Keep the menu independent of the row's SwiftUI update cycle
-        override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
+        override func menu(for event: NSEvent) -> NSMenu? { makeMenu?(event.modifierFlags.contains(.option)) }
     }
 }

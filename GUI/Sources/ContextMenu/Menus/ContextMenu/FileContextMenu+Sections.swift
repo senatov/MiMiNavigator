@@ -36,11 +36,9 @@ extension FileContextMenu {
             menuButton(.revealInFinder)
             menuButton(.console)
         }
-        PanelShareMenu(url: file.urlValue, linksOnly: compact, includeMediaProvider: CloudflareR2ShareService.isMedia(file.urlValue)) {
+        PanelShareMenu(url: file.urlValue, includeMediaProvider: CloudflareR2ShareService.isMedia(file.urlValue)) {
             performAction(.share)
         }
-        Divider()
-        menuButton(.attributes)
         if !compact { menuButton(.getInfo) }
     }
 

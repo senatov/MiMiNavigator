@@ -6,32 +6,19 @@ struct LocalCommands: View {
     @Environment(AppState.self) private var state
     let files: [CustomFile]
     let panel: FavPanelSide
-    let location: MenuLocation
-    let folders: [URL]
-    /// Single local items get these commands from ItemOperationsMenu instead.
-    var includesTransferCommands = true
-    private var directory: URL { location.source }
     var body: some View {
-        let urls = files.map(\.urlValue)
-        let first = files[0]
-        if files.count == 1 && first.isDirectory {
-            Button(contextTitle: "Open in Background Tab", systemImage: "plus.square.on.square") {
-                _ = state.tabManager(for: panel).addTab(url: first.urlValue.resolvingSymlinksInPath(), activate: false)
-            }.disabled(!state.tabManager(for: panel).canAddTab)
-        }
-        if includesTransferCommands {
-            TransferMenu(files: files, panel: panel, location: location, folders: folders, move: false)
-            TransferMenu(files: files, panel: panel, location: location, folders: folders, move: true)
-            ShelfCommand(files: files, panel: panel, directory: directory)
-        }
-        TagCommands(files: files, panel: panel)
-        if files.count == 1 && first.isDirectory {
-            Menu(contextTitle: "Tools", systemImage: "wrench.and.screwdriver") {
-                ProgramsCommand(urls: urls, title: "Programs Using This Folder…")
-                FolderAnalysis(directory: first.urlValue)
+        let folder = files.count == 1 && (files[0].isDirectory || files[0].isSymbolicDirectory)
+        Menu(contextTitle: "Tools", systemImage: "wrench.and.screwdriver") {
+            TagCommands(files: files, panel: panel)
+            ProgramsCommand(urls: files.map(\.urlValue), title: files.count > 1 ? "Programs Using Selection…" :
+                folder ? "Programs Using This Folder…" : "Programs Using This File…")
+            if folder { FolderAnalysis(directory: files[0].urlValue) }
+            if files.contains(where: PhotoMetadataUpdate.supports) {
+                Button(contextTitle: "Apply Photo Metadata", systemImage: "calendar.badge.clock") {
+                    PhotoMetadataUpdate.shared.apply(to: files, on: panel, appState: state)
+                }
+                .disabled(PhotoMetadataUpdate.shared.isRunning)
             }
-        } else {
-            ProgramsCommand(urls: urls, title: files.count == 1 ? "Programs Using This File…" : "Programs Using Selection…")
         }
     }
 }
@@ -47,20 +34,6 @@ struct TransferMenu: View {
     let move: Bool
     var body: some View {
         Menu(contextTitle: move ? "Move To" : "Copy To", systemImage: move ? "arrowshape.turn.up.right" : "doc.on.doc") {
-            let other: FavPanelSide = panel == .left ? .right : .left
-            if let target = location.destination,
-               target.standardized != directory.standardized, !move || target.scheme != "s3" {
-                let folder = target.lastPathComponent.isEmpty ? "/" : target.lastPathComponent
-                Button(contextTitle: "Other Panel \(panel == .left ? "→" : "←") \(folder)", systemImage: "rectangle.split.2x1") {
-                    guard state.url(for: panel) == directory, state.pathURL(for: other) == target else { return }
-                    if move {
-                        BatchOpsCoord.shared.initiateMove(files: files, sourcePanel: panel, appState: state)
-                    } else {
-                        BatchOpsCoord.shared.initiateCopy(files: files, sourcePanel: panel, appState: state)
-                    }
-                }
-                Divider()
-            }
             Button("Choose Folder…") {
                 if let folder = FileTools.choose(directory) { transfer(folder) }
             }
@@ -117,7 +90,9 @@ struct FolderTools: View {
                 }
             }
             HistoryCommands()
-            FolderAnalysis(directory: directory)
+            Menu(contextTitle: "Folder Tools", systemImage: "wrench.and.screwdriver") {
+                FolderAnalysis(directory: directory)
+            }
         }
     }
 }

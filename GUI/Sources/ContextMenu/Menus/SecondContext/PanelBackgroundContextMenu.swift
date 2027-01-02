@@ -7,9 +7,11 @@
 
 import SwiftUI
 import FileModelKit
+import FavoritesKit
 
 /// Context menu shown when right-clicking on empty area of file panel
 struct PanelBackgroundContextMenu: View {
+    @Environment(AppState.self) private var state
     let panelSide: FavPanelSide
     let currentPath: URL
     let onAction: (PanelBackgroundAction) -> Void
@@ -36,13 +38,18 @@ struct PanelBackgroundContextMenu: View {
         menuButton(.newFile)
         menuButton(.paste)
         PasteSpecialMenu(panel: panelSide, directory: currentPath)
-        menuButton(.copyAsPathname)
-        FolderTools(panel: panelSide, directory: currentPath)
         Divider()
-        if currentPath.path != "/" { menuButton(.goUp) }
-        if canGoBack { menuButton(.goBack) }
-        if canGoForward { menuButton(.goForward) }
-        menuButton(.refresh)
+        menuButton(.copyAsPathname)
+        if currentPath.isFileURL && !state.isRemotePanel(panelSide) && !state.archiveState(for: panelSide).isInsideArchive {
+            let favorites = UserFavoritesStore.shared
+            let saved = favorites.contains(url: currentPath)
+            Button(contextTitle: saved ? "Remove from Favorites" : "Add to Favorites", systemImage: saved ? "star.slash.fill" : "star.fill") {
+                if saved { favorites.remove(url: currentPath) } else { favorites.add(url: currentPath) }
+            }
+        }
+        menuButton(.openInFinder)
+        menuButton(.openInTerminal)
+        Divider()
         Picker(selection: Binding(
             get: { sortKey },
             set: { key in
@@ -62,14 +69,19 @@ struct PanelBackgroundContextMenu: View {
         } label: {
             ContextMenuLabel("Sort By", systemImage: "arrow.up.arrow.down")
         }
-        Divider()
-        menuButton(.openInFinder)
-        menuButton(.openInTerminal)
-        Divider()
+        FolderTools(panel: panelSide, directory: currentPath)
+        if currentPath.path != "/" || canGoBack || canGoForward {
+            Menu(contextTitle: "Navigation", systemImage: "arrow.left.arrow.right") {
+                if currentPath.path != "/" { menuButton(.goUp) }
+                if canGoBack { menuButton(.goBack) }
+                if canGoForward { menuButton(.goForward) }
+            }
+        }
         menuButton(.mirrorPath)
         if hasMarkedDirectories {
             menuButton(.openMarkedOnOtherPanel)
         }
+        menuButton(.refresh)
     }
     
     // MARK: - Menu Button Builder

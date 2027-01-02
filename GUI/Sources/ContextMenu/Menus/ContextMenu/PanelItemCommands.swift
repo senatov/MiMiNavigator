@@ -9,30 +9,12 @@ struct PanelItemCommands: View {
     let clicked: CustomFile
     let panel: FavPanelSide
     let location: MenuLocation
-    let folders: [URL]
     var compact = false
-    /// Single local items get Copy To, Move To and Shelf from ItemOperationsMenu.
-    var includesTransferCommands = true
     private var other: FavPanelSide { panel == .left ? .right : .left }
 
     var body: some View {
         let source = location.source
         let local = location.local
-        if !local, let destination = location.destination, !location.inArchive, source.standardized != destination.standardized {
-            let direction = panel == .left ? "→" : "←"
-            let folder = destination.lastPathComponent.isEmpty ? "/" : destination.lastPathComponent
-            let suffix = "to \(direction) \(folder)"
-            Button(contextTitle: "Copy \(suffix)", systemImage: "doc.on.doc") {
-                guard state.url(for: panel) == source, state.pathURL(for: other) == destination else { return }
-                BatchOpsCoord.shared.initiateCopy(files: files, sourcePanel: panel, appState: state)
-            }
-            if source.scheme != "s3" && destination.scheme != "s3" {
-                Button(contextTitle: "Move \(suffix)", systemImage: panel == .left ? "arrowshape.turn.up.right.fill" : "arrowshape.turn.up.left.fill") {
-                    guard state.url(for: panel) == source, state.pathURL(for: other) == destination else { return }
-                    BatchOpsCoord.shared.initiateMove(files: files, sourcePanel: panel, appState: state)
-                }
-            }
-        }
         if files.count == 1 && !compact {
             Button(contextTitle: "Rename…", systemImage: "pencil") {
                 CntMenuCoord.shared.beginInlineRename(file: clicked, panel: panel, appState: state)
@@ -54,17 +36,13 @@ struct PanelItemCommands: View {
                 }
             }
         }
-        if local && !files.isEmpty && files.allSatisfy({ !$0.isParentEntry && $0.urlValue.isFileURL }) {
-            LocalCommands(files: files, panel: panel, location: location, folders: folders,
-                          includesTransferCommands: includesTransferCommands)
-        }
         Menu(contextTitle: "Copy Name or Path", systemImage: "doc.on.clipboard") {
             Button(contextTitle: "Name", systemImage: "textformat") { copy { $0.lastPathComponent } }
             Button(contextTitle: "Name Without Extension", systemImage: "textformat.abc") { copy { $0.deletingPathExtension().lastPathComponent } }
             Button(contextTitle: "Full Path", systemImage: "point.topleft.down.to.point.bottomright.curvepath") { copy { $0.path } }
             Button(contextTitle: "Parent Folder Path", systemImage: "folder") { copy { $0.deletingLastPathComponent().path } }
             if local {
-                Button(contextTitle: "Shell-Quoted Path", systemImage: "terminal") { copy(separator: " ") { "'" + $0.path.replacingOccurrences(of: "'", with: "'\\''") + "'" } }
+                Button(contextTitle: "Shell-Quoted Path", systemImage: "terminal") { copy(separator: " ", ExtendedPanelMenu.quotedPath) }
                 Button(contextTitle: "File URL", systemImage: "link") { copy { $0.absoluteString } }
                 Button(contextTitle: "Markdown Link", systemImage: "link.badge.plus") { copy { "[\($0.lastPathComponent)](<\($0.absoluteString)>)" } }
             }
@@ -132,6 +110,59 @@ struct PanelItemCommands: View {
             BatchOpsCoord.shared.executeMove(files: files, destination: folder, sourcePanel: panel, appState: state)
         } catch {
             ErrorAlertService.show(title: "Cannot Create Folder", message: error.localizedDescription)
+        }
+    }
+}
+
+// MARK: - Direct transfers to the captured opposite panel
+struct OtherPanelTransfers: View {
+    @Environment(AppState.self) private var state
+    let files: [CustomFile]
+    let panel: FavPanelSide
+    let location: MenuLocation
+
+    // MARK: - Exclude recursive destinations without filesystem I/O during menu tracking
+    private func accepts(_ destination: URL) -> Bool {
+        guard !location.inArchive, !files.isEmpty else { return false }
+        let source = location.source
+        guard source.isFileURL && destination.isFileURL else { return source.standardized != destination.standardized }
+        let path = destination.standardizedFileURL.path
+        guard path != source.standardizedFileURL.path else { return false }
+        return !files.contains { file in
+            guard file.isDirectory || file.isSymbolicDirectory else { return false }
+            let folder = file.urlValue.standardizedFileURL.path
+            return path == folder || path.hasPrefix(folder + "/")
+        }
+    }
+
+    // MARK: - Recheck resolved destinations before dispatch
+    private func transfer(to destination: URL, move: Bool) {
+        let other: FavPanelSide = panel == .left ? .right : .left
+        guard state.url(for: panel) == location.source, state.url(for: other) == destination,
+              !state.archiveState(for: other).isInsideArchive, !state.archiveState(for: panel).isInsideArchive else { return }
+        if location.local && destination.isFileURL && !AppState.isRemotePath(destination) {
+            guard FileTools.valid(files.map(\.urlValue), destination) else { return }
+        }
+        if move {
+            BatchOpsCoord.shared.initiateMove(files: files, sourcePanel: panel, appState: state)
+        } else {
+            BatchOpsCoord.shared.initiateCopy(files: files, sourcePanel: panel, appState: state)
+        }
+    }
+
+    var body: some View {
+        if let destination = location.destination, accepts(destination) {
+            let direction = panel == .left ? "→" : "←"
+            let folder = destination.lastPathComponent.isEmpty ? "/" : destination.lastPathComponent
+            let suffix = "to \(direction) \(folder)"
+            Button(contextTitle: "Copy \(suffix)", systemImage: "doc.on.doc") {
+                transfer(to: destination, move: false)
+            }
+            if location.source.scheme != "s3" && destination.scheme != "s3" {
+                Button(contextTitle: "Move \(suffix)", systemImage: panel == .left ? "arrowshape.turn.up.right.fill" : "arrowshape.turn.up.left.fill") {
+                    transfer(to: destination, move: true)
+                }
+            }
         }
     }
 }
