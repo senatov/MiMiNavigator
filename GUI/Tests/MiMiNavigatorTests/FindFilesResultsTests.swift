@@ -175,3 +175,58 @@ final class FindFilesResultsTests: XCTestCase {
             + abs(a.blueComponent - b.blueComponent)
     }
 }
+
+// MARK: - Resource Chart Zoom Tests
+final class ResourceChartZoomTests: XCTestCase {
+    // MARK: - Compressed RAM Subset
+    func testCompressedSubsetIsRemovedFromActiveRAM() {
+        let sample = MemoryGraphSample(footprint: 108, compressed: 8)
+        XCTAssertEqual(sample.uncompressed, 100)
+    }
+
+    // MARK: - Dynamic Resource Chart Zoom
+    func testResourceChartZoomCentersAndFillsBothAxes() {
+        let size = CGSize(width: 103, height: 63)
+        let points = [CGPoint(x: 20, y: 40), CGPoint(x: 40, y: 30), CGPoint(x: 60, y: 20)]
+        let zoomed = ResourceChartScale.zoomedPoints(points, size: size)
+        XCTAssertEqual(zoomed[1].x, 51.5, accuracy: 0.001)
+        XCTAssertEqual(zoomed[1].y, 31.5, accuracy: 0.001)
+        XCTAssertEqual(zoomed[2].x - zoomed[0].x, 80, accuracy: 0.001)
+        XCTAssertEqual(zoomed[0].y - zoomed[2].y, 40, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(zoomed[2].x - zoomed[0].x, 97 * ResourceChartScale.minimumFillFraction)
+        XCTAssertGreaterThanOrEqual(zoomed[0].y - zoomed[2].y, 57 * ResourceChartScale.minimumFillFraction)
+        XCTAssertEqual(ResourceChartScale.zoomScale(span: 10, plotSpan: 90), 6, accuracy: 0.001)
+        XCTAssertEqual(ResourceChartScale.zoomScale(span: 0, plotSpan: 90), 1, accuracy: 0.001)
+        let active = [CGPoint(x: 20, y: 42), CGPoint(x: 40, y: 32), CGPoint(x: 60, y: 22)]
+        let zoomedActive = ResourceChartScale.zoomedPoints(active, size: size, reference: points)
+        XCTAssertEqual(zoomedActive[1].x, zoomed[1].x, accuracy: 0.001)
+    }
+
+    // MARK: - Dense History Fit
+    func testDenseHistoryFitsWithoutPinningOuterSamples() {
+        let size = CGSize(width: 103, height: 63)
+        let points = (0..<ResourceChartScale.capacity).map { index in
+            CGPoint(x: 3 + 97 * CGFloat(index) / CGFloat(ResourceChartScale.capacity - 1),
+                    y: 3 + 57 * CGFloat(index) / CGFloat(ResourceChartScale.capacity - 1))
+        }
+        let zoomed = ResourceChartScale.zoomedPoints(points, size: size)
+        for index in points.indices {
+            XCTAssertEqual(zoomed[index].x, points[index].x, accuracy: 0.001)
+            XCTAssertEqual(zoomed[index].y, points[index].y, accuracy: 0.001)
+        }
+    }
+
+    // MARK: - Shared Compressed Stack Transform
+    func testCompressedStackKeepsActiveAndTotalInSharedBounds() {
+        let size = CGSize(width: 103, height: 63)
+        let total = [CGPoint(x: 20, y: 20), CGPoint(x: 60, y: 40)]
+        let active = [CGPoint(x: 20, y: 50), CGPoint(x: 60, y: 60)]
+        let zoomed = ResourceChartScale.zoomedMemoryPoints(total: total, active: active, size: size)
+        for index in total.indices {
+            XCTAssertEqual(zoomed.total[index].x, zoomed.active[index].x, accuracy: 0.001)
+            XCTAssertLessThanOrEqual(zoomed.total[index].y, zoomed.active[index].y)
+            XCTAssertGreaterThanOrEqual(zoomed.active[index].y, 3)
+            XCTAssertLessThanOrEqual(zoomed.active[index].y, 60)
+        }
+    }
+}

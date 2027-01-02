@@ -117,101 +117,67 @@ struct ResourceMonitorCard<Chart: View>: View {
     let helpText: String
     let compact: Bool
     let appearance: ResourceGraphPreferences
-    let scale: ClosedRange<Double>
     var detail: String? = nil
     var detailTint: Color = .secondary
     let showDiagnostics: () -> Void
     @ViewBuilder let chart: () -> Chart
-    private var valueSize: Double { (appearance.valueSize ?? 26) * (compact ? 20.0 / 26 : 1) }
-    private var captionSize: Double { (appearance.captionSize ?? 10) - (compact ? 1 : 0) }
+    private var valueSize: Double { appearance.valueSize ?? (compact ? 10 : 11) }
+    private var captionSize: Double { appearance.captionSize ?? (compact ? 7 : 8) }
     private var valueTint: Color { appearance.valueColorHex.flatMap { Color(hex: $0) } ?? .primary }
     private var captionTint: Color? { appearance.captionColorHex.flatMap { Color(hex: $0) } }
 
     // MARK: - Body
     var body: some View {
         Button(action: showDiagnostics) {
-            cardContent.contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(title)
+                        .textCase(.uppercase)
+                        .tracking(0.35)
+                        .font(.system(size: captionSize, weight: .regular))
+                        .foregroundStyle(captionTint ?? tint)
+                    Spacer(minLength: 2)
+                    Text(value)
+                        .font(.system(size: valueSize, weight: .light))
+                        .monospacedDigit()
+                        .foregroundStyle(valueTint)
+                    if let detail {
+                        Text(detail)
+                            .font(.system(size: captionSize, weight: .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(detailTint)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                chart()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: compact ? 20 : 24)
+                    .clipped()
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+            .background { ResourceMonitorCardSurface() }
         }
         .buttonStyle(.plain)
         .help(helpText + " · Show advanced diagnostics")
         .accessibilityLabel("Show advanced diagnostics for \(title)")
         .accessibilityValue(value)
     }
-
-    private var cardContent: some View {
-        chart()
-            .frame(maxWidth: .infinity)
-            .frame(height: max(compact ? 42 : 48, valueSize + captionSize + 8))
-            .overlay(alignment: .leading) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title)
-                        .font(.system(size: captionSize, weight: .medium))
-                        .foregroundStyle((captionTint ?? tint).opacity(0.80))
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(value)
-                            .font(.system(size: valueSize, weight: .light, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(valueTint.opacity(0.66))
-                        if let detail {
-                            Text(detail)
-                                .font(.system(size: captionSize + (compact ? 0 : 1), weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(detailTint.opacity(0.88))
-                        }
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                }
-                .padding(.leading, 8)
-                .padding(.trailing, compact ? 5 : 28)
-                .allowsHitTesting(false)
-            }
-            .overlay(alignment: .trailing) {
-                if !compact {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(scale.upperBound, format: .number.precision(.fractionLength(0)))
-                        Spacer(minLength: 0)
-                        Text(scale.lowerBound, format: .number.precision(.fractionLength(0)))
-                    }
-                    .font(.system(size: captionSize - 2))
-                    .monospacedDigit()
-                    .foregroundStyle((captionTint ?? .primary).opacity(0.60))
-                    .padding(.vertical, 3)
-                    .padding(.trailing, 5)
-                    .allowsHitTesting(false)
-                }
-            }
-            .modifier(ResourceChartFrameStyle())
-            .padding(3)
-            .background { ResourceMonitorCardSurface() }
-    }
 }
-
 
 // MARK: - Resource Monitor Card Surface
 private struct ResourceMonitorCardSurface: View {
-    @AppStorage("button.borderColor") private var borderHex = ""
-    @AppStorage("button.borderWidth") private var borderWidth = 0.5
-    @AppStorage("button.cornerRadius") private var cornerRadius = 6.0
-    @AppStorage("button.shadowColor") private var shadowHex = ""
-    @AppStorage("button.shadowRadius") private var shadowRadius = 1.0
-    @AppStorage("button.shadowY") private var shadowY = 1.5
-
     // MARK: - Body
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
         shape
-            .fill(
-                LinearGradient(
-                    colors: [Color(nsColor: .controlBackgroundColor), Color(nsColor: .windowBackgroundColor)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            .shadow(color: (Color(hex: shadowHex) ?? .black).opacity(0.20), radius: shadowRadius + 1.25, y: shadowY + 0.5)
+            .fill(.ultraThinMaterial)
             .overlay {
-                shape.strokeBorder((Color(hex: borderHex) ?? .black).opacity(0.34), lineWidth: borderWidth + 0.5)
+                shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
             }
+            .shadow(color: Color.black.opacity(0.08), radius: 2, y: 0.5)
             .allowsHitTesting(false)
     }
 }

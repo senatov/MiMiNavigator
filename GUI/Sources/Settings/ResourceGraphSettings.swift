@@ -10,7 +10,7 @@ struct ResourceGraphSettings: View {
             Toggle("Show resource graphs", isOn: binding(\.resourceGraphsEnabled, default: true))
             VStack(alignment: .leading, spacing: 6) {
                 ResourceGraphSettingsRow(
-                    title: "Memory", enabled: binding(\.memoryGraphEnabled, default: preferences.memoryGraphEnabled),
+                    title: "RAM", enabled: binding(\.memoryGraphEnabled, default: preferences.memoryGraphEnabled),
                     interval: interval(\.toolbarMemoryGraphInterval, default: 5),
                     bars: binding(\.memoryGraphColorHex, default: nil),
                     appearance: binding(\.memoryGraphAppearance, default: ResourceGraphPreferences()),
@@ -62,12 +62,12 @@ private struct ResourceGraphSettingsRow: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
                 GridRow {
                     Text("Value")
-                    fontSize("Value size", sizes: ResourceGraphPreferences.valueSizes, selection: $appearance.valueSize, fallback: 26)
+                    fontSize("Value size", sizes: ResourceGraphPreferences.valueSizes, selection: $appearance.valueSize, fallback: 11)
                     color("Value color", hex: $appearance.valueColorHex, fallback: .primary)
                 }
                 GridRow {
                     Text("Labels")
-                    fontSize("Label size", sizes: ResourceGraphPreferences.captionSizes, selection: $appearance.captionSize, fallback: 10)
+                    fontSize("Label size", sizes: ResourceGraphPreferences.captionSizes, selection: $appearance.captionSize, fallback: 8)
                     color("Label color", hex: $appearance.captionColorHex, fallback: tint)
                 }
                 GridRow {

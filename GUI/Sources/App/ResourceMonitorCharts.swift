@@ -31,6 +31,53 @@ struct ResourceChartScale {
         let fraction = min(max((value - bounds.lowerBound) / max(bounds.upperBound - bounds.lowerBound, 1), 0), 1)
         return CGPoint(x: x, y: 3 + height * CGFloat(1 - fraction))
     }
+
+    // MARK: - Dynamic Zoom Scale
+    static let minimumFillFraction: CGFloat = 2.0 / 3.0
+    static let minimumZoom: CGFloat = 2
+    static let typicalMaximumZoom: CGFloat = 3
+
+    static func zoomScale(span: CGFloat, plotSpan: CGFloat) -> CGFloat {
+        guard span > 0, plotSpan > 0 else { return 1 }
+        let minimumSpan = plotSpan * minimumFillFraction
+        let fillScale = minimumSpan / span
+        let typicalScale = min(typicalMaximumZoom, max(minimumZoom, fillScale))
+        let requiredScale = max(typicalScale, fillScale)
+        // Fit dense histories instead of pinning outer samples to the plot edges.
+        return min(requiredScale, plotSpan / span)
+    }
+
+    // MARK: - Centered Zoom
+    static func zoomedPoints(_ points: [CGPoint], size: CGSize, reference: [CGPoint]? = nil) -> [CGPoint] {
+        let referencePoints = reference ?? points
+        guard !referencePoints.isEmpty else { return points }
+        let xs = referencePoints.map(\.x)
+        let ys = referencePoints.map(\.y)
+        let minX = xs.min() ?? 0
+        let maxX = xs.max() ?? 0
+        let minY = ys.min() ?? 0
+        let maxY = ys.max() ?? 0
+        let plotWidth = max(size.width - 6, 1)
+        let plotHeight = max(size.height - 6, 1)
+        let sourceCenter = CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2)
+        let targetCenter = CGPoint(x: 3 + plotWidth / 2, y: 3 + plotHeight / 2)
+        let xScale = zoomScale(span: maxX - minX, plotSpan: plotWidth)
+        let yScale = zoomScale(span: maxY - minY, plotSpan: plotHeight)
+        return points.map { point in
+            let x = targetCenter.x + (point.x - sourceCenter.x) * xScale
+            let y = targetCenter.y + (point.y - sourceCenter.y) * yScale
+            return CGPoint(x: x, y: y)
+        }
+    }
+
+    // MARK: - Shared Memory Zoom
+    static func zoomedMemoryPoints(total: [CGPoint], active: [CGPoint], size: CGSize) -> (total: [CGPoint], active: [CGPoint]) {
+        let reference = total + active
+        return (
+            zoomedPoints(total, size: size, reference: reference),
+            zoomedPoints(active, size: size, reference: reference)
+        )
+    }
 }
 
 // MARK: - Resource Chart Drawing
@@ -39,22 +86,6 @@ enum ResourceChartDrawing {
     static let compressed = Color(#colorLiteral(red: 0.94, green: 0.73, blue: 0.12, alpha: 1))
     static let delayed = Color(#colorLiteral(red: 0.86, green: 0.18, blue: 0.23, alpha: 1))
     static let threads = Color(#colorLiteral(red: 0.37, green: 0.35, blue: 0.86, alpha: 1))
-
-    // MARK: - Grid
-    static func grid(_ context: GraphicsContext, size: CGSize) {
-        var path = Path()
-        for fraction in [CGFloat(0), 0.25, 0.5, 0.75, 1] {
-            let y = 3 + (size.height - 6) * fraction
-            path.move(to: CGPoint(x: 3, y: y))
-            path.addLine(to: CGPoint(x: size.width - 3, y: y))
-        }
-        for fraction in [CGFloat(0.25), CGFloat(0.5), CGFloat(0.75)] {
-            let x = 3 + (size.width - 6) * fraction
-            path.move(to: CGPoint(x: x, y: 3))
-            path.addLine(to: CGPoint(x: x, y: size.height - 3))
-        }
-        context.stroke(path, with: .color(Color.primary.opacity(0.075)), lineWidth: 0.5)
-    }
 
     // MARK: - Line
     static func line(_ points: [CGPoint]) -> Path {
@@ -65,36 +96,14 @@ enum ResourceChartDrawing {
         return path
     }
 
-    // MARK: - Gradient bar
-    static func bar(_ context: GraphicsContext, top: CGPoint, bottom: CGFloat, size: CGSize, color: Color, emphasized: Bool = false) {
-        let width = max(1, (size.width - 6) / CGFloat(ResourceChartScale.capacity) * 0.76)
+    // MARK: - Solid bar
+    static func bar(_ context: GraphicsContext, top: CGPoint, bottom: CGFloat, size: CGSize, color: Color) {
+        let width = max(1, (size.width - 6) / CGFloat(ResourceChartScale.capacity) * 0.58)
         let height = bottom - top.y
         guard height > 0 else { return }
         let rect = CGRect(x: top.x - width / 2, y: top.y, width: width, height: height)
-        context.fill(Path(rect), with: .linearGradient(
-            Gradient(colors: [color.opacity(emphasized ? 0.67 : 0.39), color.opacity(emphasized ? 0.26 : 0.10)]),
-            startPoint: CGPoint(x: top.x, y: top.y),
-            endPoint: CGPoint(x: top.x, y: bottom)
-        ))
-    }
-
-    // MARK: - Current Marker
-    static func marker(_ context: GraphicsContext, point: CGPoint, color: Color) {
-        let circle = Path(ellipseIn: CGRect(x: point.x - 1.5, y: point.y - 1.5, width: 3, height: 3))
-        context.fill(circle, with: .color(color))
-        context.stroke(circle, with: .color(Color(nsColor: .windowBackgroundColor)), lineWidth: 0.75)
-    }
-}
-
-// MARK: - Resource Chart Frame
-struct ResourceChartFrameStyle: ViewModifier {
-
-    // MARK: - Body
-    func body(content: Content) -> some View {
-        content
-            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 4))
-            .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.primary.opacity(0.13), lineWidth: 0.5) }
-            .clipShape(RoundedRectangle(cornerRadius: 4))
+        let path = RoundedRectangle(cornerRadius: min(width / 2, 1.25), style: .continuous).path(in: rect)
+        context.fill(path, with: .color(color))
     }
 }
 
@@ -107,19 +116,19 @@ struct MemoryResourceChart: View {
     // MARK: - Body
     var body: some View {
         Canvas { context, size in
-            ResourceChartDrawing.grid(context, size: size)
             guard !samples.isEmpty else { return }
+            context.clip(to: Path(CGRect(x: 3, y: 3, width: max(size.width - 6, 1), height: max(size.height - 6, 1))))
             let bounds = 0...ResourceChartScale.memoryCeiling(samples)
             let total = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.footprint, bounds: bounds, size: size) }
             let active = samples.enumerated().map { ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.uncompressed, bounds: bounds, size: size) }
+            let zoomed = ResourceChartScale.zoomedMemoryPoints(total: total, active: active, size: size)
             for index in samples.indices {
-                ResourceChartDrawing.bar(context, top: active[index], bottom: size.height - 3, size: size, color: tint)
+                ResourceChartDrawing.bar(context, top: zoomed.active[index], bottom: size.height - 3, size: size, color: tint)
                 if samples[index].compressed > 0 {
-                    ResourceChartDrawing.bar(context, top: total[index], bottom: active[index].y, size: size, color: ResourceChartDrawing.compressed, emphasized: true)
+                    ResourceChartDrawing.bar(context, top: zoomed.total[index], bottom: zoomed.active[index].y, size: size, color: ResourceChartDrawing.compressed)
                 }
             }
-            context.stroke(ResourceChartDrawing.line(total), with: .color(lineTint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
-            if let last = total.last { ResourceChartDrawing.marker(context, point: last, color: lineTint) }
+            context.stroke(ResourceChartDrawing.line(zoomed.total), with: .color(lineTint), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
         }
     }
 }
@@ -133,21 +142,17 @@ struct ThreadResourceChart: View {
     // MARK: - Body
     var body: some View {
         Canvas { context, size in
-            ResourceChartDrawing.grid(context, size: size)
+            context.clip(to: Path(CGRect(x: 3, y: 3, width: max(size.width - 6, 1), height: max(size.height - 6, 1))))
             let bounds = ResourceChartScale.threadBounds(samples.map(\.count))
             let points = samples.enumerated().map {
                 ResourceChartScale.point(index: $0.offset, count: samples.count, value: $0.element.count, bounds: bounds, size: size)
             }
-            for (sample, point) in zip(samples, points) {
+            let zoomedPoints = ResourceChartScale.zoomedPoints(points, size: size)
+            for (sample, point) in zip(samples, zoomedPoints) {
                 let color = sample.wasDelayed ? ResourceChartDrawing.delayed : tint
-                ResourceChartDrawing.bar(context, top: point, bottom: size.height - 3, size: size, color: color, emphasized: sample.wasDelayed)
-                if sample.wasDelayed { ResourceChartDrawing.marker(context, point: point, color: color) }
+                ResourceChartDrawing.bar(context, top: point, bottom: size.height - 3, size: size, color: color)
             }
-            context.stroke(ResourceChartDrawing.line(points), with: .color(lineTint), style: StrokeStyle(lineWidth: 0.95, lineCap: .round, lineJoin: .round))
-            if let last = points.last {
-                let color = samples.last?.wasDelayed == true ? ResourceChartDrawing.delayed : lineTint
-                ResourceChartDrawing.marker(context, point: last, color: color)
-            }
+            context.stroke(ResourceChartDrawing.line(zoomedPoints), with: .color(lineTint), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
         }
     }
 }

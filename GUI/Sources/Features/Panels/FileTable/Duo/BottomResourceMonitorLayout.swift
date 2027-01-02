@@ -65,13 +65,12 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
             let tint = preferences.snapshot.memoryGraphColorHex.flatMap { Color(hex: $0) } ?? ResourceChartDrawing.footprint
             let appearance = preferences.snapshot.memoryGraphAppearance ?? ResourceGraphPreferences()
             ResourceMonitorCard(
-                title: "Memory",
+                title: "RAM",
                 value: model.memoryLabel,
                 tint: tint,
-                helpText: "MiMiNavigator memory footprint \(model.memoryLabel), compressed \(model.compressedLabel)",
+                helpText: "MiMiNavigator used RAM \(model.memoryLabel), compressed \(model.compressedLabel)",
                 compact: compact,
                 appearance: appearance,
-                scale: 0...ResourceChartScale.memoryCeiling(model.memoryHistory),
                 detail: model.memoryHistory.last.map { $0.compressed > 0 } == true ? "↓ \(model.compressedLabel)" : nil,
                 detailTint: ResourceChartDrawing.compressed,
                 showDiagnostics: {
@@ -101,7 +100,6 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
                 helpText: "MiMiNavigator threads \(model.threadLabel)" + (delayed ? ", main queue delay detected" : ""),
                 compact: compact,
                 appearance: appearance,
-                scale: ResourceChartScale.threadBounds(model.threadHistory.map(\.count)),
                 detail: delayed ? "Stall" : nil,
                 detailTint: ResourceChartDrawing.delayed,
                 showDiagnostics: {
