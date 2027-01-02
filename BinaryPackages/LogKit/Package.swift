@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "LogKit", targets: ["LogKitDependencies"])],
     dependencies: [.package(url: "https://github.com/SwiftyBeaver/SwiftyBeaver", exact: "2.1.1")],
     targets: [
-        .binaryTarget(name: "LogKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-9b860c1d5948d613/LogKit.xcframework.zip", checksum: "7394c7fdefe0a3a335e0aa8c12ebf93a5ea6d2b6388e5759002f68fa3fa20270"),
+        .binaryTarget(name: "LogKit", url: "https://github.com/senatov/MiMiNavigator/releases/download/kits-86f137454ca534dd/LogKit.xcframework.zip", checksum: "afecae536bd6093d713d803526d3e8380bcc115119c9822b2374e4173b625b8b"),
         .target(name: "LogKitDependencies", dependencies: ["LogKit", .product(name: "SwiftyBeaver", package: "SwiftyBeaver")])
     ]
 )
