@@ -48,22 +48,12 @@ final class PathNavigationService {
         guard !trimmed.isEmpty else { return nil }
 
         // Remote URLs: keep as URL(string:) and pass absoluteString to scanner.
-        if let remoteURL = URL(string: trimmed), isRemoteURL(remoteURL) {
+        if let remoteURL = URL(string: trimmed), AppState.isRemotePath(remoteURL) {
             return makeRemoteTarget(from: remoteURL)
         }
 
         // Local: expand tilde/environment variables and normalize.
         return makeLocalTarget(from: trimmed)
-    }
-
-    private func isRemoteURL(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased() else { return false }
-        switch scheme {
-            case "smb", "afp", "ftp", "ftps", "sftp", "ssh", "webdavs", "s3":
-                return true
-            default:
-                return false
-        }
     }
 
     private func normalizeToDirectory(_ url: URL) -> URL {
@@ -120,7 +110,7 @@ final class PathNavigationService {
 
     private func isRemoteTarget(_ target: NavigationTarget) -> Bool {
         guard let url = URL(string: target.pathForScanner) else { return false }
-        return isRemoteURL(url)
+        return AppState.isRemotePath(url)
     }
 
     private func parsedInput(_ input: String) -> String {
@@ -140,6 +130,9 @@ final class PathNavigationService {
             return
         }
         guard validate(target: target) else {
+            if !isRemoteTarget(target) {
+                appState.discardUnavailableHistoryDirectory(target.urlForAppState, on: side)
+            }
             log.warning("[PathNav] invalid target: \(target.pathForScanner)")
             return
         }

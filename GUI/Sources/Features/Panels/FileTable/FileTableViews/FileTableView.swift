@@ -66,7 +66,6 @@ struct FileTableView: View {
     var nativeScrollView: NSScrollView? { scrollReference.view }
 
     @State var showSpinner: Bool = false
-    @State var spinnerTask: Task<Void, Never>? = nil
 
     @State var activeMenuTrackingCount: Int = 0
     @State var deferredFilesVersion: Int? = nil

@@ -109,13 +109,13 @@ struct HistoryWindowContent: View {
                 Divider()
                 List {
                     ForEach(items) { item in
-                        let path = AppState.pathString(for: item.url)
+                        let path = HistoryPathPolicy.pathString(for: item.url)
                         HistoryRow(
                             path: path,
                             addedAt: item.addedAt,
                             timeColumnWidth: timeColumnWidth,
                             highlightText: searchText,
-                            onSelect: { navigateToPath(path) },
+                            onSelect: { navigateToPath(item) },
                             onDelete: { deleteFromHistory(item) }
                         )
                         .listRowSeparator(.hidden)
@@ -198,10 +198,12 @@ struct HistoryWindowContent: View {
         }
     }
     // MARK: - Actions
-    private func navigateToPath(_ path: String) {
+    private func navigateToPath(_ item: RecentHistorySelection) {
+        let url = item.url
+        let path = HistoryPathPolicy.pathString(for: url)
         log.debug(#function + "(\(path))")
         // Remote URL — reconnect if needed, then navigate
-        if let url = URL(string: path), AppState.isRemotePath(url) {
+        if HistoryPathPolicy.isRemote(url) {
             Task { @MainActor in
                 let mgr = RemoteConnectionManager.shared
                 if mgr.connection(for: url) != nil {
@@ -222,14 +224,8 @@ struct HistoryWindowContent: View {
             }
             return
         }
-        // Local path
-        let localURL = URL(fileURLWithPath: path)
-        guard isDirectoryAvailable(localURL) else {
-            log.warning("[History] navigate unavailable path='\(path)'")
-            return
-        }
         Task { @MainActor in
-            await appState.navigateToHistory(localURL, on: panelSide)
+            await appState.navigateToHistory(url, on: panelSide)
         }
     }
     // MARK: - Delete from History
@@ -241,12 +237,5 @@ struct HistoryWindowContent: View {
     private func clearHistory() {
         log.debug(#function + "()")
         withAnimation { appState.selectionsHistory.clear() }
-    }
-    // MARK: - Availability
-    private func isDirectoryAvailable(_ url: URL) -> Bool {
-        guard url.isFileURL else { return true }
-        guard !AppState.isStaleAppManagedNetworkMountPath(url) else { return false }
-        var isDir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
     }
 }

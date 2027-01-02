@@ -18,7 +18,7 @@ extension AppState {
         // Catch mangled URLs like file:///...Container/Data/ftp://host
         // that happen when remote URL got wrapped in fileURLWithPath()
         let raw = url.absoluteString
-        let markers = ["ftp://", "sftp://", "/ftp:", "/sftp:", "webdavs://", "/webdavs:"]
+        let markers = PathUtils.remoteSchemes.flatMap { ["\($0)://", "/\($0):"] }
         return markers.contains { raw.contains($0) }
     }
 

@@ -20,6 +20,7 @@ struct FileInfoButton: View {
     var displayedText: String? = nil
     var fullText: String? = nil
     var textFont: NSFont = .systemFont(ofSize: 13, weight: .regular)
+    var indicatorColor: Color? = nil
 
     @State private var isTruncated = false
     @State private var anchorFrame: CGRect = .zero
@@ -45,12 +46,27 @@ struct FileInfoButton: View {
                     anchorFrame: anchorFrame
                 )
             } label: {
-                turquoiseIndicator
+                resultIndicator
             }
             .buttonStyle(.plain)
             .help("File Info")
+            .accessibilityLabel("File Info")
             .transition(.opacity.combined(with: .scale(scale: 0.6)))
             .animation(.easeOut(duration: 0.15), value: isSelected)
+        }
+    }
+
+    // MARK: - Selection-Aware Indicator
+    @ViewBuilder
+    private var resultIndicator: some View {
+        if let indicatorColor {
+            Image(systemName: "info.circle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(indicatorColor)
+                .frame(width: 14, height: 20)
+                .contentShape(Rectangle())
+        } else {
+            turquoiseIndicator
         }
     }
 

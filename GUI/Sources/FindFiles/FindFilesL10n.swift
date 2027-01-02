@@ -41,6 +41,11 @@ extension L10n {
         static let copyPath = String(localized: "Copy Path", comment: "Copy path action")
         static let copyAllPaths = String(localized: "Copy All Paths", comment: "Copy all paths action")
         static let exportResults = String(localized: "Export Results…", comment: "Export results action")
+        static let passwordProtected = String(localized: "Password protected", comment: "Password-protected search result")
+        static let passwordProtectedArchive = String(localized: "Password protected archive", comment: "Password-protected archive help text")
+        static let insideArchive = String(localized: "Inside archive", comment: "Archive location help text")
+        static let archive = String(localized: "Archive", comment: "Fallback archive name")
+        static let noMatch = String(localized: "–", comment: "No content match for this result")
 
         // Status
         static let ready = String(localized: "Ready", comment: "Search ready status")

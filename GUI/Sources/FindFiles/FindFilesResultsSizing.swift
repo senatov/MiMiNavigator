@@ -1,36 +1,77 @@
 import AppKit
 import FindFilesKit
+import SwiftUI
 
 // MARK: - Results Content Measurement
 @MainActor
 enum FindFilesResultsSizing {
-    // MARK: - Measure Columns
-    static func measure(_ results: [FindFilesResult]) -> [String: CGFloat] {
+    private static let sizeFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
-        let date = DateFormatter()
-        date.dateFormat = "dd.MM.yyyy HH:mm"
-        return [
+        return formatter
+    }()
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd.MM.yyyy HH:mm"
+        return formatter
+    }()
+
+    // MARK: - Measure Columns
+    static func measure(_ results: [FindFilesResult]) -> [String: CGFloat] {
+        [
             "#": width([String(results.count)], minimum: 32, maximum: 65),
             "Name": width(results.map(\.fileName), minimum: 140, maximum: 650, name: true) + 24,
             "Location": width(results.map { displayedLocation(for: $0) }, minimum: 160, maximum: 650),
-            "Date Mod.": width(results.map { $0.modifiedDate.map(date.string(from:)) ?? "-" }, minimum: 145, maximum: 180),
-            "Size": width(results.map { formatter.string(fromByteCount: $0.fileSize) }, minimum: 70, maximum: 120),
-            "Match": width(results.map { result in
-                if result.isPasswordProtected { return "🔒 Password protected" }
-                guard let context = result.matchContext else { return "-" }
-                return result.lineNumber.map { "L\($0): \(context)" } ?? context
-            }, minimum: 60, maximum: 420)
+            "Date Mod.": width(results.map { formatDate($0.modifiedDate) }, minimum: 145, maximum: 180),
+            "Size": width(results.map { formatSize($0.fileSize) }, minimum: 90, maximum: 160),
+            "Match": width(results.map { matchText(for: $0) ?? L10n.FindFiles.noMatch }, minimum: 80, maximum: 420)
         ]
     }
+
+    // MARK: - Display Values
+    static func formatSize(_ bytes: Int64) -> String {
+        sizeFormatter.string(fromByteCount: bytes)
+    }
+
+    static func formatDate(_ date: Date?) -> String {
+        date.map(dateFormatter.string(from:)) ?? "–"
+    }
+
+    static func matchText(for result: FindFilesResult) -> String? {
+        if result.isPasswordProtected { return L10n.FindFiles.passwordProtected }
+        guard let context = result.matchContext else { return nil }
+        return result.lineNumber.map { "L\($0): \(context)" } ?? context
+    }
+
     // MARK: - Displayed Location
     static func displayedLocation(for result: FindFilesResult) -> String {
         let parentPath = result.fileURL.isFileURL
             ? (result.filePath as NSString).deletingLastPathComponent
             : result.fileURL.deletingLastPathComponent().absoluteString
         guard result.isInsideArchive else { return parentPath }
-        let archiveName = (result.archivePath as NSString?)?.lastPathComponent ?? "archive"
-        return "\u{1F4E6} [\(archiveName)] \(parentPath)"
+        let archiveName = result.archivePath.map { ($0 as NSString).lastPathComponent } ?? L10n.FindFiles.archive
+        return "[\(archiveName)] \(parentPath)"
+    }
+
+    static func detailText(for result: FindFilesResult) -> String {
+        if result.isPasswordProtected {
+            return "\(L10n.FindFiles.passwordProtectedArchive)\n\(result.filePath)"
+        }
+        if result.isInsideArchive {
+            return "\(L10n.FindFiles.insideArchive): \(result.archivePath ?? result.filePath)\n\(result.filePath)"
+        }
+        return result.filePath
+    }
+
+    // MARK: - Match Column State
+    static func matchColumnVisibility(
+        current: Visibility,
+        autoHidden: Bool,
+        hasDetails: Bool
+    ) -> (visibility: Visibility, autoHidden: Bool) {
+        if hasDetails && autoHidden { return (.visible, false) }
+        if !hasDetails && current != .hidden { return (.hidden, true) }
+        return (current, autoHidden)
     }
 
     // MARK: - Measure Text

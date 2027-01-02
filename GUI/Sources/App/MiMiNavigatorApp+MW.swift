@@ -14,7 +14,8 @@ extension MiMiNavigatorApp {
         let defaultSize = WindowFrameRestorer.defaultFrame().size
         return WindowGroup(id: "main") {
             if startupAccess == nil && !accessCheckDelayed {
-                ProgressView("Checking disk and folder access…")
+                GradientProgressView(.indeterminate(detail: L10n.Progress.startupAccess))
+                    .frame(width: 380, height: 52)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onAppear { checkStartupAccess() }
                     .task {

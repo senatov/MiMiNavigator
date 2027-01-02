@@ -7,6 +7,34 @@ and releases now use four numeric components; each component after the major ver
 
 ## [Unreleased]
 
+## [0.9.3.7] - 2027-01-02
+
+### Added
+
+- Optional AI error explanations with a dedicated Settings pane.
+- Six panel date-format variants, full-year dates and a revised file-conflict dialog.
+- Archive damage reports that distinguish the failed ZIP structure instead of reporting a generic extraction error.
+
+### Changed
+
+- Redesigned Find Files criteria and results: clearer basic options, stable columns, middle truncation, full-path details, keyboard opening and a context menu that respects the whole selection.
+- Modernized ProgressPanel with byte-based totals, current-directory status and a shared gradient indicator for file operations, navigation, refresh, startup and update states.
+- Reworked large copies and SFTP transfers with single-pass directory traversal, pipelining, bounded parallelism, adaptive concurrency and cancellation propagation.
+- Opening Volumes now targets the active panel through a native popover.
+
+### Fixed
+
+- Remove missing local directories from panel, selection and Find Files history before opening them, while preserving remote URLs and transient managed mounts.
+- Preserve remote scheme and host identity in breadcrumb history and use one remote-scheme policy across navigation and search.
+- Keep independent progress operations from replacing the title or status of an active copy, and report physical free space consistently with Disk Utility and `df`.
+- Handle read-only and immutable source flags, stalled or phantom directory trees and incomplete folder-size diagnostics without losing the operation state.
+- Bounded progress and notice accumulators prevent unbounded memory growth during long-running work.
+
+### Build and diagnostics
+
+- Synchronize public MiMiKits artifacts and revisions automatically, harden release scripts and register the new progress, results and history tests.
+- Improved main-queue, memory, scanner and file-operation diagnostics for long transfers and incomplete directory totals.
+
 ## [0.9.3.6] - 2026-12-30
 
 ### Changed

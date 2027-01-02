@@ -14,6 +14,7 @@ import FindFilesKit
 
 struct FindFilesResultsView: View {
     @Bindable var viewModel: FindFilesViewModel
+    @Environment(\.scenePhase) private var scenePhase
     var appState: AppState?
     private let colorStore = ColorThemeStore.shared // @Observable singleton - no @State needed
 
@@ -24,8 +25,12 @@ struct FindFilesResultsView: View {
     @State private var userHasSelected: Bool = false // stops auto-scroll when user clicks
     @State private var sortTask: Task<Void, Never>?
     @State private var columnCustomization: TableColumnCustomization<FindFilesResult>
+    @State private var isResultsWindowKey = false
+    @State private var hasMatchDetails = false
+    @State private var matchColumnAutoHidden = false
     private static let columnsKey = "findFiles.columns.v2"
     private static let legacyColumnsKey = "findFiles.columns.v1"
+    private static let matchAutoHiddenKey = "findFiles.matchAutoHidden.v1"
 
     init(viewModel: FindFilesViewModel, appState: AppState? = nil) {
         self.viewModel = viewModel
@@ -39,27 +44,8 @@ struct FindFilesResultsView: View {
         if legacy != nil { customization.resetOrder() }
         customization[visibility: "number"] = .visible
         _columnCustomization = State(initialValue: customization)
+        _matchColumnAutoHidden = State(initialValue: MiMiDefaults.shared.bool(forKey: Self.matchAutoHiddenKey))
     }
-
-    // MARK: - Fonts (static - same as FileRow)
-
-    private static let rowFont: Font = .body
-    private static let nameFont: Font = .body
-    private static let monoFont: Font = .body.monospacedDigit()
-
-    // MARK: - Formatters (static - allocated once)
-
-    private static let dateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "dd.MM.yyyy HH:mm"
-        return f
-    }()
-
-    private static let sizeFormatter: ByteCountFormatter = {
-        let f = ByteCountFormatter()
-        f.countStyle = .file
-        return f
-    }()
 
     private var theme: ColorTheme {
         colorStore.activeTheme
@@ -113,6 +99,7 @@ struct FindFilesResultsView: View {
 
     private func rebuildSort() {
         cachedSorted = viewModel.results.sorted(using: sortOrder)
+        updateMatchColumnVisibility()
     }
 
     // MARK: - Cancel Pending Sort
@@ -142,6 +129,33 @@ struct FindFilesResultsView: View {
         fitRevision += 1
     }
 
+    // MARK: - Match Column Visibility
+    private func updateMatchColumnVisibility() {
+        hasMatchDetails = viewModel.results.contains { $0.matchContext != nil || $0.isPasswordProtected }
+        let resolved = FindFilesResultsSizing.matchColumnVisibility(
+            current: columnCustomization[visibility: "match"],
+            autoHidden: matchColumnAutoHidden,
+            hasDetails: hasMatchDetails
+        )
+        if columnCustomization[visibility: "match"] != resolved.visibility {
+            columnCustomization[visibility: "match"] = resolved.visibility
+        }
+        let oldAutoHidden = matchColumnAutoHidden
+        matchColumnAutoHidden = resolved.autoHidden
+        if oldAutoHidden != matchColumnAutoHidden {
+            MiMiDefaults.shared.set(matchColumnAutoHidden, forKey: Self.matchAutoHiddenKey)
+        }
+    }
+
+    // MARK: - Cell Style
+    private func cellStyle(for result: FindFilesResult) -> FindFilesResultCellStyle {
+        FindFilesResultCellStyle(
+            theme: theme,
+            isSelected: viewModel.selectedResultIDs.contains(result.id),
+            isWindowKey: isResultsWindowKey && scenePhase == .active
+        )
+    }
+
     // MARK: - Empty State
 
     private var emptyState: some View {
@@ -157,7 +171,7 @@ struct FindFilesResultsView: View {
                     ? "Enter search criteria and press Search"
                     : "No files found"
             )
-            .font(Self.rowFont)
+            .font(DesignTokens.Typography.tableCell)
             .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -181,6 +195,7 @@ struct FindFilesResultsView: View {
                 Divider()
                 Button("Reset Columns") {
                     columnCustomization = TableColumnCustomization()
+                    updateMatchColumnVisibility()
                 }
             } label: {
                 Label("Columns", systemImage: "rectangle.split.3x1")
@@ -202,93 +217,40 @@ struct FindFilesResultsView: View {
             columnCustomization: $columnCustomization
         ) {
             TableColumn("#") { result in
-                rowCell(result) {
-                    if let number = rowNumbers[result.id] {
-                        Text("\(number)")
-                            .font(Self.monoFont)
-                            .foregroundStyle(result.isPasswordProtected ? .red : .secondary)
-                    }
-                }
+                FindFilesResultNumberCell(result: result, number: rowNumbers[result.id], style: cellStyle(for: result))
             }
             .width(min: 30, ideal: 36, max: 50)
             .customizationID("number")
             .disabledCustomizationBehavior([.reorder, .visibility])
 
             TableColumn("Name", value: \.fileName) { result in
-                resultNameCell(result)
+                FindFilesResultNameCell(result: result, style: cellStyle(for: result))
             }
-            .width(min: 100, ideal: 300)
+            .width(min: 140, ideal: 300, max: 650)
             .customizationID("name")
 
             TableColumn("Location", value: \.filePath) { result in
-                rowCell(result) {
-                    Text(FindFilesResultsSizing.displayedLocation(for: result))
-                    .font(Self.rowFont)
-                    .foregroundStyle(
-                        result.isPasswordProtected
-                            ? .red
-                            : (result.isInsideArchive ? theme.archivePathColor : theme.columnDateColor)
-                    )
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay { FindFilesResultOverflow(result: result, text: FindFilesResultsSizing.displayedLocation(for: result), selected: viewModel.selectedResultIDs.contains(result.id), isName: false) }
-                    .help(
-                        result.isPasswordProtected
-                            ? "? Password protected archive"
-                            : (result.isInsideArchive
-                                ? "Inside archive: \(result.archivePath ?? "?")\n\(result.fileURL.isFileURL ? result.filePath : result.fileURL.absoluteString)"
-                                : (result.fileURL.isFileURL ? result.filePath : result.fileURL.absoluteString))
-                    )
-                }
+                FindFilesResultLocationCell(result: result, style: cellStyle(for: result))
             }
-            .width(min: 100, ideal: 260)
+            .width(min: 160, ideal: 300, max: 650)
             .customizationID("path")
 
             TableColumn("Date Mod.", value: \.sortableDate) { result in
-                rowCell(result) {
-                    Text(result.modifiedDate.map { Self.dateFormatter.string(from: $0) } ?? "-")
-                        .font(Self.monoFont)
-                        .foregroundStyle(result.isPasswordProtected ? .red : theme.columnDateColor)
-                }
+                FindFilesResultDateCell(result: result, style: cellStyle(for: result))
             }
-            .width(min: 100, ideal: 150)
+            .width(min: 145, ideal: 160, max: 180)
             .customizationID("date")
 
             TableColumn("Size", value: \.fileSize) { result in
-                rowCell(result) {
-                    Text(Self.formatSize(result.fileSize))
-                        .font(Self.monoFont)
-                        .foregroundStyle(result.isPasswordProtected ? .red : theme.columnSizeColor)
-                }
+                FindFilesResultSizeCell(result: result, style: cellStyle(for: result))
             }
-            .width(min: 50, ideal: 75)
+            .width(min: 90, ideal: 110, max: 160)
             .customizationID("size")
 
             TableColumn("Match") { result in
-                rowCell(result) {
-                    if result.isPasswordProtected {
-                        HStack(spacing: 4) {
-                            Image(systemName: "lock.fill").foregroundStyle(.red)
-                            Text("Password protected").foregroundStyle(.red)
-                        }
-                        .font(DesignTokens.Typography.tableCell)
-                    } else if let context = result.matchContext, let line = result.lineNumber {
-                        Text("L\(line): \(context)")
-                            .font(DesignTokens.Typography.tableMono)
-                            .foregroundStyle(theme.columnNameColor)
-                            .lineLimit(1).truncationMode(.tail)
-                    } else if let context = result.matchContext {
-                        Text(context)
-                            .font(Self.rowFont)
-                            .foregroundStyle(theme.columnNameColor)
-                            .lineLimit(1)
-                    } else {
-                        Text("-").font(Self.rowFont).foregroundStyle(.quaternary)
-                    }
-                }
+                FindFilesResultMatchCell(result: result, style: cellStyle(for: result))
             }
-            .width(min: 50, ideal: 220)
+            .width(min: 80, ideal: 240, max: 420)
             .customizationID("match")
         }
         .contextMenu(forSelectionType: FindFilesResult.ID.self) { selection in
@@ -297,7 +259,8 @@ struct FindFilesResultsView: View {
             openSelectedResults(selection)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: true))
-        .background(FindFilesResultsAutofit(widths: fittedWidths, revision: fitRevision))
+        .accessibilityIdentifier("findFiles.resultsTable")
+        .background(FindFilesResultsAutofit(widths: fittedWidths, revision: fitRevision) { isResultsWindowKey = $0 })
         .onKeyPress { press in
             guard !viewModel.selectedResultIDs.isEmpty else { return .ignored }
             switch press.key {
@@ -313,60 +276,19 @@ struct FindFilesResultsView: View {
         }
     }
 
-    // MARK: - Row Background Helper
-
-    @ViewBuilder
-    private func rowCell<Content: View>(
-        _ result: FindFilesResult,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        if result.isPasswordProtected {
-            content().background(Color.red.opacity(0.18))
-        } else {
-            content()
-        }
-    }
-
-    // MARK: - Name Cell
-
-    // Format artwork via SmartIconService - same chain as main panel
-
-    private func resultNameCell(_ result: FindFilesResult) -> some View {
-        rowCell(result) {
-            HStack(spacing: 6) {
-                Image(nsImage: SmartIconService.icon(for: result.fileURL))
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: DesignTokens.Row.iconSize, height: DesignTokens.Row.iconSize)
-                    .opacity(result.isInsideArchive ? 0.75 : 1.0)
-                Text(result.fileName)
-                    .font(Self.nameFont)
-                    .foregroundStyle(
-                        result.isPasswordProtected
-                            ? .red
-                            : (result.isInsideArchive ? theme.archivePathColor : theme.columnNameColor)
-                    )
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(result.fileName)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay { FindFilesResultOverflow(result: result, text: result.fileName, selected: viewModel.selectedResultIDs.contains(result.id), isName: true) }
-            }
-        }
-    }
-
     // MARK: - Column Customization
 
     private func columnToggle(_ title: String, id: String) -> some View {
         Toggle(title, isOn: Binding(
             get: { columnCustomization[visibility: id] != .hidden },
-            set: { columnCustomization[visibility: id] = $0 ? .visible : .hidden }
+            set: {
+                columnCustomization[visibility: id] = $0 ? .visible : .hidden
+                if id == "match" {
+                    matchColumnAutoHidden = false
+                    MiMiDefaults.shared.set(false, forKey: Self.matchAutoHiddenKey)
+                }
+            }
         ))
-    }
-
-    // MARK: - Helpers
-
-    private static func formatSize(_ bytes: Int64) -> String {
-        bytes == 0 ? "0 bytes" : sizeFormatter.string(fromByteCount: bytes)
+        .disabled(id == "match" && !hasMatchDetails)
     }
 }

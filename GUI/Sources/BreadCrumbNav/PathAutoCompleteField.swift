@@ -152,12 +152,12 @@ struct PathAutoCompleteField: View {
 
     // MARK: - Apply Suggestions
     private func applySuggestions(_ matches: [String], prefix: String, directoryURL: URL) {
-        let recentItems = recentDirectories().map {
-            AutoCompleteItem(
-                file: CustomFile(name: $0.lastPathComponent, path: $0.path),
-                section: .recent,
-                matchPrefix: ""
-            )
+        let recentItems = recentDirectories().map { url in
+            let path = HistoryPathPolicy.pathString(for: url)
+            let file = HistoryPathPolicy.isRemote(url)
+                ? CustomFile(remoteItem: RemoteFileItem(name: url.lastPathComponent, path: path, isDirectory: true))
+                : CustomFile(name: url.lastPathComponent, path: path)
+            return AutoCompleteItem(file: file, section: .recent, matchPrefix: "")
         }
         let childItems = matches.map {
             let url = directoryURL.appendingPathComponent($0)

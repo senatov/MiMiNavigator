@@ -30,17 +30,15 @@ extension FileTableView {
             }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if showSpinner {
+            if showSpinner, appState.navigatingPanel != panelSide {
                 spinnerView
             }
         }
     }
 
     var spinnerView: some View {
-        ProgressView()
-            .controlSize(.large)
-            .scaleEffect(1.8)
-            .tint(Color(nsColor: .systemBlue).opacity(0.42))
+        GradientProgressView(.indeterminate(detail: L10n.Progress.refreshingFolder))
+            .frame(width: 300, height: 52)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
             .transition(.opacity)
@@ -133,7 +131,6 @@ extension FileTableView {
                 selectionScrollTask = nil
                 activationRefreshTask?.cancel()
                 activationRefreshTask = nil
-                spinnerTask?.cancel()
                 sortTask?.cancel()
                 sortTask = nil
                 rowState.rows = []

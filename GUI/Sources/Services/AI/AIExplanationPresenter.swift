@@ -141,14 +141,9 @@ private struct AIExplanationView: View {
     private var content: some View {
         switch state.phase {
         case .loading:
-            VStack(spacing: 12) {
-                ProgressView()
-                    .controlSize(.small)
-                Text(L10n.AIAssistant.contacting)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            GradientProgressView(.indeterminate(detail: L10n.AIAssistant.contacting))
+                .frame(width: 420, height: 52)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready(let text):
             ScrollView {
                 Text(text)

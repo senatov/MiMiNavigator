@@ -10,7 +10,7 @@ import Foundation
 // MARK: - Search Location
 extension FindFilesViewModel {
     func configure(searchPath: String, selectedFile _: CustomFile? = nil) {
-        if let remoteURL = URL(string: searchPath), ["sftp", "ftp", "smb", "webdavs"].contains(remoteURL.scheme?.lowercased() ?? "") {
+        if let remoteURL = URL(string: searchPath), HistoryPathPolicy.isRemote(remoteURL) {
             searchDirectory = remoteURL.absoluteString
             return
         }

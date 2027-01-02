@@ -51,13 +51,11 @@ struct UpdateView: View {
     
     // MARK: - Checking
     private var checkingSection: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Checking for updates...")
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        GradientProgressView(.indeterminate(detail: L10n.Progress.checkingUpdates))
+            .frame(height: 52)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
     // MARK: - Error
@@ -112,14 +110,10 @@ struct UpdateView: View {
                 .padding(.horizontal)
 
             if checker.isInstalling, let status = checker.installStatus {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(status)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal)
+                GradientProgressView(.indeterminate(detail: status))
+                    .frame(height: 52)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal)
             }
             
             ScrollView {

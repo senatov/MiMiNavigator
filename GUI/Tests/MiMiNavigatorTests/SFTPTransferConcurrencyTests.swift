@@ -369,6 +369,12 @@ final class ProgressReportingTests: XCTestCase {
         XCTAssertEqual(GradientProgressBar.gradientColors.count, 4)
         bar.setIndeterminate("Working…")
         XCTAssertTrue(bar.isIndeterminate)
+        let fill = bar.subviews.last?.layer?.sublayers?.first
+        bar.layoutSubtreeIfNeeded()
+        let firstAnimation = fill?.animation(forKey: "indeterminate")
+        bar.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(firstAnimation)
+        XCTAssertTrue(firstAnimation === fill?.animation(forKey: "indeterminate"))
         bar.stopAnimating()
         XCTAssertFalse(bar.isIndeterminate)
         bar.setProgress(1.4, detail: "100%")

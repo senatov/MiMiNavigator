@@ -26,12 +26,22 @@ extension AppState {
         updateSorting(key: key, ascending: snapshot.sortAscending)
     }
 
+    func discardUnavailableHistoryDirectory(_ url: URL, on panel: FavPanelSide) {
+        guard !HistoryPathPolicy.isRemote(url), !Self.isExistingDirectory(url.path),
+              !Self.isStaleAppManagedNetworkMountPath(url) else { return }
+        navigationHistory(for: panel).remove(url: url)
+        selectionsHistory.remove(url: url)
+    }
+
     @discardableResult
     func navigateToHistory(_ url: URL, on panel: FavPanelSide, recordVisit: Bool = true) async -> Bool {
         if Self.isRemotePath(url) {
             guard RemoteConnectionManager.shared.connection(for: url) != nil else { return false }
         } else {
-            guard Self.isExistingDirectory(url.path) else { return false }
+            guard !Self.isStaleAppManagedNetworkMountPath(url), Self.isExistingDirectory(url.path) else {
+                discardUnavailableHistoryDirectory(url, on: panel)
+                return false
+            }
         }
         captureHistoryState(for: panel)
         let snapshot = navigationHistory(for: panel).snapshot(for: url)

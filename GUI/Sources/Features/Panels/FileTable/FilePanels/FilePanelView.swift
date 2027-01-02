@@ -121,18 +121,10 @@ struct FilePanelView: View {
     @ViewBuilder
     private var navigationOverlay: some View {
         if appState.navigatingPanel == viewModel.panelSide {
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(.accentColor)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Loading folder…")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text(viewModel.panelSide == .left ? "Left panel" : "Right panel")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.secondary)
-                }
-            }
+            GradientProgressView(
+                .indeterminate(detail: L10n.Progress.loadingFolder(isLeft: viewModel.panelSide == .left))
+            )
+            .frame(width: 280, height: 52)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9, style: .continuous))

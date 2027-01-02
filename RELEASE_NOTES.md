@@ -1,3 +1,30 @@
+# MiMiNavigator v0.9.3.7
+
+Faster large-file operations, a clearer Find Files workspace and reliable history cleanup. Requires macOS 27 or later on Apple silicon.
+
+## Added
+
+- Optional AI error explanations, six panel date-format variants and detailed archive damage reports.
+
+## Improved
+
+- Find Files now has clearer criteria, readable active and inactive selection, stable result columns, full-path details and keyboard/context-menu actions for the complete selection.
+- ProgressPanel uses byte-based totals, current-directory status and a shared gradient indicator across file operations, navigation, refresh, startup and updates.
+- Large copies and SFTP transfers use single-pass traversal, pipelining, bounded parallelism and adaptive concurrency with cancellation propagation.
+
+## Fixed
+
+- Missing local directories are removed from panel, selection and Search in history before opening; remote servers and transient managed mounts are preserved.
+- Independent operations no longer overwrite an active copy’s progress title or status. Free-space reporting matches Disk Utility and `df`.
+- Remote breadcrumb history retains scheme and host identity. Read-only sources, immutable flags, stalled trees and incomplete size diagnostics are handled more reliably.
+- Volumes opens on the active panel, and long-running progress/notice collections are memory-bounded.
+
+## Build and diagnostics
+
+- Public MiMiKits synchronization, release scripts and regression coverage were updated alongside scanner, memory and file-operation diagnostics.
+
+---
+
 # MiMiNavigator v0.9.3.6
 
 This maintenance release focuses on reopening windows and investigating incomplete folder totals. Requires macOS 27 or later on Apple silicon.

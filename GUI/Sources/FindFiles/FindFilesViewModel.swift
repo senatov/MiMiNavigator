@@ -28,8 +28,8 @@ final class FindFilesViewModel {
         }
     }
     var isRemoteLocation: Bool {
-        guard let scheme = URL(string: searchDirectory)?.scheme?.lowercased() else { return false }
-        return ["sftp", "ftp", "smb", "webdavs"].contains(scheme)
+        guard let url = URL(string: searchDirectory) else { return false }
+        return HistoryPathPolicy.isRemote(url)
     }
     var caseSensitive: Bool = false
     var useRegex: Bool = false
@@ -121,7 +121,7 @@ final class FindFilesViewModel {
         log.info("[FindFiles] Starting \(activeModule.rawValue) search: preset='\(settings.activePreset?.rawValue ?? "none")' name='\(settings.fileNamePattern)' text='\(settings.searchText)' dir='\(targetPath)'")
         errorMessage = nil
         // Validate target path
-        let remoteURL = URL(string: targetPath).flatMap { ["sftp", "ftp", "smb", "webdavs"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
+        let remoteURL = URL(string: targetPath).flatMap { HistoryPathPolicy.isRemote($0) ? $0 : nil }
         let targetURL: URL
         let remoteProvider: (any RemoteFileProvider)?
         if let remoteURL {
@@ -137,6 +137,9 @@ final class FindFilesViewModel {
             var isDir: ObjCBool = false
             let exists = FileManager.default.fileExists(atPath: targetURL.path, isDirectory: &isDir)
             guard exists && isDir.boolValue else {
+                if !HistoryPathPolicy.isStaleMount(targetURL) {
+                    SearchHistoryManager.shared.remove(targetPath, for: .searchDirectory)
+                }
                 errorMessage = "Choose an existing directory in Search in: \(targetPath)"
                 return
             }

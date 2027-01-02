@@ -23,6 +23,19 @@ enum L10n {
         static let close = String(localized: "Close", comment: "Close button")
     }
     
+    // MARK: - Operation Progress
+    enum Progress {
+        static let startupAccess = String(localized: "Checking disk and folder access…", comment: "Startup access progress detail")
+        static let checkingUpdates = String(localized: "Checking for updates…", comment: "Update check progress detail")
+        static let refreshingFolder = String(localized: "Refreshing folder…", comment: "Folder refresh progress detail")
+        static let leftPanel = String(localized: "Left panel", comment: "Left file panel name")
+        static let rightPanel = String(localized: "Right panel", comment: "Right file panel name")
+        static func loadingFolder(isLeft: Bool) -> String {
+            let panel = isLeft ? leftPanel : rightPanel
+            return String(localized: "Loading folder… · \(panel)", comment: "Panel navigation progress detail")
+        }
+    }
+
     // MARK: - Toolbar Buttons (labels only, hotkeys added dynamically)
     enum Toolbar {
         static let rename = String(localized: "Rename", comment: "Rename toolbar button")

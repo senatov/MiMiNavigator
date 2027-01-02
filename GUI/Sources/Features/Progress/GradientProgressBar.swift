@@ -24,6 +24,7 @@ final class GradientProgressBar: NSView {
     private(set) var fraction: Double = 0
     private(set) var isIndeterminate = false
     private(set) var detailText = "Estimating progress…"
+    private var indeterminateAnimationGeometry: CGSize?
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: 52)
@@ -153,6 +154,9 @@ final class GradientProgressBar: NSView {
     }
 
     private func startIndeterminateAnimation(trackWidth: CGFloat, bandWidth: CGFloat) {
+        let geometry = CGSize(width: trackWidth, height: bandWidth)
+        if indeterminateAnimationGeometry == geometry, fillContainer.animation(forKey: "indeterminate") != nil { return }
+        indeterminateAnimationGeometry = geometry
         fillContainer.removeAnimation(forKey: "indeterminate")
         let animation = CABasicAnimation(keyPath: "position.x")
         animation.fromValue = NSNumber(value: Float(-bandWidth / 2))
@@ -166,6 +170,7 @@ final class GradientProgressBar: NSView {
     // MARK: - Progress
     func setProgress(_ fraction: Double, detail: String) {
         fillContainer.removeAnimation(forKey: "indeterminate")
+        indeterminateAnimationGeometry = nil
         isIndeterminate = false
         self.fraction = min(max(fraction, 0), 1)
         updateDetail(detail)
@@ -181,6 +186,7 @@ final class GradientProgressBar: NSView {
 
     func stopAnimating() {
         fillContainer.removeAnimation(forKey: "indeterminate")
+        indeterminateAnimationGeometry = nil
         isIndeterminate = false
         updateTrackGeometry()
     }

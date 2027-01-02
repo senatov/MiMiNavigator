@@ -53,11 +53,11 @@ enum PathUtils {
         canonical(url1) == canonical(url2)
     }
 
+    static let remoteSchemes: Set<String> = ["sftp", "ftp", "ftps", "smb", "afp", "ssh", "webdav", "webdavs", "s3"]
+
     /// Check whether URL belongs to a remote file provider.
     static func isRemoteURL(_ url: URL) -> Bool {
-        switch url.scheme?.lowercased() {
-            case "sftp", "ftp", "webdavs", "s3": return true
-            default: return false
-        }
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return remoteSchemes.contains(scheme)
     }
 }

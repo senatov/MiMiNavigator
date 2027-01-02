@@ -47,7 +47,7 @@ final class PanelNavigationHistory {
 
     private func updateNavigationState() {
         canGoBack = currentIndex > 0
-        canGoForward = currentIndex < history.count - 1
+        canGoForward = currentIndex >= 0 && currentIndex < history.count - 1
     }
 
     var currentPath: URL? {
@@ -57,12 +57,12 @@ final class PanelNavigationHistory {
 
     // MARK: - Saved Panel State
     func snapshot(for url: URL) -> PanelHistorySnapshot? {
-        snapshots[AppState.pathString(for: url.standardizedFileURL)]
+        snapshots[HistoryPathPolicy.pathString(for: url.standardizedFileURL)]
     }
 
     func setSnapshot(_ snapshot: PanelHistorySnapshot, for url: URL) {
-        let key = AppState.pathString(for: url.standardizedFileURL)
-        guard history.contains(where: { AppState.pathString(for: $0) == key }) else { return }
+        let key = HistoryPathPolicy.pathString(for: url.standardizedFileURL)
+        guard history.contains(where: { HistoryPathPolicy.pathString(for: $0) == key }) else { return }
         snapshots[key] = snapshot
         scheduleSave()
     }
@@ -90,12 +90,59 @@ final class PanelNavigationHistory {
     // MARK: - Navigation
 
     private func isValidDirectory(_ url: URL) -> Bool {
-        if AppState.isRemotePath(url) {
-            return true
+        HistoryPathPolicy.canOpen(url)
+    }
+
+    @discardableResult
+    private func pruneHistory(keeping predicate: (URL) -> Bool) -> [Int: Int] {
+        let oldHistory = history
+        let oldIndex = currentIndex
+        var retained: [URL] = []
+        var mapping: [Int: Int] = [:]
+        for (index, url) in oldHistory.enumerated() where predicate(url) {
+            mapping[index] = retained.count
+            retained.append(url)
         }
-        var isDir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
-            && isDir.boolValue
+        guard retained.count != oldHistory.count else { return mapping }
+        history = retained
+        if retained.isEmpty {
+            currentIndex = -1
+        } else if let mappedIndex = mapping[oldIndex] {
+            currentIndex = mappedIndex
+        } else {
+            currentIndex = min(max(oldIndex, 0), retained.count - 1)
+        }
+        pruneSnapshots()
+        updateNavigationState()
+        scheduleSave()
+        log.info("[History] panel=\(panel) pruned \(oldHistory.count - retained.count) unavailable entries")
+        return mapping
+    }
+
+    private func pruneUnavailableDirectories() -> [Int: Int] {
+        pruneHistory { HistoryPathPolicy.shouldRetain($0) }
+    }
+
+    @discardableResult
+    private func go(_ direction: Int) -> URL? {
+        let oldHistory = history
+        let oldIndex = currentIndex
+        let mapping = pruneUnavailableDirectories()
+        guard oldIndex >= 0 else { return nil }
+        var candidateIndex = oldIndex + direction
+        while candidateIndex >= 0 && candidateIndex < oldHistory.count {
+            let candidate = oldHistory[candidateIndex]
+            if let newIndex = mapping[candidateIndex], HistoryPathPolicy.canOpen(candidate) {
+                currentIndex = newIndex
+                scheduleSave()
+                let path = history[newIndex]
+                log.info("[History] panel=\(panel) → \(path) index=\(currentIndex)")
+                return path
+            }
+            candidateIndex += direction
+        }
+        updateNavigationState()
+        return nil
     }
 
     /// Navigate to a new path (called when user enters a directory)
@@ -147,45 +194,21 @@ final class PanelNavigationHistory {
     /// Go back in history, returns path to navigate to
     @discardableResult
     func goBack() -> URL? {
-        log.debug("\(#function) panel=\(panel) canGoBack=\(canGoBack) currentIndex=\(currentIndex) historyCount=\(history.count)")
-
-        guard canGoBack else {
-            log.debug("\(#function) panel=\(panel) cannot go back")
-            return nil
-        }
-
-        currentIndex -= 1
-        scheduleSave()
-
-        let path = history[currentIndex]
-        log.info("\(#function) panel=\(panel) → \(path) index=\(currentIndex)")
-        return path
+        go(-1)
     }
 
     /// Go forward in history, returns path to navigate to
     @discardableResult
     func goForward() -> URL? {
-        log.debug(
-            "\(#function) panel=\(panel) canGoForward=\(canGoForward) currentIndex=\(currentIndex) historyCount=\(history.count)")
-
-        guard canGoForward else {
-            log.debug("\(#function) panel=\(panel) cannot go forward")
-            return nil
-        }
-
-        currentIndex += 1
-        scheduleSave()
-
-        let path = history[currentIndex]
-        log.info("\(#function) panel=\(panel) → \(path) index=\(currentIndex)")
-        return path
+        go(1)
     }
 
     /// Get back history for dropdown menu
     func getBackHistory(limit: Int = 10) -> [URL] {
+        _ = pruneUnavailableDirectories()
         guard currentIndex > 0 else { return [] }
-        let start = max(0, currentIndex - limit)
-        return Array(history[start..<currentIndex].reversed())
+        let candidates = history.prefix(currentIndex).filter { HistoryPathPolicy.canOpen($0) }
+        return Array(candidates.suffix(limit).reversed())
     }
 
     // MARK: - Local Return Target
@@ -197,17 +220,19 @@ final class PanelNavigationHistory {
 
     // MARK: - Skip Remote and Missing History Entries
     func nearestLocalDirectory() -> URL? {
+        _ = pruneUnavailableDirectories()
         if let currentPath, Self.canRestoreLocal(currentPath) { return currentPath }
         return nearestPreviousEntry { Self.canRestoreLocal($0) }
     }
 
     // MARK: - Nearest Previous Entry
     func nearestPreviousEntry(matching predicate: (URL) -> Bool) -> URL? {
+        _ = pruneUnavailableDirectories()
         guard currentIndex > 0 else { return nil }
         var index = currentIndex - 1
         while index >= 0 {
             let candidate = history[index]
-            if predicate(candidate) {
+            if HistoryPathPolicy.canOpen(candidate) && predicate(candidate) {
                 currentIndex = index
                 scheduleSave()
                 log.info("[History] panel=\(panel) nearest previous → \(candidate.path) index=\(currentIndex)")
@@ -220,24 +245,26 @@ final class PanelNavigationHistory {
 
     /// Get forward history for dropdown menu
     func getForwardHistory(limit: Int = 10) -> [URL] {
-        guard currentIndex < history.count - 1 else { return [] }
-        let end = min(history.count, currentIndex + 1 + limit)
-        return Array(history[(currentIndex + 1)..<end])
+        _ = pruneUnavailableDirectories()
+        guard currentIndex >= 0, currentIndex < history.count - 1 else { return [] }
+        return Array(history.suffix(from: currentIndex + 1).filter { HistoryPathPolicy.canOpen($0) }.prefix(limit))
     }
 
     // MARK: - Cache Context
     func recentContextPaths(limit: Int = 6) -> [URL] {
+        _ = pruneUnavailableDirectories()
         guard currentIndex >= 0, !history.isEmpty else { return [] }
         let start = max(0, currentIndex - limit)
         let end = min(history.count, currentIndex + limit + 1)
-        return Array(history[start..<end])
+        return history[start..<end].filter { HistoryPathPolicy.canOpen($0) }
     }
 
     // MARK: - Recent Directories
     func recentDirectories(limit: Int = 4) -> [URL] {
+        _ = pruneUnavailableDirectories()
         var seen = Set<String>()
-        let uniqueDirectories = history.reversed().filter {
-            seen.insert(AppState.pathString(for: $0.standardizedFileURL)).inserted
+        let uniqueDirectories = history.reversed().filter { url in
+            HistoryPathPolicy.canOpen(url) && seen.insert(HistoryPathPolicy.pathString(for: url.standardizedFileURL)).inserted
         }
         return Array(uniqueDirectories.prefix(limit))
     }
@@ -245,20 +272,25 @@ final class PanelNavigationHistory {
     /// Jump to specific path in history (for dropdown menu)
     func jumpTo(_ url: URL) -> Bool {
         let normalized = url.standardizedFileURL
-        if let idx = history.firstIndex(where: { $0.standardizedFileURL == normalized }) {
-            currentIndex = idx
-            save()
-            log.debug("\(#function) panel=\(panel) jumped to index=\(idx)")
-            return true
-        }
-        return false
+        _ = pruneUnavailableDirectories()
+        guard let idx = history.firstIndex(where: { $0.standardizedFileURL == normalized }),
+              HistoryPathPolicy.canOpen(history[idx]) else { return false }
+        currentIndex = idx
+        save()
+        log.debug("\(#function) panel=\(panel) jumped to index=\(idx)")
+        return true
+    }
+
+    func remove(url: URL) {
+        let key = HistoryPathPolicy.pathString(for: url.standardizedFileURL)
+        _ = pruneHistory { HistoryPathPolicy.pathString(for: $0.standardizedFileURL) != key }
     }
 
     // MARK: - Persistence
 
     private func save() {
         let data: [String: Any] = [
-            "history": history.map { AppState.pathString(for: $0) },
+            "history": history.map { HistoryPathPolicy.pathString(for: $0) },
             "currentIndex": currentIndex,
             "snapshots": (try? JSONEncoder().encode(snapshots).base64EncodedString()) ?? "",
         ]
@@ -273,15 +305,8 @@ final class PanelNavigationHistory {
             return
         }
         let loadedEntries = hist.enumerated().compactMap { index, path -> (Int, URL)? in
-            let url = AppState.url(fromPathString: path)
-            if AppState.isRemotePath(url) {
-                return (index, url)
-            }
-            var isDir: ObjCBool = false
-            if FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
-                return (index, url)
-            }
-            return nil
+            let url = HistoryPathPolicy.url(from: path)
+            return HistoryPathPolicy.shouldRetain(url) ? (index, url) : nil
         }
         history = loadedEntries.map { $0.1 }
         let snapshotData = (data["snapshots"] as? String).flatMap { Data(base64Encoded: $0) }
@@ -300,10 +325,11 @@ final class PanelNavigationHistory {
             currentIndex = history.count - 1
         }
         updateNavigationState()
+        if loadedEntries.count != hist.count { save() }
     }
 
     private func pruneSnapshots() {
-        let retained = Set(history.map { AppState.pathString(for: $0) })
+        let retained = Set(history.map { HistoryPathPolicy.pathString(for: $0) })
         snapshots = snapshots.filter { retained.contains($0.key) }
     }
 
