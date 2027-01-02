@@ -100,10 +100,14 @@ final class FileOpProgress {
     var completionSummary: String {
         let ok = processedFiles - errors.count
         var parts: [String] = []
-        if ok > 0 { parts.append("\(ok) \(operationType.pastTense)") }
-        if skippedFiles > 0 { parts.append("\(skippedFiles) skipped") }
-        if errors.count > 0 { parts.append("\(errors.count) failed") }
-        return parts.isEmpty ? "Nothing to do" : parts.joined(separator: ", ")
+        if ok > 0 { parts.append(L10n.BatchOperation.operationCount(ok, operationType.pastTense)) }
+        if skippedFiles > 0 { parts.append(L10n.BatchOperation.operationCount(skippedFiles, L10n.BatchOperation.skipped)) }
+        if errors.count > 0 { parts.append(L10n.BatchOperation.operationCount(errors.count, L10n.BatchOperation.failed)) }
+        return parts.isEmpty ? L10n.BatchOperation.nothingToDo : parts.joined(separator: " · ")
+    }
+
+    var panelCompletionSummary: String {
+        L10n.BatchOperation.completedElapsed(completionSummary, progressPanel.formatRemainingTime(elapsed))
     }
 
     var failureSummary: String {
@@ -287,15 +291,16 @@ final class FileOpProgress {
         if usesProgressPanel {
             progressPanel.finish(
                 success: errors.isEmpty,
-                message: completionSummary,
-                autoClose: errors.isEmpty
+                message: panelCompletionSummary,
+                autoClose: errors.isEmpty,
+                title: operationType.completedTitle
             )
         }
         log.info("[FileOpProgress] done: \(succeededFiles) ok, \(skippedFiles) skipped, \(errors.count) errs, \(String(format: "%.1f", elapsed))s")
     }
 
     func updateStatusOnly(_ text: String) {
-        guard usesProgressPanel else { return }
+        guard usesProgressPanel, !isCompleted else { return }
         progressPanel.updateStatus(text)
     }
 

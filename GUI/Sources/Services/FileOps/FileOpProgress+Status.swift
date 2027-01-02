@@ -38,13 +38,14 @@ extension FileOpProgress {
     }
 
     func computeETA(now: Date) -> TimeInterval? {
-        guard hasExactProgressTotal, !isCompleted, effectiveTotalBytes > processedBytes else {
+        guard !isCompleted else {
             cachedETA = nil
             return nil
         }
-        guard now.timeIntervalSince(lastETACompute) >= 1 else { return cachedETA }
+        guard now.timeIntervalSince(lastETACompute) >= 1 else {
+            return hasExactProgressTotal ? cachedETA : nil
+        }
         lastETACompute = now
-        let remaining = Double(effectiveTotalBytes - processedBytes)
         let measured = averageBps
         if elapsed >= Self.measuredMinElapsed, processedBytes >= Self.measuredMinBytes, measured > 0 {
             smoothedRateBps = smoothedRateBps > 0 ? smoothedRateBps * 0.7 + measured * 0.3 : measured
@@ -54,6 +55,11 @@ extension FileOpProgress {
             cachedRateBps = Self.nominalRateBps
             rateIsMeasured = false
         }
+        guard hasExactProgressTotal, effectiveTotalBytes > processedBytes else {
+            cachedETA = nil
+            return nil
+        }
+        let remaining = Double(effectiveTotalBytes - processedBytes)
         cachedETA = remaining / cachedRateBps
         return cachedETA
     }
@@ -129,10 +135,12 @@ extension FileOpProgress {
             line2 = ""
         }
         let etaText: String
-        if let eta {
+        if isDiscovering, !hasExactProgressTotal {
+            etaText = ""
+        } else if let eta {
             etaText = "≈ \(progressPanel.formatRemainingTime(eta)) left"
         } else {
-            etaText = isDiscovering ? "ETA: discovering…" : "ETA: measuring…"
+            etaText = "ETA: measuring…"
         }
         let line3 = [speedText, etaText, "elapsed \(progressPanel.formatRemainingTime(elapsed))"]
             .filter { !$0.isEmpty }
@@ -143,7 +151,7 @@ extension FileOpProgress {
     // MARK: - Panel Refresh (throttled)
 
     func refreshPanel(force: Bool) {
-        guard usesProgressPanel, !isCancelled else { return }
+        guard usesProgressPanel, !isCancelled, !isCompleted else { return }
         let now = Date()
         guard force || now.timeIntervalSince(lastRefresh) >= Self.refreshInterval else { return }
         lastRefresh = now

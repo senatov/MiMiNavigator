@@ -29,7 +29,6 @@ enum L10n {
         static let checkingUpdates = String(localized: "Checking for updates…", comment: "Update check progress detail")
         static let refreshingFolder = String(localized: "Refreshing folder…", comment: "Folder refresh progress detail")
         static let discoveringTotal = String(localized: "Discovering total…", comment: "Progress detail while the operation total is unknown")
-        static let calculatingSize = String(localized: "Calculating…", comment: "Compact directory size calculation indicator")
         static func discoveryFiles(_ discovered: Int, _ processed: Int, _ operation: String) -> String {
             String(localized: "\(discovered) files discovered · \(processed) \(operation)", comment: "Discovered and processed file counters while the total is unknown")
         }
@@ -201,6 +200,9 @@ enum L10n {
         static let moving = String(localized: "Moving...", comment: "Moving operation")
         static let deleting = String(localized: "Deleting...", comment: "Deleting operation")
         static let packing = String(localized: "Packing...", comment: "Packing operation")
+        static let copyCompleted = String(localized: "Copy completed", comment: "Completed copy operation title")
+        static let moveCompleted = String(localized: "Move completed", comment: "Completed move operation title")
+        static let deleteCompleted = String(localized: "Delete completed", comment: "Completed delete operation title")
         
         // Past tense
         static let copied = String(localized: "copied", comment: "Copied past tense")
@@ -213,6 +215,15 @@ enum L10n {
         static let cancelled = String(localized: "Operation cancelled", comment: "Operation cancelled")
         static let showErrors = String(localized: "Show Errors", comment: "Show errors button")
         static let operationErrors = String(localized: "Operation Errors", comment: "Operation errors title")
+        static let skipped = String(localized: "skipped", comment: "Skipped files result counter")
+        static let failed = String(localized: "failed", comment: "Failed files result counter")
+        static let nothingToDo = String(localized: "Nothing to do", comment: "Completed operation without processed files")
+        static func operationCount(_ count: Int, _ operation: String) -> String {
+            String(localized: "\(count) \(operation)", comment: "Final operation result counter")
+        }
+        static func completedElapsed(_ summary: String, _ elapsed: String) -> String {
+            String(localized: "\(summary) · elapsed \(elapsed)", comment: "Final operation summary with elapsed time")
+        }
         
         static func timeRemaining(_ time: String) -> String {
             String(localized: "~\(time) remaining", comment: "Time remaining")

@@ -169,7 +169,7 @@ extension DualDirectoryScanner {
         lastFullScan[side] = nil
 
         let path = await currentPanelPathOnMain(for: side)
-        await invalidatePanelDirectorySizes(at: path)
+        await invalidatePanelDirectorySizes(at: path, throttle: false)
         await DirectoryContentCache.shared.invalidate(path)
         await refreshFiles(currSide: side, force: true)
     }

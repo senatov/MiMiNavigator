@@ -33,7 +33,7 @@ extension FileRow {
             log.debug("[FileRow] Skipping remote directory size calculation for '\(file.nameStr)' path='\(fileURL.path)'")
             file.cachedDirectorySize = nil
             file.cachedShallowSize = nil
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             return
         }
 
@@ -46,7 +46,7 @@ extension FileRow {
             log.debug("[FileRow] Skipping mounted volume root size for '\(file.nameStr)' path='\(fileURL.path)'")
             file.cachedDirectorySize = DirectorySizeService.unavailableSize
             file.cachedShallowSize = nil
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             return
         }
 
@@ -54,7 +54,7 @@ extension FileRow {
             log.info("[FileRow] Skipping automatic size calculation for expensive root '\(fileURL.path)'")
             file.cachedDirectorySize = DirectorySizeService.unavailableSize
             file.cachedShallowSize = nil
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             return
         }
 
@@ -62,63 +62,48 @@ extension FileRow {
         if shouldSkipSizeCalculation(fileURL) {
             log.debug("[FileRow] Skipping size calculation for special directory '\(file.nameStr)' path='\(fileURL.path)'")
             file.cachedDirectorySize = DirectorySizeService.unavailableSize
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             file.securityState = .restricted
             return
         }
 
         if file.cachedDirectorySize == DirectorySizeService.unavailableSize {
             log.debug("[FileRow] Skip - size unavailable already confirmed for '\(file.nameStr)'")
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             return
         }
 
         if file.sizeIsExact { return }
-        let calculationToken = appState.directorySizeRevisions.beginCalculation(for: file)
-        defer {
-            appState.directorySizeRevisions.endCalculation(for: file, token: calculationToken)
-        }
         // The size service shares in-flight scans. A recycled row must be able to rejoin one.
         let targetURL = await DirectorySizeTarget.resolve(fileURL, name: file.nameStr)
         guard !Task.isCancelled else { return }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask(priority: .utility) {
-                await self.performPhase1Shallow(for: targetURL)
-            }
-            group.addTask(priority: .utility) {
-                await self.performPhase2FullSize(for: targetURL)
-            }
-            for await _ in group {}
-        }
+        await performPhase2FullSize(for: targetURL)
     }
 
-    // MARK: - Phase 1: shallow directory size (fast estimate)
-    private func performPhase1Shallow(for url: URL) async {
-        if file.cachedShallowSize != nil { return }
-        if file.sizeIsExact { return }
-        let timeoutMs: UInt64 = 120
-        let shallowOpt = await DirectorySizeService.shared.shallowSize(for: url, timeoutMilliseconds: timeoutMs)
-        guard !Task.isCancelled, !file.sizeIsExact, file.cachedDirectorySize == nil else { return }
-        guard let shallow = shallowOpt else {
-            log.debug("[FileRow] Phase 1 skipped for '\(file.nameStr)' (timeout=\(timeoutMs)ms)")
-            return
-        }
-        if shallow == 0, hasNonZeroChildCountHint() || file.isSymbolicDirectory || isLikelyVirtualDirectory(url) {
-            log.debug("[FileRow] Phase 1 produced 0 for '\(file.nameStr)' but looks non-empty — not showing estimate")
-            return
-        }
-        file.cachedShallowSize = shallow
-    }
-
-    // MARK: - Phase 2: full recursive directory size
+    // MARK: - Full recursive directory size
     private func performPhase2FullSize(for url: URL) async {
         let result = await DirectorySizeService.shared.requestSizeResult(for: url)
         if Task.isCancelled || result.isCancelled {
             return
         }
+        if case .throttled = result {
+            let delay = await DirectorySizeService.shared.refreshDelay(for: url)
+            appState.directorySizeRevisions.scheduleBump(for: [file.pathStr], after: delay)
+            return
+        }
+        if case let .stale(size) = result {
+            if file.cachedDirectorySize == nil {
+                file.cachedDirectorySize = size
+                file.cachedShallowSize = nil
+            }
+            file.setDirectorySizeExact(false)
+            let delay = await DirectorySizeService.shared.refreshDelay(for: url)
+            appState.directorySizeRevisions.scheduleBump(for: [file.pathStr], after: delay)
+            return
+        }
         if result.isBudgetExceeded {
             file.cachedDirectorySize = DirectorySizeService.unavailableSize
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             file.securityState = .normal
             log.info("[FileRow] size unavailable after scan budget path='\(url.path)'; fallback skipped")
             return
@@ -132,12 +117,12 @@ extension FileRow {
                 guard !Task.isCancelled else { return }
                 if fallback == DirectorySizeService.unavailableSize {
                     file.cachedDirectorySize = DirectorySizeService.unavailableSize
-                    file.sizeIsExact = false
+                    file.setDirectorySizeExact(false)
                     log.info("[FileRow] Phase 2 fallback reached its scan budget for '\(file.nameStr)'")
                     return
                 }
                 file.cachedDirectorySize = fallback
-                file.sizeIsExact = fallback > 0
+                file.setDirectorySizeExact(fallback > 0)
                 log.info("[FileRow] Phase 2 complete (fallback): '\(file.nameStr)' size=\(fallback)")
                 return
             } else {
@@ -145,7 +130,7 @@ extension FileRow {
 
                 // Mark as inaccessible instead of pretending size exists
                 file.cachedDirectorySize = nil
-                file.sizeIsExact = false
+                file.setDirectorySizeExact(false)
                 file.securityState = .restricted
 
                 return
@@ -153,45 +138,45 @@ extension FileRow {
         }
         let finalSize = size
         if finalSize == 0 {
-            let shallow = file.cachedShallowSize ?? 0
+            let previousSize = file.cachedShallowSize ?? file.cachedDirectorySize ?? 0
             let looksVirtual = file.isSymbolicDirectory || isLikelyVirtualDirectory(url)
             let provenEmpty = await DirectorySizeTarget.isEmpty(url)
             guard !Task.isCancelled else { return }
             let hasChildrenHint = hasNonZeroChildCountHint()
             // Treat system-like folders as suspicious (macOS lies with 0 sometimes)
             let isSystemLike = shouldSkipSizeCalculation(url)
-            let shouldFallback = (shallow > 0) || hasChildrenHint || looksVirtual || isSystemLike || !provenEmpty
+            let shouldFallback = (previousSize > 0) || hasChildrenHint || looksVirtual || isSystemLike || !provenEmpty
 
             if shouldFallback {
                 let fallback = await fallbackDirectoryScanAsync(url: url)
                 guard !Task.isCancelled else { return }
                 if fallback == DirectorySizeService.unavailableSize {
                     file.cachedDirectorySize = DirectorySizeService.unavailableSize
-                    file.sizeIsExact = false
+                    file.setDirectorySizeExact(false)
                     file.securityState = .normal
                     log.info("[FileRow] Phase 2 fallback reached its scan budget for '\(file.nameStr)'")
                 } else if fallback > 0 {
                     file.cachedDirectorySize = fallback
-                    file.sizeIsExact = true
+                    file.setDirectorySizeExact(true)
                     file.securityState = .normal
                     log.info("[FileRow] Phase 2 recovered via fallback: '\(file.nameStr)' size=\(fallback)")
                 } else if await DirectorySizeTarget.isUnreadable(url) {
                     file.cachedDirectorySize = nil
-                    file.sizeIsExact = false
+                    file.setDirectorySizeExact(false)
                     file.securityState = .restricted
                     log.warning(
                         "[FileRow] Phase 2 fallback failed for '\(file.nameStr)' and root path is unreadable → marking as restricted (🔒)"
                     )
                 } else if file.isSymbolicDirectory || isLikelyVirtualDirectory(url) {
                     file.cachedDirectorySize = DirectorySizeService.unavailableSize
-                    file.sizeIsExact = false
+                    file.setDirectorySizeExact(false)
                     file.securityState = .normal
                     log.info(
                         "[FileRow] Phase 2 could not determine size for cloud/symlink directory '\(file.nameStr)' — caching size as unavailable"
                     )
                 } else {
                     file.cachedDirectorySize = 0
-                    file.sizeIsExact = true
+                    file.setDirectorySizeExact(true)
                     file.securityState = .normal
                     log.info("[FileRow] Phase 2 confirmed zero size for '\(file.nameStr)' after fallback")
                 }
@@ -200,7 +185,7 @@ extension FileRow {
             }
         }
         file.cachedDirectorySize = finalSize
-        file.sizeIsExact = true
+        file.setDirectorySizeExact(true)
         file.securityState = .normal
         log.info("[FileRow] Phase 2 complete: '\(file.nameStr)' size=\(finalSize)")
     }

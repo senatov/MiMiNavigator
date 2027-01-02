@@ -87,6 +87,9 @@ final class PanelMetadataFormatterTests: XCTestCase {
         let shallow = PanelMetadataFormatter.size(for: file, format: "binary")
         XCTAssertTrue(shallow.hasPrefix("~"), "Shallow estimate must be visibly approximate: \(shallow)")
         file.cachedDirectorySize = 4_000_000_000
+        let stale = PanelMetadataFormatter.size(for: file, format: "binary")
+        XCTAssertTrue(stale.hasPrefix("~"), "Stale recursive size must remain visibly approximate: \(stale)")
+        file.sizeIsExact = true
         let exact = PanelMetadataFormatter.size(for: file, format: "binary")
         XCTAssertFalse(exact.hasPrefix("~"), "Exact size must not carry the estimate marker: \(exact)")
     }
@@ -152,33 +155,36 @@ final class MountedVolumeSizePolicyTests: XCTestCase {
 // MARK: - Directory Size Cache Tests
 @MainActor
 final class DirectorySizeCacheTests: XCTestCase {
-    // MARK: - Legacy Persistent Entry
-    func testLegacyPersistentEntryIsNotTrustedAsExactSize() async throws {
+    // MARK: - Persistent Validation
+    func testFullScanPersistsButHydratesAsStaleUntilValidated() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("DirectorySizeCacheTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let parent = root.appendingPathComponent("parent", isDirectory: true)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let url = root.resolvingSymlinksInPath()
-        let modified = Date(timeIntervalSince1970: 1_798_859_480)
-        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        let mtime = try XCTUnwrap(attributes[.modificationDate] as? Date)
-        let payload = try JSONSerialization.data(withJSONObject: [
-            "size": 3_250_862_014,
-            "mtime": mtime.timeIntervalSince1970,
-        ])
-        let store = try XCTUnwrap(ApplicationPersistentCache.shared)
-        let namespace = "directory-size-v2"
-        try await store.set(namespace: namespace, key: url.path, payload: payload)
-        defer {
-            Task { try? await store.remove(namespace: namespace, key: url.path) }
-        }
-        let cached = await DirectorySizeService.shared.cachedSizeIfAvailable(for: url)
-        XCTAssertNil(cached)
+        try Data(repeating: 1, count: 5).write(to: parent.appendingPathComponent("small.bin"))
+        let service = DirectorySizeService.shared
+        await service.releaseMemoryCache()
+        await service.removePersistentCache(affectedBy: [parent])
+        let initial = await service.requestSizeResult(for: parent)
+        XCTAssertEqual(initial.size, 5)
+        await service.releaseMemoryCache()
+        let copyCached = await service.cachedSizeIfAvailable(for: parent)
+        XCTAssertNil(copyCached)
+        let hydrated = CustomFile(path: parent.path)
+        _ = await service.hydrateCachedSizes(for: [hydrated])
+        XCTAssertTrue(hydrated.cachedDirectorySize == 5 && !hydrated.sizeIsExact)
+        XCTAssertTrue(PanelMetadataFormatter.size(for: hydrated, format: "binary").hasPrefix("~"))
+        let known = KnownItemInfo(file: hydrated)
+        XCTAssertTrue(known.directorySize == 5 && !known.directorySizeIsExact)
+        _ = await service.requestSizeResult(for: parent)
+        let exactCopyCache = await service.cachedSizeIfAvailable(for: parent)
+        XCTAssertEqual(exactCopyCache, 5)
+        await service.removePersistentCache(affectedBy: [parent])
     }
 
-    // MARK: - Deep Change With Unchanged Root Metadata
-    func testDeepChangeInvalidatesVisibleRowAndCachedSize() async throws {
+    // MARK: - Deep Change Throttling
+    func testDeepChangeKeepsVisibleSizeAndThrottlesRefresh() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("DirectorySizeCacheTests-\(UUID().uuidString)", isDirectory: true)
         let parent = root.appendingPathComponent("parent", isDirectory: true)
@@ -186,144 +192,146 @@ final class DirectorySizeCacheTests: XCTestCase {
         try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         try Data(repeating: 1, count: 5).write(to: child.appendingPathComponent("small.bin"))
-        let initialAttributes = try FileManager.default.attributesOfItem(atPath: parent.path)
-        let initialModification = try XCTUnwrap(initialAttributes[.modificationDate] as? Date)
-        let initial = await DirectorySizeService.shared.requestSizeResult(for: parent)
+        let service = DirectorySizeService.shared
+        await service.releaseMemoryCache()
+        await service.removePersistentCache(affectedBy: [parent])
+        let initial = await service.requestSizeResult(for: parent)
         XCTAssertEqual(initial.size, 5)
         let appState = AppState()
         let scanner = try XCTUnwrap(appState.scanner)
         let row = CustomFile(path: parent.path)
         row.cachedChildCount = 1
         row.cachedDirectorySize = 5
-        row.cachedShallowSize = 5
         row.sizeIsExact = true
-        let initialRevision = appState.directorySizeRevisions.value(for: parent.path)
+        appState.displayedRightFiles = [row]
+        let initialRevision = appState.directorySizeRevisions.value(for: parent.path), initialSizeVersion = row.sizeVersion
+        let attributes = try FileManager.default.attributesOfItem(atPath: parent.path)
+        let modification = try XCTUnwrap(attributes[.modificationDate] as? Date)
         try Data(repeating: 2, count: 10).write(to: child.appendingPathComponent("deep.bin"))
-        try FileManager.default.setAttributes(
-            [.modificationDate: initialModification],
-            ofItemAtPath: parent.path
-        )
+        try FileManager.default.setAttributes([.modificationDate: modification], ofItemAtPath: parent.path)
         let patch = FSEventsDirectoryWatcher.DirectoryPatch(
             childCountUpdates: [Self.alternateFirmlinkPath(parent.path): 1],
-            addedOrModified: [],
-            removedPaths: [],
-            watchedPath: Self.alternateFirmlinkPath(root.path),
-            needsFullRescan: false
+            addedOrModified: [], removedPaths: [],
+            watchedPath: Self.alternateFirmlinkPath(root.path), needsFullRescan: false
         )
         await scanner.invalidateDirectorySizes(for: patch)
         await scanner.applyChildCountUpdates(patch.childCountUpdates, to: [row])
-        XCTAssertEqual(row.cachedChildCount, 1)
-        XCTAssertNil(row.cachedDirectorySize)
-        XCTAssertNil(row.cachedShallowSize)
+        XCTAssertEqual(row.cachedDirectorySize, 5)
         XCTAssertFalse(row.sizeIsExact)
-        XCTAssertFalse(row.sizeCalculationStarted)
-        XCTAssertEqual(
-            appState.directorySizeRevisions.value(for: parent.path),
-            initialRevision + 1
-        )
-        let resized = await DirectorySizeService.shared.requestSizeResult(for: parent)
+        XCTAssertEqual(row.sizeVersion, initialSizeVersion + 1)
+        XCTAssertEqual(appState.directorySizeRevisions.value(for: parent.path), initialRevision)
+        let throttled = await service.requestSizeResult(for: parent)
+        XCTAssertEqual(throttled.status, "stale")
+        XCTAssertEqual(throttled.size, 5)
+        await scanner.invalidatePanelDirectorySizes(at: root.path, throttle: false)
+        XCTAssertEqual(appState.directorySizeRevisions.value(for: parent.path), initialRevision + 1)
+        let resized = await service.requestSizeResult(for: parent)
+        XCTAssertEqual(resized.status, "exact")
         XCTAssertEqual(resized.size, 15)
-        await DirectorySizeService.shared.invalidateCache(affectedBy: [parent])
+        appState.displayedRightFiles = []
+        await scanner.stopBatchFlushTimer()
+        await service.removePersistentCache(affectedBy: [root, parent])
     }
 
-    // MARK: - Active Batch Flush
-    func testBatchFlushInvalidatesMemoryCache() async throws {
+    // MARK: - Batch Load Stability
+    func testBatchLoadKeepsVisibleSizeAndUsesStaleResult() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("DirectorySizeCacheTests-\(UUID().uuidString)", isDirectory: true)
         let parent = root.appendingPathComponent("parent", isDirectory: true)
-        let child = parent.appendingPathComponent("child", isDirectory: true)
-        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        try Data(repeating: 1, count: 5).write(to: child.appendingPathComponent("small.bin"))
+        try Data(repeating: 1, count: 5).write(to: parent.appendingPathComponent("small.bin"))
+        let service = DirectorySizeService.shared
+        await service.releaseMemoryCache()
+        await service.removePersistentCache(affectedBy: [parent])
+        _ = await service.requestSizeResult(for: parent)
         let appState = AppState()
         let scanner = try XCTUnwrap(appState.scanner)
         await scanner.beginBatchMutation()
-        let initial = await DirectorySizeService.shared.requestSizeResult(for: parent)
-        XCTAssertEqual(initial.size, 5)
         let row = CustomFile(path: parent.path)
         row.cachedChildCount = 1
         row.cachedDirectorySize = 5
         row.sizeIsExact = true
         appState.displayedRightFiles = [row]
         let initialRevision = appState.directorySizeRevisions.value(for: parent.path)
-        let initialAttributes = try FileManager.default.attributesOfItem(atPath: parent.path)
-        let initialModification = try XCTUnwrap(initialAttributes[.modificationDate] as? Date)
-        try Data(repeating: 2, count: 10).write(to: child.appendingPathComponent("deep.bin"))
-        try FileManager.default.setAttributes(
-            [.modificationDate: initialModification],
-            ofItemAtPath: parent.path
-        )
         let patch = FSEventsDirectoryWatcher.DirectoryPatch(
-            childCountUpdates: [parent.path: 1],
-            addedOrModified: [],
-            removedPaths: [],
-            watchedPath: root.path,
-            needsFullRescan: false
+            childCountUpdates: [parent.path: 1], addedOrModified: [], removedPaths: [],
+            watchedPath: root.path, needsFullRescan: false
         )
         await scanner.invalidateDirectorySizes(for: patch)
         await scanner.applyChildCountUpdates(patch.childCountUpdates, to: [row])
-        let resized = await DirectorySizeService.shared.requestSizeResult(for: parent)
-        let revised = appState.directorySizeRevisions.value(for: parent.path)
+        let result = await service.requestSizeResult(for: parent)
+        XCTAssertEqual(result.status, "stale")
+        XCTAssertEqual(row.cachedDirectorySize, 5)
+        XCTAssertFalse(row.sizeIsExact)
+        XCTAssertEqual(appState.directorySizeRevisions.value(for: parent.path), initialRevision)
+        appState.displayedRightFiles = []
         await scanner.stopBatchFlushTimer()
-        XCTAssertEqual(resized.size, 15)
-        XCTAssertEqual(revised, initialRevision + 1)
-        XCTAssertNil(row.cachedDirectorySize)
-        await DirectorySizeService.shared.invalidateCache(affectedBy: [parent])
+        await service.removePersistentCache(affectedBy: [parent])
+        await service.invalidateCache(affectedBy: [parent])
+        let uncached = await service.requestSizeResult(for: parent)
+        XCTAssertEqual(uncached.status, "throttled")
+        await service.removePersistentCache(affectedBy: [root, parent])
     }
 
-    // MARK: - Full Refresh Reuse
-    func testFullRefreshDoesNotTransferInvalidatedSize() async throws {
+    // MARK: - Full Refresh Hydration
+    func testRefreshHydratesStableValueAsStale() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("DirectorySizeCacheTests-\(UUID().uuidString)", isDirectory: true)
         let parent = root.appendingPathComponent("parent", isDirectory: true)
-        let child = parent.appendingPathComponent("child", isDirectory: true)
-        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        try Data(repeating: 1, count: 5).write(to: child.appendingPathComponent("small.bin"))
+        try Data(repeating: 1, count: 5).write(to: parent.appendingPathComponent("small.bin"))
+        let service = DirectorySizeService.shared
+        await service.releaseMemoryCache()
+        await service.removePersistentCache(affectedBy: [parent])
+        _ = await service.requestSizeResult(for: parent)
         let appState = AppState()
         let scanner = try XCTUnwrap(appState.scanner)
         let stale = CustomFile(path: parent.path)
-        stale.cachedChildCount = 1
         stale.cachedDirectorySize = 5
-        stale.cachedShallowSize = 5
         stale.sizeIsExact = true
         appState.displayedRightFiles = [stale]
         await scanner.invalidatePanelDirectorySizes(at: root.path)
-        XCTAssertNil(stale.cachedDirectorySize)
+        XCTAssertEqual(stale.cachedDirectorySize, 5)
+        XCTAssertFalse(stale.sizeIsExact)
         let fresh = CustomFile(path: parent.path)
-        fresh.cachedChildCount = 1
-        scanner.publishDisplayedFiles([fresh], for: .right)
-        XCTAssertNil(fresh.cachedDirectorySize)
+        _ = await service.hydrateCachedSizes(for: [fresh])
+        XCTAssertEqual(fresh.cachedDirectorySize, 5)
         XCTAssertFalse(fresh.sizeIsExact)
-        await DirectorySizeService.shared.invalidateCache(affectedBy: [parent])
+        appState.displayedRightFiles = []
+        appState.directorySizeRevisions.bump(for: [parent.path])
+        await service.removePersistentCache(affectedBy: [root, parent])
     }
 
     // MARK: - Arbitrary Symlink Spelling
     func testArbitrarySymlinkEventPathMapsToPanelSpelling() {
-        let mapped = DirectorySizeRevisionStore.originalPath(
-            for: "/real/volume/parent/child",
-            watchedPath: "/Volumes/Alias",
-            streamPath: "/real/volume"
-        )
+        let mapped = DirectorySizeRevisionStore.originalPath(for: "/real/volume/parent/child", watchedPath: "/Volumes/Alias", streamPath: "/real/volume")
         XCTAssertEqual(mapped, "/Volumes/Alias/parent/child")
-        let unrelated = DirectorySizeRevisionStore.originalPath(
-            for: "/elsewhere/file",
-            watchedPath: "/Volumes/Alias",
-            streamPath: "/real/volume"
-        )
+        let unrelated = DirectorySizeRevisionStore.originalPath(for: "/elsewhere/file", watchedPath: "/Volumes/Alias", streamPath: "/real/volume")
         XCTAssertEqual(unrelated, "/elsewhere/file")
     }
 
-    // MARK: - Calculation Token Isolation
-    func testStaleCalculationTokenCannotClearNewIndicator() {
+    // MARK: - Delayed Revision Coalescing
+    func testDelayedRevisionCoalescesAndImmediateBumpCancelsPending() async {
         let store = DirectorySizeRevisionStore()
-        let file = CustomFile(path: "/tmp/example")
-        let first = store.beginCalculation(for: file)
-        let second = store.beginCalculation(for: file)
-        XCTAssertFalse(store.endCalculation(for: file, token: first))
-        XCTAssertTrue(store.isCalculating(for: file))
-        XCTAssertTrue(store.endCalculation(for: file, token: second))
-        XCTAssertFalse(store.isCalculating(for: file))
+        let path = "/tmp/\(UUID().uuidString)"
+        let expectation = expectation(description: "delayed revision")
+        store.scheduleBump(for: [path], after: 0.01)
+        store.scheduleBump(for: [path], after: 0.2)
+        Task { @MainActor in
+            let deadline = Date().addingTimeInterval(1)
+            while store.value(for: path) == 0 && Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertEqual(store.value(for: path), 1)
+            expectation.fulfill()
+        }
+        await fulfillment(of: [expectation], timeout: 2)
+        store.scheduleBump(for: [path], after: 0.05)
+        store.bump(for: [path])
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(store.value(for: path), 2)
     }
 
     private nonisolated static func alternateFirmlinkPath(_ path: String) -> String {
@@ -353,6 +361,7 @@ final class ProgressDiscoveryTests: XCTestCase {
         XCTAssertTrue(status.contains("12 files discovered"))
         XCTAssertTrue(status.contains("1 copied"))
         XCTAssertFalse(status.contains("%"))
+        XCTAssertFalse(status.contains("ETA"))
         progress.usesProgressPanel = true
         progress.updateProgressDisplay(eta: nil)
         XCTAssertEqual(progress.displayedFraction, 0)
@@ -370,15 +379,21 @@ final class ProgressDiscoveryTests: XCTestCase {
         XCTAssertGreaterThan(progress.displayedFraction, 0)
     }
 
-    // MARK: - Indeterminate Detail
-    func testIndeterminatePanelPreservesDetailAndCompactHeight() {
+    // MARK: - Completed Summary
+    func testCompletedPanelShowsSummaryAndBlocksLateUpdates() {
+        let progress = FileOpProgress(totalFiles: 2, totalBytes: 0, type: .copy, destination: nil)
+        progress.processedFiles = 2
+        progress.skippedFiles = 3
+        progress.complete()
+        let summary = progress.panelCompletionSummary
+        XCTAssertTrue(summary.contains("2 copied · 3 skipped") && summary.contains("elapsed"))
         let panel = ProgressPanel()
-        let bar = GradientProgressBar(frame: NSRect(x: 0, y: 0, width: 80, height: 12), compact: true)
-        panel.progressIndicator = bar
-        panel.updateProgress(nil, detail: "Discovering total…")
-        XCTAssertEqual(bar.detailText, "Discovering total…")
-        XCTAssertTrue(bar.isIndeterminate)
-        XCTAssertEqual(bar.intrinsicContentSize.height, 12)
-        bar.layoutSubtreeIfNeeded()
+        let title = NSTextField(), status = NSTextField()
+        panel.titleLabel = title
+        panel.statusLabel = status
+        panel.finish(success: true, message: summary, autoClose: false, title: progress.operationType.completedTitle)
+        XCTAssertEqual(title.stringValue, "Copy completed")
+        panel.updateStatus("Copying…")
+        XCTAssertEqual(status.stringValue, summary)
     }
 }

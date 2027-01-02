@@ -11,18 +11,24 @@ import Foundation
 // MARK: - Directory Size Scan Result
 enum DirectorySizeScanResult: Sendable {
     case exact(Int64)
+    case stale(Int64)
+    case throttled
     case unavailable
     case budgetExceeded
     case cancelled
 
     var size: Int64 {
-        if case let .exact(size) = self { return size }
-        return DirectorySizeService.unavailableSize
+        switch self {
+        case let .exact(size), let .stale(size): return size
+        default: return DirectorySizeService.unavailableSize
+        }
     }
 
     var status: String {
         switch self {
         case .exact: "exact"
+        case .stale: "stale"
+        case .throttled: "throttled"
         case .unavailable: "unavailable"
         case .budgetExceeded: "budget"
         case .cancelled: "cancelled"

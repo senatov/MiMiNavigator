@@ -15,6 +15,8 @@ extension KnownItemInfo {
             if file.sizeIsExact, let exact = file.cachedDirectorySize, exact >= 0 {
                 directorySize = exact
                 directorySizeIsExact = true
+            } else if let cached = file.cachedDirectorySize, cached >= 0 {
+                directorySize = cached
             } else if let shallow = file.cachedShallowSize, shallow >= 0 {
                 directorySize = shallow
             }

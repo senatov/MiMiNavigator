@@ -5,7 +5,7 @@
 import AppKit
 import Foundation
 
-/// Asynchronous, bounded directory sizing with a session memory cache.
+/// Asynchronous, bounded directory sizing with memory and persistent caches.
 actor DirectorySizeService {
     // MARK: - Singleton
     static let shared = DirectorySizeService()
@@ -14,6 +14,7 @@ actor DirectorySizeService {
     /// Special value meaning: size could not be determined (permission/sandbox/virtual FS/unreadable).
     /// IMPORTANT: Do not format/display this as a real size.
     static let unavailableSize: Int64 = -1
+    static let refreshThrottleInterval: TimeInterval = 5 * 60
 
     // MARK: - Concurrency
     /// Limit simultaneous directory scans
@@ -24,24 +25,31 @@ actor DirectorySizeService {
         qos: .utility,
         attributes: .concurrent)
     // MARK: - Cache
-    /// Session-only cache: a root mtime cannot validate recursive sizes after a restart.
+    /// Memory entries can remain visible as stale while a refresh is throttled.
     var memoryCache: [String: CacheEntry] = [:]
+    /// Only full scans completed in this session make an entry exact.
+    var validatedPaths: Set<String> = []
+    var lastRefreshAttempt: [String: TimeInterval] = [:]
     /// Paths unavailable until their filesystem context is invalidated.
     var permanentlyUnavailable: Set<String> = []
     var budgetExceededPaths: Set<String> = []
+    let persistentCache = ApplicationPersistentCache.shared
+    let cacheNamespace = "directory-size-v3"
+    let persistentLifetime: TimeInterval = 7 * 24 * 60 * 60
 
     /// Tracks directory size calculations currently in progress
     /// Prevents the same directory from being scanned multiple times simultaneously.
     var inFlightTasks: [String: Task<DirectorySizeScanResult, Never>] = [:]
     var inFlightCancellation: [String: DirectorySizeCancellationState] = [:]
 
-    private let cacheEntryLimit = 64
+    let cacheEntryLimit = 64
     private let cacheMaxIdleAge: TimeInterval = 30 * 60
 
     // MARK: - Cache Entry
     struct CacheEntry {
         let size: Int64
         let mtime: TimeInterval
+        let calculatedAt: TimeInterval
         var lastAccess: TimeInterval?
     }
 
@@ -68,12 +76,17 @@ actor DirectorySizeService {
     }
 
     /// Actor-isolated mutation — safe to call from Task
-    private func purgeVolumesCache() {
+    private func purgeVolumesCache() async {
         let deadPaths = permanentlyUnavailable.filter { $0.hasPrefix("/Volumes/") }
         let deadCache = memoryCache.keys.filter { $0.hasPrefix("/Volumes/") }
+        let deadValidated = validatedPaths.filter { $0.hasPrefix("/Volumes/") }
+        let deadAttempts = lastRefreshAttempt.keys.filter { $0.hasPrefix("/Volumes/") }
         permanentlyUnavailable.subtract(deadPaths)
         budgetExceededPaths.subtract(deadPaths)
+        validatedPaths.subtract(deadValidated)
         deadCache.forEach { memoryCache.removeValue(forKey: $0) }
+        deadAttempts.forEach { lastRefreshAttempt.removeValue(forKey: $0) }
+        await purgePersistentVolumesCache()
         if !deadPaths.isEmpty || !deadCache.isEmpty {
             log.info("\(#function) vol mounted — purged \(deadPaths.count) unavail + \(deadCache.count) cache entries")
         }
@@ -87,9 +100,9 @@ actor DirectorySizeService {
     }
 
     // MARK: - Cached Size Without Scanning
-    /// Returns an existing entry with matching root mtime; never starts a tree walk.
+    /// Returns only a full-scan value validated in this session; never starts a tree walk.
     func cachedSizeIfAvailable(for url: URL) async -> Int64? {
-        await cachedSize(for: url)
+        await validatedMemorySize(for: url)
     }
 
     // MARK: - Request With Outcome
@@ -107,12 +120,13 @@ actor DirectorySizeService {
         if permanentlyUnavailable.contains(key) {
             return budgetExceededPaths.contains(key) ? .budgetExceeded : .unavailable
         }
-        if let cached = await cachedSize(for: resolvedURL) {
-            return .exact(cached)
-        }
         if let existingTask = inFlightTask(for: key) {
             return await existingTask.value
         }
+        if let cachedResult = await cachedRequestResult(for: resolvedURL) {
+            return cachedResult
+        }
+        lastRefreshAttempt[key] = Date().timeIntervalSince1970
         let cancellation = DirectorySizeCancellationState()
         let task = makeSizeTask(for: resolvedURL, cancellation: cancellation)
         inFlightCancellation[key] = cancellation
@@ -128,7 +142,7 @@ actor DirectorySizeService {
                 permanentlyUnavailable.insert(key)
                 if result.isBudgetExceeded { budgetExceededPaths.insert(key) }
                 log.info("[DirectorySizeService] automatic result status=\(result.status) path='\(key)'; suppressing repeat scan until invalidation")
-            case .exact, .cancelled:
+            case .exact, .stale, .throttled, .cancelled:
                 break
             }
         }
@@ -201,7 +215,8 @@ actor DirectorySizeService {
     func pruneCache(keeping roots: [URL]) async {
         let now = Date().timeIntervalSince1970
         let normalizedRoots = roots.map { resolveURLForSizing($0).path }
-        let before = memoryCache.count
+        let beforeKeys = Set(memoryCache.keys)
+        let before = beforeKeys.count
         memoryCache = memoryCache.filter { path, entry in
             let isRetained = normalizedRoots.contains { path == $0 || path.hasPrefix($0 + "/") }
             let access = entry.lastAccess ?? entry.mtime
@@ -222,6 +237,10 @@ actor DirectorySizeService {
             }
         )
         budgetExceededPaths.formIntersection(permanentlyUnavailable)
+        let removedKeys = beforeKeys.subtracting(memoryCache.keys)
+        validatedPaths.subtract(removedKeys)
+        removedKeys.forEach { lastRefreshAttempt.removeValue(forKey: $0) }
+        await prunePersistentCache(keeping: normalizedRoots)
         let removed = before - memoryCache.count
         if removed > 0 {
             log.info(
@@ -235,8 +254,10 @@ actor DirectorySizeService {
     func releaseMemoryCache() {
         let released = memoryCache.count
         memoryCache.removeAll(keepingCapacity: false)
+        validatedPaths.removeAll()
+        lastRefreshAttempt.removeAll()
         if released > 0 {
-            log.info("[DirectorySizeService] released \(released) in-memory entries")
+            log.info("[DirectorySizeService] released \(released) in-memory entries; persistent SQLite cache retained")
         }
     }
 
@@ -261,48 +282,6 @@ actor DirectorySizeService {
                 continuation.resume(returning: result)
             }
         }
-    }
-
-    // MARK: - Cache Lookup
-    private func cachedSize(for url: URL) async -> Int64? {
-        let resolvedURL = resolveURLForSizing(url)
-        let path = resolvedURL.path
-        guard let mtime = fileModificationTime(forResolvedPath: path, urlForScope: resolvedURL) else {
-            return nil
-        }
-        guard var entry = memoryCache[path],
-            entry.size != Self.unavailableSize,
-            entry.mtime == mtime
-        else {
-            memoryCache[path] = nil
-            return nil
-        }
-        entry.lastAccess = Date().timeIntervalSince1970
-        memoryCache[path] = entry
-        return entry.size
-    }
-
-    // MARK: - Cache Store
-    private func storeCache(size: Int64, for url: URL, cancellation: DirectorySizeCancellationState) async {
-        // Do not cache unavailable or invalidated results.
-        guard size != Self.unavailableSize, !cancellation.isCancelled else { return }
-        let resolvedURL = resolveURLForSizing(url)
-        let path = resolvedURL.path
-        guard let mtime = fileModificationTime(forResolvedPath: path, urlForScope: resolvedURL) else {
-            return
-        }
-        let entry = CacheEntry(size: size, mtime: mtime, lastAccess: Date().timeIntervalSince1970)
-        memoryCache[path] = entry
-        trimMemoryCacheIfNeeded()
-    }
-
-    private func trimMemoryCacheIfNeeded() {
-        guard memoryCache.count > cacheEntryLimit else { return }
-        let overflow = memoryCache.count - cacheEntryLimit
-        let oldestKeys = memoryCache.sorted {
-            ($0.value.lastAccess ?? $0.value.mtime) < ($1.value.lastAccess ?? $1.value.mtime)
-        }.prefix(overflow).map(\.key)
-        for key in oldestKeys { memoryCache[key] = nil }
     }
 
     // MARK: - Shallow Size (first level only, ~1ms)

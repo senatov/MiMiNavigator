@@ -20,7 +20,7 @@ extension FileRow {
         let targetURL = await DirectorySizeTarget.resolve(url, name: file.nameStr)
         guard let metadata = await AppManagedMountMetadataProbe.partialMetadata(for: targetURL) else {
             log.debug("[FileRow] app-managed network mount metadata skipped for '\(file.nameStr)' path='\(targetURL.path)'")
-            file.sizeIsExact = false
+            file.setDirectorySizeExact(false)
             return
         }
         guard !Task.isCancelled else { return }
@@ -31,6 +31,6 @@ extension FileRow {
             file.cachedShallowSize = partialSize
             file.cachedDirectorySize = nil
         }
-        file.sizeIsExact = false
+        file.setDirectorySizeExact(false)
     }
 }

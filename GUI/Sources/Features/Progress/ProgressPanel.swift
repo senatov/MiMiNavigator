@@ -243,6 +243,7 @@ final class ProgressPanel: NSObject {
     /// Accepts multi-line text; the status label renders up to 3 lines for
     /// large operations and stays single-line for small ones.
     func updateStatus(_ text: String) {
+        guard !isFinished else { return }
         statusLabel?.stringValue = text
     }
 
@@ -308,7 +309,8 @@ final class ProgressPanel: NSObject {
         updateStatus(text)
     }
     // MARK: - Finish (Cancel → OK)
-    func finish(success: Bool, message: String? = nil, autoClose: Bool = true) {
+    func finish(success: Bool, message: String? = nil, autoClose: Bool = true, title: String? = nil) {
+        if let title { titleLabel?.stringValue = title }
         if let msg = message {
             let lines = msg.components(separatedBy: .newlines)
             statusLabel?.stringValue = lines.first ?? ""

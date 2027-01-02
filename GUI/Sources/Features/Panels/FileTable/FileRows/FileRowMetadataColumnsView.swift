@@ -7,7 +7,6 @@ import SwiftUI
 
 struct FileRowMetadataColumnsView: View {
     @State private var preferences = UserPreferences.shared
-    @Environment(AppState.self) private var appState
     let file: CustomFile
     let layout: ColumnLayoutModel
     let isParentEntry: Bool
@@ -16,12 +15,10 @@ struct FileRowMetadataColumnsView: View {
 
     var body: some View {
         let formatIdentity = "\(preferences.snapshot.sizeFormat ?? "system")-\(preferences.snapshot.dateFormat)-\(showSizeInKB)"
-        let sizeState = appState.directorySizeRevisions.isCalculating(for: file) ? "-calculating" : ""
         ForEach(layout.fixedColumns) { spec in
-            let calculationIdentity = spec.id == .size ? sizeState : ""
             dividerSpacer
             metadataCell(for: spec)
-                .id("\(spec.id)-\(formatIdentity)\(calculationIdentity)")
+                .id("\(spec.id)-\(formatIdentity)")
         }
     }
 
@@ -39,13 +36,7 @@ struct FileRowMetadataColumnsView: View {
 
     @ViewBuilder
     private func metadataCell(for spec: ColumnSpec) -> some View {
-        if spec.id == .size, appState.directorySizeRevisions.isCalculating(for: file) {
-            GradientProgressView(.indeterminate(detail: L10n.Progress.calculatingSize), compact: true)
-                .frame(width: max(0, spec.width - 8), height: 12)
-                .padding(.horizontal, 4)
-                .frame(width: spec.width, height: FilePanelStyle.rowHeight)
-                .clipped()
-        } else if spec.id.hasCustomView {
+        if spec.id.hasCustomView {
             // Kind & Permissions use SwiftUI views with icons — can't render in Canvas.
             // Standard truncation + clipped is acceptable for these short values.
             HStack(spacing: 0) {

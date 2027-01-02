@@ -89,7 +89,7 @@ actor DualDirectoryScanner {
         // panels show the final state without per-file rescan thrash.
         guard batchMutationDepth == 0 else { return }
         stopBatchFlushTimer()
-        await invalidateCurrentPanelDirectorySizes()
+        await invalidateCurrentPanelDirectorySizes(throttle: false)
         await refreshFiles(currSide: .left, force: true)
         await refreshFiles(currSide: .right, force: true)
     }

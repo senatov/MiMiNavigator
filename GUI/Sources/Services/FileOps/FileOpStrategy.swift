@@ -21,6 +21,14 @@ enum FileOpType: String, Sendable {
         }
     }
 
+    var completedTitle: String {
+        switch self {
+        case .copy: return L10n.BatchOperation.copyCompleted
+        case .move: return L10n.BatchOperation.moveCompleted
+        case .delete: return L10n.BatchOperation.deleteCompleted
+        }
+    }
+
     var pastTense: String {
         switch self {
         case .copy: return L10n.BatchOperation.copied

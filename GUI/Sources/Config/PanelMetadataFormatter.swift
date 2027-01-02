@@ -46,8 +46,9 @@ enum PanelMetadataFormatter {
     // MARK: - Format Panel File Size
     static func size(for file: CustomFile, format: String?, alwaysKB: Bool = false) -> String {
         let formatted = size(file.displaySize, format: format, alwaysKB: alwaysKB)
-        guard file.isDirectory, file.cachedDirectorySize == nil,
-              file.cachedShallowSize != nil, file.displaySize >= 0
+        guard file.isDirectory, !file.sizeIsExact,
+              (file.cachedDirectorySize != nil || file.cachedShallowSize != nil),
+              file.displaySize >= 0
         else { return formatted }
         return "~\(formatted)"
     }
