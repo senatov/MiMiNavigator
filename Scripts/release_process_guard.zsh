@@ -29,17 +29,6 @@ terminate_active_child() {
     ACTIVE_CHILD_PID=""
 }
 
-restore_version_stamp() {
-    if [[ -z "${STAMP_BACKUP_DIR}" ]] || [[ ! -d "${STAMP_BACKUP_DIR}" ]]; then
-        return
-    fi
-    cp "${STAMP_BACKUP_DIR}/curr_version.asc" "${PROJECT_DIR}/GUI/Resources/curr_version.asc"
-    cp "${STAMP_BACKUP_DIR}/release_date.asc" "${PROJECT_DIR}/GUI/Resources/release_date.asc"
-    cp "${STAMP_BACKUP_DIR}/project.pbxproj" "${PROJECT_DIR}/MiMiNavigator.xcodeproj/project.pbxproj"
-    rm -rf "${STAMP_BACKUP_DIR}"
-    STAMP_BACKUP_DIR=""
-}
-
 repair_corrupt_package_checkout() {
     local package_name
     local quarantine_dir

@@ -59,7 +59,6 @@ NOTES_FILE="${PROJECT_DIR}/RELEASE_NOTES.md"
 TEMP_DMG_DEVICE=""
 DMG_IMAGE_BACKEND=""
 ACTIVE_CHILD_PID=""
-STAMP_BACKUP_DIR=""
 RELEASE_SUCCEEDED=false
 PACKAGE_IDLE_TIMEOUT=300
 PACKAGE_MAX_ATTEMPTS=2
@@ -70,6 +69,11 @@ cleanup_dmg_mount() {
         TEMP_DMG_DEVICE=""
     fi
 }
+
+source "${PROJECT_DIR}/Scripts/release_inputs.zsh"
+trap restore_version_stamp EXIT
+preserve_release_inputs
+use_committed_release_inputs HEAD
 
 source "${PROJECT_DIR}/Scripts/dmg_image_commands.zsh"
 source "${PROJECT_DIR}/Scripts/release_process_guard.zsh"
@@ -82,26 +86,10 @@ export GH_REPO=senatov/MiMiNavigator
 source "${PROJECT_DIR}/Scripts/release_preflight.zsh"
 source "${PROJECT_DIR}/Scripts/release_kits.zsh"
 prepare_release_kits
+use_committed_release_inputs "${HEAD_SHA}"
 
 # ── Step 1: Version stamp ─────────────────────────────────────────────────────
 echo "[1/10] Updating version stamp..."
-STAMP_BACKUP_DIR="$(mktemp -d /tmp/mimi_release_stamp.XXXXXX)"
-cp "${PROJECT_DIR}/GUI/Resources/curr_version.asc" "${STAMP_BACKUP_DIR}/curr_version.asc"
-cp "${PROJECT_DIR}/GUI/Resources/release_date.asc" "${STAMP_BACKUP_DIR}/release_date.asc"
-cp "${PROJECT_FILE}/project.pbxproj" "${STAMP_BACKUP_DIR}/project.pbxproj"
-
-# Restore version files on any failure before release succeeds
-restore_version_stamp() {
-    if [[ "${RELEASE_SUCCEEDED}" != "true" && -n "${STAMP_BACKUP_DIR}" && -d "${STAMP_BACKUP_DIR}" ]]; then
-        echo "   Restoring version files from backup..."
-        cp "${STAMP_BACKUP_DIR}/curr_version.asc" "${PROJECT_DIR}/GUI/Resources/curr_version.asc" 2>/dev/null || true
-        cp "${STAMP_BACKUP_DIR}/release_date.asc" "${PROJECT_DIR}/GUI/Resources/release_date.asc" 2>/dev/null || true
-        cp "${STAMP_BACKUP_DIR}/project.pbxproj" "${PROJECT_FILE}" 2>/dev/null || true
-        rm -rf "${STAMP_BACKUP_DIR}"
-    fi
-}
-trap restore_version_stamp EXIT
-
 RELEASE_BUILD="$(zsh Scripts/reserve_release_build.zsh "${PROJECT_FILE}/project.pbxproj")"
 echo "   Release ${VERSION} (build ${RELEASE_BUILD})"
 RELEASE_VERSION="${VERSION}" RELEASE_BUILD="${RELEASE_BUILD}" Scripts/refreshVersionFile.zsh
