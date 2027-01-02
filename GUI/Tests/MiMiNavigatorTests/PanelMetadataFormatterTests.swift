@@ -270,7 +270,8 @@ final class DirectorySizeCacheTests: XCTestCase {
         await service.removePersistentCache(affectedBy: [parent])
         await service.invalidateCache(affectedBy: [parent])
         let uncached = await service.requestSizeResult(for: parent)
-        XCTAssertEqual(uncached.status, "throttled")
+        XCTAssertEqual(uncached.status, "exact", "unknown size must be determined immediately after event invalidation")
+        XCTAssertEqual(uncached.size, 5)
         await service.removePersistentCache(affectedBy: [root, parent])
     }
 

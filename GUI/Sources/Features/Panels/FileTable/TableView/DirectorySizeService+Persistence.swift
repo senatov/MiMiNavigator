@@ -125,6 +125,7 @@ extension DirectorySizeService {
             memoryCache.removeValue(forKey: path)
             validatedPaths.remove(path)
             lastRefreshAttempt.removeValue(forKey: path)
+            eventActivity.removeValue(forKey: path)
             try? await persistentCache?.remove(namespace: cacheNamespace, key: path)
         }
     }

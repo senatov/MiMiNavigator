@@ -15,6 +15,8 @@ actor DirectorySizeService {
     /// IMPORTANT: Do not format/display this as a real size.
     static let unavailableSize: Int64 = -1
     static let refreshThrottleInterval: TimeInterval = 5 * 60
+    /// Re-scan cadence while filesystem events keep arriving for a path.
+    static let activeRefreshInterval: TimeInterval = 15
 
     // MARK: - Concurrency
     /// Limit simultaneous directory scans
@@ -30,6 +32,10 @@ actor DirectorySizeService {
     /// Only full scans completed in this session make an entry exact.
     var validatedPaths: Set<String> = []
     var lastRefreshAttempt: [String: TimeInterval] = [:]
+    /// FSEvent activity per path; selects the refresh cadence.
+    var eventActivity: [String: EventActivity] = [:]
+    /// Running scans invalidated by events; their result is downgraded to approximate.
+    var invalidatedInFlight: Set<String> = []
     /// Paths unavailable until their filesystem context is invalidated.
     var permanentlyUnavailable: Set<String> = []
     var budgetExceededPaths: Set<String> = []
@@ -81,11 +87,13 @@ actor DirectorySizeService {
         let deadCache = memoryCache.keys.filter { $0.hasPrefix("/Volumes/") }
         let deadValidated = validatedPaths.filter { $0.hasPrefix("/Volumes/") }
         let deadAttempts = lastRefreshAttempt.keys.filter { $0.hasPrefix("/Volumes/") }
+        let deadActivity = eventActivity.keys.filter { $0.hasPrefix("/Volumes/") }
         permanentlyUnavailable.subtract(deadPaths)
         budgetExceededPaths.subtract(deadPaths)
         validatedPaths.subtract(deadValidated)
         deadCache.forEach { memoryCache.removeValue(forKey: $0) }
         deadAttempts.forEach { lastRefreshAttempt.removeValue(forKey: $0) }
+        deadActivity.forEach { eventActivity.removeValue(forKey: $0) }
         await purgePersistentVolumesCache()
         if !deadPaths.isEmpty || !deadCache.isEmpty {
             log.info("\(#function) vol mounted — purged \(deadPaths.count) unavail + \(deadCache.count) cache entries")
@@ -142,7 +150,7 @@ actor DirectorySizeService {
                 permanentlyUnavailable.insert(key)
                 if result.isBudgetExceeded { budgetExceededPaths.insert(key) }
                 log.info("[DirectorySizeService] automatic result status=\(result.status) path='\(key)'; suppressing repeat scan until invalidation")
-            case .exact, .stale, .throttled, .cancelled:
+            case .exact, .stale, .approximate, .throttled, .cancelled:
                 break
             }
         }
@@ -168,17 +176,14 @@ actor DirectorySizeService {
 
     private func cacheKey(for url: URL) -> String { url.path }
     private func inFlightTask(for path: String) -> Task<DirectorySizeScanResult, Never>? { inFlightTasks[path] }
-    private func setInFlightTask(_ task: Task<DirectorySizeScanResult, Never>, for path: String) { inFlightTasks[path] = task }
-    private func clearInFlightTask(for path: String) { inFlightTasks[path] = nil }
+    func setInFlightTask(_ task: Task<DirectorySizeScanResult, Never>, for path: String) { inFlightTasks[path] = task }
+    func clearInFlightTask(for path: String) { inFlightTasks[path] = nil }
 
     private func makeSizeTask(for url: URL, cancellation: DirectorySizeCancellationState) -> Task<DirectorySizeScanResult, Never> {
         Task { [weak self] () -> DirectorySizeScanResult in
             guard let self else { return .cancelled }
             let result = await self.computeSizeOnBackgroundQueue(for: url, cancellation: cancellation)
-            if !cancellation.isCancelled, !result.isCancelled {
-                await self.storeCache(size: result.size, for: url, cancellation: cancellation)
-            }
-            return result
+            return await self.finishScan(for: url, result: result, cancellation: cancellation)
         }
     }
 
@@ -193,6 +198,8 @@ actor DirectorySizeService {
         }
         inFlightTasks.removeAll()
         inFlightCancellation.removeAll()
+        invalidatedInFlight.removeAll()
+        eventActivity.removeAll()
         log.info("[DirectorySizeService] shutdown requested")
     }
 
@@ -205,6 +212,7 @@ actor DirectorySizeService {
             inFlightCancellation[key]?.cancel()
             inFlightTasks[key] = nil
             inFlightCancellation[key] = nil
+            invalidatedInFlight.remove(key)
         }
         if !matchingKeys.isEmpty {
             log.info("[DirectorySizeService] cancelled \(matchingKeys.count) request(s) under \(rootPath)")
@@ -236,10 +244,14 @@ actor DirectorySizeService {
                 normalizedRoots.contains { path == $0 || path.hasPrefix($0 + "/") }
             }
         )
+        eventActivity = eventActivity.filter { path, _ in
+            normalizedRoots.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
         budgetExceededPaths.formIntersection(permanentlyUnavailable)
         let removedKeys = beforeKeys.subtracting(memoryCache.keys)
         validatedPaths.subtract(removedKeys)
         removedKeys.forEach { lastRefreshAttempt.removeValue(forKey: $0) }
+        removedKeys.forEach { eventActivity.removeValue(forKey: $0) }
         await prunePersistentCache(keeping: normalizedRoots)
         let removed = before - memoryCache.count
         if removed > 0 {
@@ -256,6 +268,7 @@ actor DirectorySizeService {
         memoryCache.removeAll(keepingCapacity: false)
         validatedPaths.removeAll()
         lastRefreshAttempt.removeAll()
+        eventActivity.removeAll()
         if released > 0 {
             log.info("[DirectorySizeService] released \(released) in-memory entries; persistent SQLite cache retained")
         }
@@ -267,9 +280,11 @@ actor DirectorySizeService {
     ) async -> DirectorySizeScanResult {
         await withCheckedContinuation { (continuation: CheckedContinuation<DirectorySizeScanResult, Never>) in
             queue.async { [semaphore] in
-                let activity = DiagnosticActivity.shared.begin("size:\(url.lastPathComponent)")
                 semaphore.wait()
                 defer { semaphore.signal() }
+                // Register activity only once the scan actually runs; queued
+                // scans must not occupy diagnostic activity slots while waiting.
+                let activity = DiagnosticActivity.shared.begin("size:\(url.lastPathComponent)")
                 guard !Self.cancellation.isCancelled, !cancellation.isCancelled else {
                     DiagnosticActivity.shared.end(activity, outcome: "cancelled")
                     continuation.resume(returning: .cancelled)

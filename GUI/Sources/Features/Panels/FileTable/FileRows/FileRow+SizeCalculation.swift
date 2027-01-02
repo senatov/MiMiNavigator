@@ -91,6 +91,17 @@ extension FileRow {
             appState.directorySizeRevisions.scheduleBump(for: [file.pathStr], after: delay)
             return
         }
+        if case let .approximate(size) = result {
+            // Fresh scan whose tree changed mid-walk: always the newest
+            // information, so adopt it and keep refreshing on the active cadence.
+            file.cachedDirectorySize = size
+            file.cachedShallowSize = nil
+            file.setDirectorySizeExact(false)
+            let delay = await DirectorySizeService.shared.refreshDelay(for: url)
+            appState.directorySizeRevisions.scheduleBump(for: [file.pathStr], after: delay)
+            log.debug("[FileRow] Phase 2 approximate (tree changed mid-scan): '\(file.nameStr)' size=\(size)")
+            return
+        }
         if case let .stale(size) = result {
             if file.cachedDirectorySize == nil {
                 file.cachedDirectorySize = size

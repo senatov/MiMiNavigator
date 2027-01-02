@@ -53,7 +53,9 @@ extension DualDirectoryScanner {
     private func updateRefreshSchedule(for paths: Set<String>, throttle: Bool) async {
         guard !paths.isEmpty else { return }
         if throttle {
-            await appState.directorySizeRevisions.scheduleBump(for: paths)
+            await DirectorySizeService.shared.noteEventActivity(for: paths)
+            let interval = await DirectorySizeService.shared.refreshScheduleInterval(for: paths)
+            await appState.directorySizeRevisions.scheduleBump(for: paths, after: interval)
         } else {
             await appState.directorySizeRevisions.bump(for: paths)
         }

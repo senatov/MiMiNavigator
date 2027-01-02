@@ -12,6 +12,8 @@ import Foundation
 enum DirectorySizeScanResult: Sendable {
     case exact(Int64)
     case stale(Int64)
+    /// Fresh scan whose tree changed while walking — display as approximate.
+    case approximate(Int64)
     case throttled
     case unavailable
     case budgetExceeded
@@ -19,7 +21,7 @@ enum DirectorySizeScanResult: Sendable {
 
     var size: Int64 {
         switch self {
-        case let .exact(size), let .stale(size): return size
+        case let .exact(size), let .stale(size), let .approximate(size): return size
         default: return DirectorySizeService.unavailableSize
         }
     }
@@ -28,6 +30,7 @@ enum DirectorySizeScanResult: Sendable {
         switch self {
         case .exact: "exact"
         case .stale: "stale"
+        case .approximate: "approximate"
         case .throttled: "throttled"
         case .unavailable: "unavailable"
         case .budgetExceeded: "budget"

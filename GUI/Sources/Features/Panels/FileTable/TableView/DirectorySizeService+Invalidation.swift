@@ -27,23 +27,32 @@ extension DirectorySizeService {
         validatedPaths = Set(validatedPaths.filter { !isRelated($0) })
         permanentlyUnavailable = Set(permanentlyUnavailable.filter { !isRelated($0) })
         budgetExceededPaths = Set(budgetExceededPaths.filter { !isRelated($0) })
-        let cancelledPaths = inFlightTasks.keys.filter(isRelated)
-        for path in cancelledPaths {
-            inFlightTasks[path]?.cancel()
-            inFlightCancellation[path]?.cancel()
-            inFlightTasks[path] = nil
-            inFlightCancellation[path] = nil
-        }
-        let now = Date().timeIntervalSince1970
-        for key in relatedKeys {
+        let inFlightKeys = inFlightTasks.keys.filter(isRelated)
+        for path in inFlightKeys {
             if throttle {
-                if lastRefreshAttempt[key] == nil { lastRefreshAttempt[key] = now }
+                // Event-driven invalidation lets the running scan finish and
+                // downgrades its result to approximate, so frequent events
+                // cannot starve size determination.
+                invalidatedInFlight.insert(path)
             } else {
+                inFlightTasks[path]?.cancel()
+                inFlightCancellation[path]?.cancel()
+                inFlightTasks[path] = nil
+                inFlightCancellation[path] = nil
+                invalidatedInFlight.remove(path)
+            }
+        }
+        // Event-driven invalidation never sets lastRefreshAttempt: a directory
+        // without a known size must be measured immediately instead of showing
+        // a dash until the idle throttle expires. Explicit refreshes (throttle
+        // false) clear attempts so the next request rescans right away.
+        if !throttle {
+            for key in relatedKeys {
                 lastRefreshAttempt.removeValue(forKey: key)
             }
         }
-        if !relatedKeys.isEmpty || !cancelledPaths.isEmpty {
-            log.debug("[DirectorySizeService] marked \(relatedKeys.count) entries stale and cancelled \(cancelledPaths.count) scans; throttle=\(throttle)")
+        if !relatedKeys.isEmpty || !inFlightKeys.isEmpty {
+            log.debug("[DirectorySizeService] marked \(relatedKeys.count) entries stale and tracked \(inFlightKeys.count) scans; throttle=\(throttle)")
         }
     }
 }
