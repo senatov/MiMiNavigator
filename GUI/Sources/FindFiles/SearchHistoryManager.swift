@@ -86,7 +86,7 @@ final class SearchHistoryManager {
 
     func remove(_ value: String, for key: HistoryKey) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        var items = storedHistory(for: key)
+        let items = storedHistory(for: key)
         let retained = items.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines) != trimmed }
         guard retained != items else { return }
         defaults.set(retained, forKey: storageKey(for: key))
