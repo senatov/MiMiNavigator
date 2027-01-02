@@ -248,16 +248,11 @@ struct VolumesDropdown: View {
 
     // MARK: - Mounted Volumes
     private static func mountedVolumes() -> [VolumeLocation] {
-        let keys: [URLResourceKey] = [.volumeLocalizedNameKey, .volumeNameKey, .volumeIsEjectableKey, .volumeIsInternalKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        return urls.compactMap { url in
-            guard !AppState.isAppManagedNetworkMountPath(url) else { return nil }
-            let values = try? url.resourceValues(forKeys: Set(keys))
-            let title = values?.volumeLocalizedName ?? values?.volumeName ?? url.lastPathComponent
-            guard !title.isEmpty else { return nil }
-            var mounted = location(url: url, title: title, kind: .mounted)
-            mounted.capacity = VolumeStatusInfo.details(forMountedVolume: url)
-            mounted.canEject = url.path.hasPrefix("/Volumes/") && values?.volumeIsEjectable == true && values?.volumeIsInternal != true
+        MountedVolumeCatalog.fetch().compactMap { volume in
+            guard !AppState.isAppManagedNetworkMountPath(volume.url) else { return nil }
+            var mounted = location(url: volume.url, title: volume.name, kind: .mounted, canOpen: true)
+            mounted.capacity = VolumeStatusInfo.details(for: volume)
+            mounted.canEject = volume.url.path.hasPrefix("/Volumes/") && volume.isRemovable && !volume.isInternal
             return mounted
         }
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -286,9 +281,9 @@ struct VolumesDropdown: View {
     }
 
     // MARK: - Location
-    private static func location(url: URL, title: String, kind: VolumeLocation.Kind) -> VolumeLocation {
+    private static func location(url: URL, title: String, kind: VolumeLocation.Kind, canOpen: Bool? = nil) -> VolumeLocation {
         VolumeLocation(id: url.absoluteString, title: title, url: url, kind: kind, connectionID: nil,
-                       canOpen: FileManager.default.isReadableFile(atPath: url.path))
+                       canOpen: canOpen ?? FileManager.default.isReadableFile(atPath: url.path))
     }
 
     // MARK: - Deduplicate Locations

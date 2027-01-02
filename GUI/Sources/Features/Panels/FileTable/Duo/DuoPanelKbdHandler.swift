@@ -70,17 +70,19 @@ final class DuoFilePanelKeyboardHandler {
             return nil
         }
 
-        // When text field is focused, let it handle the event
-        // (fixes Backspace/Delete not working in text fields)
-        if let responder = NSApp.keyWindow?.firstResponder,
-            responder is NSTextView || responder is NSTextField
-        {
-            return event
-        }
-
         if FileShelf.shared.presented == appState.focusedPanel { return event }
         let keyCode = event.keyCode
         let modifiers = event.modifierFlags
+        let store = HotKeyStore.shared
+        let action = store.action(forKeyCode: keyCode, modifiers: modifiers)
+
+        // Preserve text editing, but keep New Folder available for every panel selection.
+        if let responder = NSApp.keyWindow?.firstResponder,
+            responder is NSTextView || responder is NSTextField,
+            Self.shouldPassToTextResponder(action: action, inlineRenameActive: appState.inlineRename.isActive)
+        {
+            return event
+        }
 
         // Shift+Up/Down: mark current file and move selection (Finder-style multi-select)
         // Must be handled BEFORE HotKeyStore lookup, because HotKeyStore only has
@@ -110,9 +112,7 @@ final class DuoFilePanelKeyboardHandler {
             }
         }
 
-        // Lookup action in HotKeyStore
-        let store = HotKeyStore.shared
-        if let action = store.action(forKeyCode: keyCode, modifiers: modifiers) {
+        if let action {
             return dispatch(action: action, appState: appState, event: event)
         }
 
@@ -125,6 +125,14 @@ final class DuoFilePanelKeyboardHandler {
         }
 
         return event
+    }
+
+    // MARK: - Text Responder Policy
+
+    static func shouldPassToTextResponder(action: HotKeyAction?, inlineRenameActive: Bool) -> Bool {
+        if inlineRenameActive { return true }
+        guard case .newFolder? = action else { return true }
+        return false
     }
 
     // MARK: - Action Dispatch

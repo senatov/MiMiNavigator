@@ -23,6 +23,24 @@ struct StreamCopyTests {
     }
 }
 
+// MARK: - File Operation Result Tests
+struct FileOperationResultTests {
+    @Test func moveReportsDestinationBytesAfterSourceDisappears() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MiMiMoveResult-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let source = directory.appendingPathComponent("source.bin")
+        let destination = directory.appendingPathComponent("destination.bin")
+        let expected = Data(repeating: 0x5A, count: 4_096)
+        try expected.write(to: source)
+        let result = FileOpsEngine.performIO(from: source, to: destination, operation: .move)
+        #expect(result.succeeded)
+        #expect(result.bytes == 4_096)
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+        #expect(try Data(contentsOf: destination) == expected)
+    }
+}
+
 // MARK: - Scan Timeout Tests
 private final class SuspendedScan: @unchecked Sendable {
     private let lock = NSLock()

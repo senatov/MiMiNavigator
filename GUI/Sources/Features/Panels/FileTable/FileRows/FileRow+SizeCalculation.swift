@@ -13,9 +13,8 @@ import Foundation
 // MARK: - Size Calculation Logic
 extension FileRow {
 
-    private var isMountedVolumeDirectory: Bool {
-        let path = file.urlValue.path
-        return path.hasPrefix("/Volumes/") && path != "/Volumes"
+    private var isMountedVolumeRootDirectory: Bool {
+        AppState.isMountedVolumeRootPath(file.urlValue.path)
     }
 
     // MARK: - Directory size task orchestration
@@ -43,8 +42,8 @@ extension FileRow {
             return
         }
 
-        if isMountedVolumeDirectory {
-            log.debug("[FileRow] Skipping mounted volume directory size for '\(file.nameStr)' path='\(fileURL.path)'")
+        if isMountedVolumeRootDirectory {
+            log.debug("[FileRow] Skipping mounted volume root size for '\(file.nameStr)' path='\(fileURL.path)'")
             file.cachedDirectorySize = DirectorySizeService.unavailableSize
             file.cachedShallowSize = nil
             file.sizeIsExact = false
@@ -234,7 +233,7 @@ extension FileRow {
 
         // Mounted volume roots under /Volumes are expensive and pointless to size-scan.
         // Example: /Volumes/Harddisk should open instantly and must not trigger a root-size walk.
-        if isMountedVolumeRoot(path) {
+        if AppState.isMountedVolumeRootPath(path) {
             return true
         }
 
@@ -257,11 +256,5 @@ extension FileRow {
             }
         }
         return false
-    }
-
-    private func isMountedVolumeRoot(_ path: String) -> Bool {
-        let normalized = NSString(string: path).standardizingPath
-        guard normalized.hasPrefix("/Volumes/"), normalized != "/Volumes" else { return false }
-        return normalized.split(separator: "/").count == 2
     }
 }

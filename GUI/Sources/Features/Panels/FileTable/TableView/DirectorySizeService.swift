@@ -176,7 +176,9 @@ actor DirectorySizeService {
         Task { [weak self] () -> DirectorySizeScanResult in
             guard let self else { return .cancelled }
             let result = await self.computeSizeOnBackgroundQueue(for: url, cancellation: cancellation)
-            await self.storeCache(size: result.size, for: url)
+            if !cancellation.isCancelled, !result.isCancelled {
+                await self.storeCache(size: result.size, for: url, cancellation: cancellation)
+            }
             return result
         }
     }
@@ -312,9 +314,9 @@ actor DirectorySizeService {
     }
 
     // MARK: - Cache Store
-    private func storeCache(size: Int64, for url: URL) async {
-        // Do not cache "unavailable" results.
-        guard size != Self.unavailableSize else { return }
+    private func storeCache(size: Int64, for url: URL, cancellation: DirectorySizeCancellationState) async {
+        // Do not cache unavailable or invalidated results.
+        guard size != Self.unavailableSize, !cancellation.isCancelled else { return }
         let resolvedURL = resolveURLForSizing(url)
         let path = resolvedURL.path
         guard let mtime = fileModificationTime(forResolvedPath: path, urlForScope: resolvedURL) else {

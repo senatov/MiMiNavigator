@@ -144,6 +144,7 @@ extension DualDirectoryScanner {
         }
         if patch.needsFullRescan {
             log.info("[FSEvents] needsFullRescan for \(side) panel")
+            await invalidateDirectorySizes(for: patch, includeWatchedRoot: true)
             await DirectoryContentCache.shared.invalidate(patch.watchedPath)
             guard isCurrentWatcherPatch(patch, for: side, watcherID: watcherID) else { return }
             await refreshFiles(currSide: side, force: true)
@@ -176,6 +177,7 @@ extension DualDirectoryScanner {
         let addedOrModified = patch.addedOrModified
         let state = await currentPatchState(for: side)
         guard isCurrentWatcherPatch(patch, for: side, watcherID: watcherID) else { return }
+        await invalidateDirectorySizes(for: patch)
         let totalChanges = addedOrModified.count + removedPaths.count
         if totalChanges == 0 {
             applyChildCountUpdates(childUpdates, to: state.files)

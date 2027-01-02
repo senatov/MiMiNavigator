@@ -64,6 +64,8 @@ struct FinderSidebarItem: Identifiable {
     // MARK: - Canonical Identity
     private static func canonicalIdentity(for url: URL) -> String {
         if JunkScanScope.isProtectedMediaLibraryPath(url.path) { return url.standardizedFileURL.path }
+        // Mounted volumes can be degraded; never resolve their paths during View identity.
+        if url.path.hasPrefix("/Volumes/") { return url.standardizedFileURL.path }
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
         if path.contains("/Library/Mobile Documents/com~apple~CloudDocs") {
             return "icloud-drive"

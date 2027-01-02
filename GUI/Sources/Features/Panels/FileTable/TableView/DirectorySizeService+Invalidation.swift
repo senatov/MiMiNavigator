@@ -22,7 +22,8 @@ extension DirectorySizeService {
         memoryCache = memoryCache.filter { !isRelated($0.key) }
         permanentlyUnavailable = Set(permanentlyUnavailable.filter { !isRelated($0) })
         budgetExceededPaths = Set(budgetExceededPaths.filter { !isRelated($0) })
-        for path in inFlightTasks.keys.filter(isRelated) {
+        let cancelledPaths = inFlightTasks.keys.filter(isRelated)
+        for path in cancelledPaths {
             inFlightTasks[path]?.cancel()
             inFlightCancellation[path]?.cancel()
             inFlightTasks[path] = nil
@@ -36,7 +37,9 @@ extension DirectorySizeService {
                 }
             }
         }
-        log.info("[DirectorySizeService] invalidated \(memoryCount - memoryCache.count) memory entries for \(changedPaths.count) changed path(s)")
+        if memoryCount != memoryCache.count || !cancelledPaths.isEmpty {
+            log.debug("[DirectorySizeService] invalidated \(memoryCount - memoryCache.count) memory entries and \(cancelledPaths.count) scans for \(changedPaths.count) changed path(s)")
+        }
     }
 
     nonisolated private static func ancestorPaths(of path: String) -> [String] {

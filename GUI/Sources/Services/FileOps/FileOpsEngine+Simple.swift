@@ -78,7 +78,7 @@ extension FileOpsEngine {
             if fm.fileExists(atPath: source.path, isDirectory: &isDir), !isDir.boolValue {
                 switch performStreamCopy(from: source, to: target) {
                 case .success:
-                    let size = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    let size = (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
                     return .ok(Int64(size))
                 case .failure(let error):
                     return .fail(FileOperationDiagnostics.make(operation: operation, source: source, target: target, error: error))
@@ -91,14 +91,13 @@ extension FileOpsEngine {
             case .move: try fm.moveItem(at: source, to: target)
             case .delete: try fm.removeItem(at: source)
             }
-            if operation != .delete {
-                Self.clearExternalSourceFlags(source: source, target: target)
-            }
+            if operation == .delete { return .ok(0) }
+            Self.clearExternalSourceFlags(source: source, target: target)
             let size: Int64
-            if let fileSize = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+            if let fileSize = try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize {
                 size = Int64(fileSize)
             } else {
-                log.debug("[FileOpsEngine] performIO size lookup failed for '\(source.path)' after \(operation.title)")
+                log.debug("[FileOpsEngine] completed size lookup failed for '\(target.path)' after \(operation.title)")
                 size = 0
             }
             return .ok(size)

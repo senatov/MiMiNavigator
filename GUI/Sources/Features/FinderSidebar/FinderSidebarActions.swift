@@ -95,9 +95,7 @@ extension FinderSidebarView {
 
     // MARK: - Refresh Volumes
     func refreshVolumes() {
-        let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        volumes = urls.compactMap(volumeItem)
+        volumes = MountedVolumeCatalog.fetch().compactMap { volumeItem(for: $0) }
         log.debug("[FinderSidebar] volumes refreshed count=\(volumes.count)")
     }
 

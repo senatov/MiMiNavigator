@@ -56,6 +56,21 @@ enum VolumeStatusInfo {
         return Capacity(label: label, systemImage: deviceSymbol(for: volumeURL), usedFraction: usedFraction)
     }
 
+    // MARK: - Non-Probing Mounted Volume Details
+    static func details(for volume: MountedVolumeInfo) -> Capacity? {
+        guard let free = volume.freeBytes else { return nil }
+        let freeText = formatBytes(free)
+        let totalText = volume.totalBytes.map(formatBytes)
+        let formatText = volume.filesystem.isEmpty ? nil : compactFormatName(volume.filesystem)
+        let label = [freeText, totalText].compactMap { $0 }.joined(separator: " / ")
+            + formatText.map { ", \($0)" }.orEmpty
+        let usedFraction = volume.totalBytes.flatMap { total in
+            total > 0 ? 1 - min(1, Double(free) / Double(total)) : nil
+        }
+        let symbol = volume.isInternal ? "internaldrive" : volume.isRemovable ? "externaldrive.fill" : "externaldrive"
+        return Capacity(label: label, systemImage: symbol, usedFraction: usedFraction)
+    }
+
     // MARK: - Mounted Volume Root
     static func mountedVolumeRoot(for url: URL) -> URL? {
         guard url.isFileURL else { return nil }

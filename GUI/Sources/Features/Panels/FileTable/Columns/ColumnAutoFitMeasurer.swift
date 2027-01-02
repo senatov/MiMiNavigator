@@ -182,7 +182,7 @@ enum ColumnAutoFitMeasurer {
             return (files.map(\.nameStr), .systemFont(ofSize: 14, weight: .light))
         case .size:
             let preferences = UserPreferences.shared.snapshot
-            return (files.map { PanelMetadataFormatter.size($0.displaySize, format: preferences.sizeFormat, alwaysKB: preferences.showSizeInKB) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
+            return (files.map { PanelMetadataFormatter.size(for: $0, format: preferences.sizeFormat, alwaysKB: preferences.showSizeInKB) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))
         case .dateModified:
             let format = UserPreferences.shared.snapshot.dateFormat
             return (files.map { PanelMetadataFormatter.date($0.modifiedDate, format: format) }, .monospacedDigitSystemFont(ofSize: 12, weight: .regular))

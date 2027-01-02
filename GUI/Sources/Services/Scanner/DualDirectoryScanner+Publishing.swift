@@ -79,7 +79,10 @@ extension DualDirectoryScanner {
         var transferred = 0
         for file in directories {
             guard let old = lookup[file.pathStr] else { continue }
-            transferred += transferDirectorySize(from: old, to: file)
+            if Self.canReuseDirectorySize(from: old, to: file) {
+                transferred += transferDirectorySize(from: old, to: file)
+                transferCachedSizeMetadata(from: old, to: file)
+            }
             transferCachedMetadata(from: old, to: file)
         }
         if transferred > 0 {
@@ -88,29 +91,31 @@ extension DualDirectoryScanner {
     }
 
     // MARK: - Transfer Directory Size
+    static func canReuseDirectorySize(from old: CustomFile, to file: CustomFile) -> Bool {
+        old.modifiedDate == file.modifiedDate
+            && old.cachedChildCount == file.cachedChildCount
+            && old.sizeInBytes == file.sizeInBytes
+            && old.posixPermissions == file.posixPermissions
+    }
+
     @MainActor
     private func transferDirectorySize(from old: CustomFile, to file: CustomFile) -> Int {
-        guard file.cachedDirectorySize == nil,
-              let oldSize = old.cachedDirectorySize
-        else {
-            return 0
-        }
-        if oldSize == DirectorySizeService.unavailableSize && (
-            old.modifiedDate != file.modifiedDate
-                || old.cachedChildCount != file.cachedChildCount
-                || old.posixPermissions != file.posixPermissions
-        ) {
-            return 0
-        }
+        guard file.cachedDirectorySize == nil, let oldSize = old.cachedDirectorySize else { return 0 }
         file.cachedDirectorySize = oldSize
         return 1
+    }
+
+    @MainActor
+    private func transferCachedSizeMetadata(from old: CustomFile, to file: CustomFile) {
+        if file.cachedShallowSize == nil { file.cachedShallowSize = old.cachedShallowSize }
+        if old.cachedDirectorySize != nil, file.cachedDirectorySize == old.cachedDirectorySize {
+            file.sizeIsExact = old.sizeIsExact
+        }
     }
 
     // MARK: - Transfer Cached Metadata
     @MainActor
     private func transferCachedMetadata(from old: CustomFile, to file: CustomFile) {
-        if file.cachedShallowSize == nil { file.cachedShallowSize = old.cachedShallowSize }
-        if old.sizeIsExact { file.sizeIsExact = true }
         if file.securityState == .normal { file.securityState = old.securityState }
         if file.cachedAppSize == nil { file.cachedAppSize = old.cachedAppSize }
         if old.hasGeoTag { file.hasGeoTag = true }

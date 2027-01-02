@@ -125,22 +125,18 @@ extension FinderSidebarView {
     }
 
     // MARK: - Volume Item
-    func volumeItem(for url: URL) -> FinderSidebarItem? {
-        guard url.isFileURL else { return nil }
-        let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey]
-        let values = try? url.resourceValues(forKeys: keys)
-        let name = values?.volumeName ?? url.lastPathComponent
-        guard !name.isEmpty else { return nil }
-        let canUnmount = volumeCanUnmount(values: values, url: url)
-        let icon = volumeIcon(values: values, canUnmount: canUnmount)
-        return FinderSidebarItem(title: name, systemImage: icon, tint: canUnmount ? .blue : .secondary, action: .navigate(url), canUnmount: canUnmount)
+    func volumeItem(for volume: MountedVolumeInfo) -> FinderSidebarItem? {
+        guard volume.url.isFileURL, !volume.name.isEmpty else { return nil }
+        let canUnmount = volumeCanUnmount(values: volume)
+        let icon = volumeIcon(values: volume, canUnmount: canUnmount)
+        return FinderSidebarItem(title: volume.name, systemImage: icon, tint: canUnmount ? .blue : .secondary, action: .navigate(volume.url), canUnmount: canUnmount)
     }
 
     // MARK: - Volume Can Unmount
-    func volumeCanUnmount(values: URLResourceValues?, url: URL) -> Bool {
-        guard url.path.hasPrefix("/Volumes/") else { return false }
-        if values?.volumeIsInternal == true { return false }
-        return values?.volumeIsEjectable == true || values?.volumeIsRemovable == true || url.pathComponents.count > 2
+    func volumeCanUnmount(values: MountedVolumeInfo) -> Bool {
+        guard values.url.path.hasPrefix("/Volumes/") else { return false }
+        if values.isInternal { return false }
+        return values.isRemovable || values.url.pathComponents.count > 2
     }
 
     // MARK: - Mounted Or Remote URL
@@ -153,9 +149,9 @@ extension FinderSidebarView {
     }
 
     // MARK: - Volume Icon
-    func volumeIcon(values: URLResourceValues?, canUnmount: Bool) -> String {
+    func volumeIcon(values: MountedVolumeInfo, canUnmount: Bool) -> String {
         if canUnmount { return "externaldrive.fill" }
-        if values?.volumeIsInternal == true { return "internaldrive" }
+        if values.isInternal { return "internaldrive" }
         return "externaldrive"
     }
 

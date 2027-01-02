@@ -4,7 +4,6 @@ import Foundation
 import SwiftUI
 import XCTest
 @testable import MiMiNavigator
-
 // MARK: - Scanner Publish Tests
 @MainActor
 final class ScannerPublishTests: XCTestCase {
@@ -29,7 +28,8 @@ final class ScannerPublishTests: XCTestCase {
         scanner.publishDisplayedFiles([changed], for: .left)
         XCTAssertEqual(appState.leftFilesVersion, initialVersion + 1)
         XCTAssertEqual(appState.displayedLeftFiles[0].cachedChildCount, 42)
-        XCTAssertEqual(appState.displayedLeftFiles[0].cachedDirectorySize, 4096)
+        XCTAssertNil(appState.displayedLeftFiles[0].cachedDirectorySize)
+        XCTAssertFalse(appState.displayedLeftFiles[0].sizeIsExact)
     }
     // MARK: - Unavailable Size
     func testUnavailableDirectorySizeDoesNotRepublishRepeatedPatch() throws {

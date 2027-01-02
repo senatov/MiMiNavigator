@@ -69,13 +69,14 @@ actor DualDirectoryScanner {
     }
 
     // MARK: - Batch Mutation
-    func beginBatchMutation() {
+    func beginBatchMutation() async {
         batchMutationDepth += 1
         // A scan already in flight would keep competing with the file
         // operation for I/O; cancel it so the copy gets the disk to itself.
         if batchMutationDepth == 1 {
             cancelScan(for: .left)
             cancelScan(for: .right)
+            await invalidateCurrentPanelDirectorySizes()
             startBatchFlushTimer()
         }
         log.debug("[Scan] batch mutation begin depth=\(batchMutationDepth)")
@@ -88,6 +89,7 @@ actor DualDirectoryScanner {
         // panels show the final state without per-file rescan thrash.
         guard batchMutationDepth == 0 else { return }
         stopBatchFlushTimer()
+        await invalidateCurrentPanelDirectorySizes()
         await refreshFiles(currSide: .left, force: true)
         await refreshFiles(currSide: .right, force: true)
     }

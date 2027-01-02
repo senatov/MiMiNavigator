@@ -125,7 +125,7 @@ struct FileRowMetadataColumnsView: View {
     // MARK: - Size Text
     private var sizeText: String {
         if file.isDirectory && file.cachedDirectorySize == nil && file.cachedShallowSize == nil { return "—" }
-        return PanelMetadataFormatter.size(file.displaySize, format: preferences.snapshot.sizeFormat, alwaysKB: showSizeInKB)
+        return PanelMetadataFormatter.size(for: file, format: preferences.snapshot.sizeFormat, alwaysKB: showSizeInKB)
     }
 
     // MARK: - Date Text
