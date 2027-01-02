@@ -3,6 +3,7 @@
 // Copyright © 2026 Senatov. All rights reserved.
 // Description: Revisions that restart visible directory-size tasks after invalidation.
 
+import FileModelKit
 import Foundation
 
 // MARK: - Directory Size Revision Store
@@ -15,6 +16,28 @@ final class DirectorySizeRevisionStore {
         "/private/etc": "/etc",
     ]
     private var values: [String: Int] = [:]
+    private var activeCalculations: [ObjectIdentifier: UUID] = [:]
+
+    // MARK: - Calculation Tokens
+    func beginCalculation(for file: CustomFile) -> UUID {
+        let token = UUID()
+        activeCalculations[ObjectIdentifier(file)] = token
+        return token
+    }
+
+    // MARK: - Finish Calculation
+    @discardableResult
+    func endCalculation(for file: CustomFile, token: UUID) -> Bool {
+        let key = ObjectIdentifier(file)
+        guard activeCalculations[key] == token else { return false }
+        activeCalculations.removeValue(forKey: key)
+        return true
+    }
+
+    // MARK: - Calculation Visibility
+    func isCalculating(for file: CustomFile) -> Bool {
+        activeCalculations[ObjectIdentifier(file)] != nil
+    }
 
     // MARK: - Read Revision
     func value(for path: String) -> Int {

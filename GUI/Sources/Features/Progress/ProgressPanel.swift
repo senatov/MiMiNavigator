@@ -261,7 +261,7 @@ final class ProgressPanel: NSObject {
             updateProgressRate(fraction: clampedFraction)
             indicator.setProgress(clampedFraction, detail: detail ?? progressDetailText(fraction: clampedFraction))
         } else {
-            indicator.setIndeterminate()
+            indicator.setIndeterminate(detail ?? "Estimating progress…")
         }
     }
 

@@ -28,6 +28,17 @@ enum L10n {
         static let startupAccess = String(localized: "Checking disk and folder access…", comment: "Startup access progress detail")
         static let checkingUpdates = String(localized: "Checking for updates…", comment: "Update check progress detail")
         static let refreshingFolder = String(localized: "Refreshing folder…", comment: "Folder refresh progress detail")
+        static let discoveringTotal = String(localized: "Discovering total…", comment: "Progress detail while the operation total is unknown")
+        static let calculatingSize = String(localized: "Calculating…", comment: "Compact directory size calculation indicator")
+        static func discoveryFiles(_ discovered: Int, _ processed: Int, _ operation: String) -> String {
+            String(localized: "\(discovered) files discovered · \(processed) \(operation)", comment: "Discovered and processed file counters while the total is unknown")
+        }
+        static func discoveryBytes(_ processed: String, _ operation: String, _ total: String, estimated: Bool) -> String {
+            if estimated {
+                return String(localized: "\(processed) \(operation) · ≈ \(total) estimated", comment: "Processed bytes and estimated total while discovering")
+            }
+            return String(localized: "\(processed) \(operation) · \(total) discovered", comment: "Processed and discovered bytes while the total is unknown")
+        }
         static let leftPanel = String(localized: "Left panel", comment: "Left file panel name")
         static let rightPanel = String(localized: "Right panel", comment: "Right file panel name")
         static func loadingFolder(isLeft: Bool) -> String {

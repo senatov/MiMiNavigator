@@ -74,6 +74,10 @@ extension FileRow {
         }
 
         if file.sizeIsExact { return }
+        let calculationToken = appState.directorySizeRevisions.beginCalculation(for: file)
+        defer {
+            appState.directorySizeRevisions.endCalculation(for: file, token: calculationToken)
+        }
         // The size service shares in-flight scans. A recycled row must be able to rejoin one.
         let targetURL = await DirectorySizeTarget.resolve(fileURL, name: file.nameStr)
         guard !Task.isCancelled else { return }

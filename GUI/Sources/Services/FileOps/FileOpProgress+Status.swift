@@ -25,14 +25,20 @@ extension FileOpProgress {
     static let measuredMinElapsed: TimeInterval = 3
     static let refreshInterval: TimeInterval = 0.2
 
+    // MARK: - Exact Total Policy
+    var hasExactProgressTotal: Bool {
+        !isDiscovering || (hasKnownDirectoryEstimate && knownTotalIsRecursive)
+    }
+
     /// Rich multi-line status with bytes, speed and ETA — only for long-running
     /// operations; small/medium jobs keep the classic short status untouched.
     var showsInformativeStatus: Bool {
-        effectiveTotalBytes >= Self.informativeBytes || elapsed >= Self.informativeElapsed
+        if isDiscovering, !hasExactProgressTotal { return true }
+        return effectiveTotalBytes >= Self.informativeBytes || elapsed >= Self.informativeElapsed
     }
 
     func computeETA(now: Date) -> TimeInterval? {
-        guard !isCompleted, effectiveTotalBytes > processedBytes else {
+        guard hasExactProgressTotal, !isCompleted, effectiveTotalBytes > processedBytes else {
             cachedETA = nil
             return nil
         }
@@ -84,15 +90,23 @@ extension FileOpProgress {
         } else {
             dirLabel = middleTruncate(volumeRelativePath((currentFileName as NSString).deletingLastPathComponent))
         }
-        let fileProgress = isDiscovering
-            ? "\(processedFiles) of \(totalFiles) files discovered"
-            : "\(processedFiles) of \(totalFiles) files"
+        let fileProgress: String
+        if isDiscovering, !hasExactProgressTotal {
+            fileProgress = L10n.Progress.discoveryFiles(totalFiles, processedFiles, operationType.pastTense)
+        } else if isDiscovering {
+            fileProgress = "\(processedFiles) of \(totalFiles) files discovered"
+        } else {
+            fileProgress = "\(processedFiles) of \(totalFiles) files"
+        }
         let line1 = dirLabel.isEmpty
             ? "\(operationType.title)… \(fileProgress)"
             : "\(operationType.title): \(dirLabel) · \(fileProgress)"
         let total = effectiveTotalBytes
         let line2: String
-        if total > 0 {
+        if isDiscovering, !hasExactProgressTotal, total > 0 {
+            line2 = L10n.Progress.discoveryBytes(byteCount(processedBytes), operationType.pastTense,
+                                                 byteCount(total), estimated: hasKnownDirectoryEstimate)
+        } else if total > 0 {
             let formattedTotal = byteCount(total)
             let totalText: String
             if isDiscovering {
@@ -141,6 +155,11 @@ extension FileOpProgress {
     func updateProgressDisplay(eta: TimeInterval?) {
         guard usesProgressPanel else { return }
         if showsProgressBar {
+            if isDiscovering, !hasExactProgressTotal {
+                displayedFraction = 0
+                progressPanel.updateProgress(nil, detail: L10n.Progress.discoveringTotal)
+                return
+            }
             // Newly discovered bytes can revise the total in either direction.
             // Show that correction instead of freezing a misleading monotonic bar.
             displayedFraction = currentDisplayFraction

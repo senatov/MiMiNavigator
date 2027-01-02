@@ -15,6 +15,7 @@ final class GradientProgressBar: NSView {
         #colorLiteral(red: 0.02, green: 0.72, blue: 0.83, alpha: 1),
         #colorLiteral(red: 0.35, green: 0.90, blue: 0.49, alpha: 1),
     ]
+    private let compact: Bool
     private let titleLabel = NSTextField(labelWithString: "Progress")
     private let detailLabel = NSTextField(labelWithString: "Estimating progress…")
     private let trackView = NSView()
@@ -27,15 +28,23 @@ final class GradientProgressBar: NSView {
     private var indeterminateAnimationGeometry: CGSize?
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: 52)
+        NSSize(width: NSView.noIntrinsicMetric, height: compact ? 12 : 52)
     }
 
     override init(frame frameRect: NSRect) {
+        compact = false
+        super.init(frame: frameRect)
+        setupViews()
+    }
+
+    init(frame frameRect: NSRect, compact: Bool) {
+        self.compact = compact
         super.init(frame: frameRect)
         setupViews()
     }
 
     required init?(coder: NSCoder) {
+        compact = false
         super.init(coder: coder)
         setupViews()
     }
@@ -61,24 +70,35 @@ final class GradientProgressBar: NSView {
         addSubview(titleLabel)
         addSubview(detailLabel)
         addSubview(trackView)
-        NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            titleLabel.heightAnchor.constraint(equalToConstant: 16),
-            detailLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            detailLabel.topAnchor.constraint(equalTo: titleLabel.topAnchor),
-            detailLabel.heightAnchor.constraint(equalTo: titleLabel.heightAnchor),
-            detailLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 8),
-            trackView.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            trackView.trailingAnchor.constraint(equalTo: detailLabel.trailingAnchor),
-            trackView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
-            trackView.heightAnchor.constraint(equalToConstant: 8),
-            trackView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
-        ])
+        if compact {
+            titleLabel.isHidden = true
+            detailLabel.isHidden = true
+            NSLayoutConstraint.activate([
+                trackView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+                trackView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+                trackView.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+                trackView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+                titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+                titleLabel.heightAnchor.constraint(equalToConstant: 16),
+                detailLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+                detailLabel.topAnchor.constraint(equalTo: titleLabel.topAnchor),
+                detailLabel.heightAnchor.constraint(equalTo: titleLabel.heightAnchor),
+                detailLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 8),
+                trackView.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+                trackView.trailingAnchor.constraint(equalTo: detailLabel.trailingAnchor),
+                trackView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 8),
+                trackView.heightAnchor.constraint(equalToConstant: 8),
+                trackView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
+            ])
+        }
         configureLayers()
         setAccessibilityRole(NSAccessibility.Role(rawValue: "AXProgressIndicator"))
-        setAccessibilityLabel("Operation progress")
-        setAccessibilityHelp("Progress, transferred bytes, total size, speed and remaining time")
+        setAccessibilityLabel(compact ? "Directory size calculation" : "Operation progress")
+        setAccessibilityHelp(compact ? "Calculating recursive directory size" : "Progress, transferred bytes, total size, speed and remaining time")
         refreshAppearance()
         updateAccessibilityValue()
     }

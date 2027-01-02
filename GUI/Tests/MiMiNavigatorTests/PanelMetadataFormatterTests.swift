@@ -314,6 +314,18 @@ final class DirectorySizeCacheTests: XCTestCase {
         XCTAssertEqual(unrelated, "/elsewhere/file")
     }
 
+    // MARK: - Calculation Token Isolation
+    func testStaleCalculationTokenCannotClearNewIndicator() {
+        let store = DirectorySizeRevisionStore()
+        let file = CustomFile(path: "/tmp/example")
+        let first = store.beginCalculation(for: file)
+        let second = store.beginCalculation(for: file)
+        XCTAssertFalse(store.endCalculation(for: file, token: first))
+        XCTAssertTrue(store.isCalculating(for: file))
+        XCTAssertTrue(store.endCalculation(for: file, token: second))
+        XCTAssertFalse(store.isCalculating(for: file))
+    }
+
     private nonisolated static func alternateFirmlinkPath(_ path: String) -> String {
         if path.hasPrefix("/private/tmp/") {
             return "/tmp/" + String(path.dropFirst("/private/tmp/".count))
@@ -322,5 +334,51 @@ final class DirectorySizeCacheTests: XCTestCase {
             return "/private/tmp/" + String(path.dropFirst("/tmp/".count))
         }
         return path
+    }
+}
+
+// MARK: - Progress Discovery Tests
+
+@MainActor
+final class ProgressDiscoveryTests: XCTestCase {
+    func testUnknownTotalHasNoPercentOrETA() {
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: nil)
+        progress.beginDiscovery(files: 0, bytes: 0, directoryEstimateBytes: 0, directoryEstimatesAreRecursive: false)
+        progress.addDiscovered(files: 12, bytes: 2048)
+        progress.fileCompleted(name: "a", success: true)
+        progress.add(bytes: 1024)
+        XCTAssertNil(progress.computeETA(now: Date()))
+        XCTAssertTrue(progress.showsInformativeStatus)
+        let status = progress.informativeStatusText(eta: nil)
+        XCTAssertTrue(status.contains("12 files discovered"))
+        XCTAssertTrue(status.contains("1 copied"))
+        XCTAssertFalse(status.contains("%"))
+        progress.usesProgressPanel = true
+        progress.updateProgressDisplay(eta: nil)
+        XCTAssertEqual(progress.displayedFraction, 0)
+    }
+
+    func testExactRecursiveEstimateKeepsDeterminateProgress() {
+        let megabyte: Int64 = 1024 * 1024
+        let progress = FileOpProgress(totalFiles: 0, totalBytes: 0, type: .copy, destination: nil)
+        progress.beginDiscovery(files: 1, bytes: 0, directoryEstimateBytes: 300 * megabyte, directoryEstimatesAreRecursive: true)
+        progress.add(bytes: 100 * megabyte)
+        XCTAssertTrue(progress.hasExactProgressTotal)
+        XCTAssertNotNil(progress.computeETA(now: Date()))
+        progress.usesProgressPanel = true
+        progress.updateProgressDisplay(eta: nil)
+        XCTAssertGreaterThan(progress.displayedFraction, 0)
+    }
+
+    // MARK: - Indeterminate Detail
+    func testIndeterminatePanelPreservesDetailAndCompactHeight() {
+        let panel = ProgressPanel()
+        let bar = GradientProgressBar(frame: NSRect(x: 0, y: 0, width: 80, height: 12), compact: true)
+        panel.progressIndicator = bar
+        panel.updateProgress(nil, detail: "Discovering total…")
+        XCTAssertEqual(bar.detailText, "Discovering total…")
+        XCTAssertTrue(bar.isIndeterminate)
+        XCTAssertEqual(bar.intrinsicContentSize.height, 12)
+        bar.layoutSubtreeIfNeeded()
     }
 }

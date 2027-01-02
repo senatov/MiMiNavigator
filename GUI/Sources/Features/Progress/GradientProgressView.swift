@@ -10,13 +10,15 @@ struct GradientProgressView: NSViewRepresentable {
     }
 
     let state: State
+    let compact: Bool
 
-    init(_ state: State) {
+    init(_ state: State, compact: Bool = false) {
         self.state = state
+        self.compact = compact
     }
 
     func makeNSView(context _: Context) -> GradientProgressBar {
-        GradientProgressBar(frame: .zero)
+        GradientProgressBar(frame: .zero, compact: compact)
     }
 
     func updateNSView(_ bar: GradientProgressBar, context _: Context) {
