@@ -172,6 +172,7 @@ struct FileTableRowsView: View {
     private func sizeAwareRow(index: Int, file: CustomFile) -> some View {
         let isSelected = file.id == currentSelectedID
         let isMarked = appState.isMarked(file, on: panelSide)
+        let directorySizeRevision = appState.directorySizeRevisions.value(for: file.pathStr)
 
         SizeAwareRow(
             model: ObjectIdentifier(file),
@@ -179,6 +180,7 @@ struct FileTableRowsView: View {
             isSelected: isSelected,
             isMarked: isMarked,
             layoutVersion: layout.layoutVersion,
+            directorySizeRevision: directorySizeRevision,
             sizeVersion: file.sizeVersion,
             byteSize: file.sizeInBytes,
             modifiedTimestamp: file.modifiedDate?.timeIntervalSince1970 ?? 0,
@@ -196,6 +198,7 @@ struct FileTableRowsView: View {
                 themeVersion: themeVersion,
                 layout: layout,
                 layoutVersion: layout.layoutVersion,
+                directorySizeRevision: directorySizeRevision,
                 onSelect: onSelect,
                 onDoubleClick: onDoubleClick
             )
@@ -214,6 +217,7 @@ struct SizeAwareRow<Content: View>: View, Equatable {
     let isSelected: Bool
     let isMarked: Bool
     let layoutVersion: Int
+    let directorySizeRevision: Int
     let sizeVersion: Int
     let byteSize: Int64
     let modifiedTimestamp: TimeInterval
@@ -227,6 +231,7 @@ struct SizeAwareRow<Content: View>: View, Equatable {
             && lhs.isSelected == rhs.isSelected
             && lhs.isMarked == rhs.isMarked
             && lhs.layoutVersion == rhs.layoutVersion
+            && lhs.directorySizeRevision == rhs.directorySizeRevision
             && lhs.sizeVersion == rhs.sizeVersion
             && lhs.byteSize == rhs.byteSize
             && lhs.modifiedTimestamp == rhs.modifiedTimestamp

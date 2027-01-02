@@ -50,7 +50,7 @@ extension FileRow {
             return
         }
 
-        if DirectorySizeService.isExpensiveAutomaticRoot(fileURL) {
+        if await DirectorySizeTarget.isExpensiveAutomaticRoot(fileURL) {
             log.info("[FileRow] Skipping automatic size calculation for expensive root '\(fileURL.path)'")
             file.cachedDirectorySize = DirectorySizeService.unavailableSize
             file.cachedShallowSize = nil

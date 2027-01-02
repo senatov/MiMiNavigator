@@ -7,8 +7,14 @@
 import Foundation
 
 extension DirectorySizeService {
+    // MARK: - Expensive Root Policy
     nonisolated static func isExpensiveAutomaticRoot(_ url: URL) -> Bool {
         let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return isExpensiveAutomaticRoot(resolvedPath: path)
+    }
+
+    // MARK: - Resolved Path Policy
+    nonisolated static func isExpensiveAutomaticRoot(resolvedPath path: String) -> Bool {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
         let blockedRoots = [
             "/",

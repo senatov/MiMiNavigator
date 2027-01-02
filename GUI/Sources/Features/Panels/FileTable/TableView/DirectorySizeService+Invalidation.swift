@@ -1,8 +1,7 @@
-// DirectorySizeService+Invalidation.swift
 // MiMiNavigator
 //
 // Copyright © 2026 Senatov. All rights reserved.
-// Description: Invalidates directory-size caches after filesystem mutations.
+// Description: Invalidates session directory-size caches after filesystem mutations.
 
 import Foundation
 
@@ -29,28 +28,8 @@ extension DirectorySizeService {
             inFlightTasks[path] = nil
             inFlightCancellation[path] = nil
         }
-        if let persistentCache {
-            for path in changedPaths {
-                try? await persistentCache.remove(namespace: cacheNamespace, keyPrefix: path)
-                for ancestor in Self.ancestorPaths(of: path) {
-                    try? await persistentCache.remove(namespace: cacheNamespace, key: ancestor)
-                }
-            }
-        }
         if memoryCount != memoryCache.count || !cancelledPaths.isEmpty {
             log.debug("[DirectorySizeService] invalidated \(memoryCount - memoryCache.count) memory entries and \(cancelledPaths.count) scans for \(changedPaths.count) changed path(s)")
         }
-    }
-
-    nonisolated private static func ancestorPaths(of path: String) -> [String] {
-        var ancestors: [String] = []
-        var current = (path as NSString).deletingLastPathComponent
-        while !current.isEmpty && current != "/" {
-            ancestors.append(current)
-            let parent = (current as NSString).deletingLastPathComponent
-            guard parent != current else { break }
-            current = parent
-        }
-        return ancestors
     }
 }

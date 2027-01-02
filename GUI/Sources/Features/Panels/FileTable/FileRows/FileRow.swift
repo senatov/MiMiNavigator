@@ -22,6 +22,7 @@ struct FileRow: View, Equatable {
     let themeVersion: Int
     let layout: ColumnLayoutModel
     let layoutVersion: Int
+    let directorySizeRevision: Int
     let onSelect: (CustomFile) -> Void
     let onDoubleClick: (CustomFile) -> Void
 
@@ -43,6 +44,7 @@ struct FileRow: View, Equatable {
             && lhs.isActivePanel == rhs.isActivePanel
             && lhs.themeVersion == rhs.themeVersion
             && lhs.layoutVersion == rhs.layoutVersion
+            && lhs.directorySizeRevision == rhs.directorySizeRevision
             && lhs.file.sizeVersion == rhs.file.sizeVersion
             && lhs.file.sizeInBytes == rhs.file.sizeInBytes
             && lhs.file.cachedDirectorySize == rhs.file.cachedDirectorySize
@@ -280,10 +282,24 @@ struct FileRow: View, Equatable {
                     onTargetChange: handleDropTargeting
                 )
             )
-            .task(id: ObjectIdentifier(file), priority: .utility) {
+            .task(
+                id: DirectorySizeTaskID(file: file, revision: directorySizeRevision),
+                priority: .utility
+            ) {
                 guard file.isDirectory else { return }
                 await runDirectorySizeTask()
             }
+    }
+}
+
+// MARK: - Directory Size Task ID
+private struct DirectorySizeTaskID: Hashable {
+    let fileID: ObjectIdentifier
+    let revision: Int
+
+    init(file: CustomFile, revision: Int) {
+        fileID = ObjectIdentifier(file)
+        self.revision = revision
     }
 }
 

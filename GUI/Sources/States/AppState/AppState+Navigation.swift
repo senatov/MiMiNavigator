@@ -285,6 +285,7 @@ extension AppState {
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
             navigationHistory(for: panel).navigateTo(url)
             let retainedPaths = leftNavigationHistory.recentContextPaths() + rightNavigationHistory.recentContextPaths()
+            directorySizeRevisions.prune(keeping: retainedPaths)
             Task { await DirectorySizeService.shared.pruneCache(keeping: retainedPaths) }
         }
     }

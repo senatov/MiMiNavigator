@@ -180,7 +180,7 @@ extension DualDirectoryScanner {
         await invalidateDirectorySizes(for: patch)
         let totalChanges = addedOrModified.count + removedPaths.count
         if totalChanges == 0 {
-            applyChildCountUpdates(childUpdates, to: state.files)
+            await applyChildCountUpdates(childUpdates, to: state.files)
             guard isCurrentWatcherPatch(patch, for: side, watcherID: watcherID) else { return }
             guard await publishPatchFiles(state.files, for: side, watchedPath: patch.watchedPath) else { return }
             let showHidden = await appState.showHiddenFilesSnapshot()
@@ -205,7 +205,7 @@ extension DualDirectoryScanner {
             sortKey: state.sortKey,
             sortAsc: state.sortAsc
         )
-        applyChildCountUpdates(childUpdates, to: merged)
+        await applyChildCountUpdates(childUpdates, to: merged)
         if !useIncremental {
             merged = FileSortingService.sort(merged, by: state.sortKey, bDirection: state.sortAsc)
         }
@@ -261,14 +261,6 @@ extension DualDirectoryScanner {
                 files.insert(updated, at: insertIndex)
             } else {
                 files.append(updated)
-            }
-        }
-    }
-
-    func applyChildCountUpdates(_ childUpdates: [String: Int], to files: [CustomFile]) {
-        for (path, count) in childUpdates {
-            if let index = files.firstIndex(where: { $0.pathStr == path }) {
-                files[index].cachedChildCount = count
             }
         }
     }

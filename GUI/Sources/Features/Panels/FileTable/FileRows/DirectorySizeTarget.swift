@@ -16,6 +16,12 @@ nonisolated enum DirectorySizeTarget {
         return candidate.resolvingSymlinksInPath().standardizedFileURL
     }
 
+    // MARK: - Expensive Root Policy Off Main
+    @concurrent static func isExpensiveAutomaticRoot(_ url: URL) async -> Bool {
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return DirectorySizeService.isExpensiveAutomaticRoot(resolvedPath: path)
+    }
+
     // MARK: - Check one entry instead of repeating an unbounded recursive scan
     @concurrent static func isEmpty(_ url: URL) async -> Bool {
         guard let directory = opendir(url.path) else { return false }

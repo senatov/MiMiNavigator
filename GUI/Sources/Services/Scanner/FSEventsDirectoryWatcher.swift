@@ -198,7 +198,14 @@ final class FSEventsDirectoryWatcher: @unchecked Sendable {
             log.debug("[FSEvents] all events filtered out watched='\(watched)' originalCount=\(paths.count)")
             return
         }
-        var classification = classifyEvents(filtered.paths, watchedPath: streamPath)
+        let resolvedStreamPath = streamPath
+        var classification = classifyEvents(filtered.paths, watchedPath: resolvedStreamPath)
+        classification.directChildren = classification.directChildren.map {
+            DirectorySizeRevisionStore.originalPath(for: $0, watchedPath: watched, streamPath: resolvedStreamPath)
+        }
+        classification.childCountUpdates = Dictionary(uniqueKeysWithValues: classification.childCountUpdates.map {
+            (DirectorySizeRevisionStore.originalPath(for: $0.key, watchedPath: watched, streamPath: resolvedStreamPath), $0.value)
+        })
         if classification.watchedDirectoryChanged && classification.directChildren.isEmpty {
             log.info("[FSEvents] watched directory changed; full rescan for '\(watched)' childCountUpdates=\(classification.childCountUpdates.count)")
             onPatch(makeFullRescanPatch(watchedPath: watched, childCounts: classification.childCountUpdates))

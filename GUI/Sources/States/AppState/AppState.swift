@@ -31,6 +31,9 @@ final class AppState {
     var leftFilesVersion: Int { leftPanel.filesVersion }
     var rightFilesVersion: Int { rightPanel.filesVersion }
 
+    // MARK: - Directory size invalidation
+    let directorySizeRevisions = DirectorySizeRevisionStore()
+
     // MARK: - Geo-tagged files cache
     @ObservationIgnored let geoTagScans = PanelGeoTagScans()
     var geoTaggedPaths: Set<String> = []

@@ -3,10 +3,9 @@
 //  Created by Iakov Senatov on 13.03.2026.
 
 import AppKit
-import CacheKit
 import Foundation
 
-/// Asynchronous, bounded directory sizing with memory and persistent caches.
+/// Asynchronous, bounded directory sizing with a session memory cache.
 actor DirectorySizeService {
     // MARK: - Singleton
     static let shared = DirectorySizeService()
@@ -25,7 +24,7 @@ actor DirectorySizeService {
         qos: .utility,
         attributes: .concurrent)
     // MARK: - Cache
-    /// In‑memory cache
+    /// Session-only cache: a root mtime cannot validate recursive sizes after a restart.
     var memoryCache: [String: CacheEntry] = [:]
     /// Paths unavailable until their filesystem context is invalidated.
     var permanentlyUnavailable: Set<String> = []
@@ -36,15 +35,11 @@ actor DirectorySizeService {
     var inFlightTasks: [String: Task<DirectorySizeScanResult, Never>] = [:]
     var inFlightCancellation: [String: DirectorySizeCancellationState] = [:]
 
-    let persistentCache = ApplicationPersistentCache.shared
-    private let legacyCacheURL: URL
-    let cacheNamespace = "directory-size-v2"
     private let cacheEntryLimit = 64
     private let cacheMaxIdleAge: TimeInterval = 30 * 60
-    private let persistentLifetime: TimeInterval = 7 * 24 * 60 * 60
 
     // MARK: - Cache Entry
-    struct CacheEntry: Codable {
+    struct CacheEntry {
         let size: Int64
         let mtime: TimeInterval
         var lastAccess: TimeInterval?
@@ -52,17 +47,7 @@ actor DirectorySizeService {
 
     // MARK: - Init
     private init() {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        let dir = base.appendingPathComponent("MiMiNavigator", isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        } catch {
-            log.error("[DirectorySizeService] failed to create cache directory: \(error.localizedDescription)")
-        }
-        legacyCacheURL = dir.appendingPathComponent("dirsize.cache")
-        Task { await self.migrateLegacyDiskCache() }
-        self.registerVolumeMountObserver()
+        registerVolumeMountObserver()
     }
 
     // MARK: - Volume mount observer
@@ -244,17 +229,6 @@ actor DirectorySizeService {
                     + "retained=\(memoryCache.count) contextRoots=\(normalizedRoots.count)"
             )
         }
-        let policy = CachePruningPolicy(
-            retainedKeyPrefixes: normalizedRoots,
-            maximumIdleAge: persistentLifetime,
-            maximumEntryCount: 4_096,
-            maximumTotalCost: 16 * 1_024 * 1_024
-        )
-        if let diskRemoved = try? await persistentCache?.prune(namespace: cacheNamespace, policy: policy),
-            diskRemoved > 0
-        {
-            log.info("[DirectorySizeService] pruned \(diskRemoved) persistent entries")
-        }
     }
 
     // MARK: - Release Memory Cache
@@ -262,7 +236,7 @@ actor DirectorySizeService {
         let released = memoryCache.count
         memoryCache.removeAll(keepingCapacity: false)
         if released > 0 {
-            log.info("[DirectorySizeService] released \(released) in-memory entries; persistent SQLite cache retained")
+            log.info("[DirectorySizeService] released \(released) in-memory entries")
         }
     }
 
@@ -291,25 +265,20 @@ actor DirectorySizeService {
 
     // MARK: - Cache Lookup
     private func cachedSize(for url: URL) async -> Int64? {
-        let path = url.resolvingSymlinksInPath().path
-        guard let mtime = fileModificationTime(forResolvedPath: path, urlForScope: url.resolvingSymlinksInPath()) else {
+        let resolvedURL = resolveURLForSizing(url)
+        let path = resolvedURL.path
+        guard let mtime = fileModificationTime(forResolvedPath: path, urlForScope: resolvedURL) else {
             return nil
         }
-        if var entry = memoryCache[path], entry.size != Self.unavailableSize, entry.mtime == mtime {
-            entry.lastAccess = Date().timeIntervalSince1970
-            memoryCache[path] = entry
-            return entry.size
-        }
-        memoryCache[path] = nil
-        guard let persisted = try? await persistentCache?.entry(namespace: cacheNamespace, key: path),
-            let entry = try? JSONDecoder().decode(CacheEntry.self, from: persisted.payload),
+        guard var entry = memoryCache[path],
             entry.size != Self.unavailableSize,
             entry.mtime == mtime
         else {
-            try? await persistentCache?.remove(namespace: cacheNamespace, key: path)
+            memoryCache[path] = nil
             return nil
         }
-        log.debug("[DirectorySizeService] persistent hit path='\(url.lastPathComponent)'")
+        entry.lastAccess = Date().timeIntervalSince1970
+        memoryCache[path] = entry
         return entry.size
     }
 
@@ -325,15 +294,6 @@ actor DirectorySizeService {
         let entry = CacheEntry(size: size, mtime: mtime, lastAccess: Date().timeIntervalSince1970)
         memoryCache[path] = entry
         trimMemoryCacheIfNeeded()
-        if let payload = try? JSONEncoder().encode(entry) {
-            try? await persistentCache?
-                .set(
-                    namespace: cacheNamespace,
-                    key: path,
-                    payload: payload,
-                    expiresAt: Date().addingTimeInterval(persistentLifetime)
-                )
-        }
     }
 
     private func trimMemoryCacheIfNeeded() {
@@ -343,30 +303,6 @@ actor DirectorySizeService {
             ($0.value.lastAccess ?? $0.value.mtime) < ($1.value.lastAccess ?? $1.value.mtime)
         }.prefix(overflow).map(\.key)
         for key in oldestKeys { memoryCache[key] = nil }
-    }
-
-    // MARK: - Legacy Cache Migration
-    private func migrateLegacyDiskCache() async {
-        guard FileManager.default.fileExists(atPath: legacyCacheURL.path),
-            let data = try? Data(contentsOf: legacyCacheURL),
-            let decoded = try? JSONDecoder().decode([String: CacheEntry].self, from: data),
-            let persistentCache
-        else { return }
-        do {
-            for (path, entry) in decoded {
-                let payload = try JSONEncoder().encode(entry)
-                try await persistentCache.set(
-                    namespace: cacheNamespace,
-                    key: path,
-                    payload: payload,
-                    expiresAt: Date().addingTimeInterval(persistentLifetime)
-                )
-            }
-            try FileManager.default.removeItem(at: legacyCacheURL)
-            log.info("[DirectorySizeService] migrated \(decoded.count) legacy entries to SQLite")
-        } catch {
-            log.error("[DirectorySizeService] legacy migration failed: \(error.localizedDescription)")
-        }
     }
 
     // MARK: - Shallow Size (first level only, ~1ms)
