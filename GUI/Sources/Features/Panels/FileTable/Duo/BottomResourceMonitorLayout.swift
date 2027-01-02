@@ -24,16 +24,9 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
         Group {
             if memoryInterval != nil || threadsInterval != nil {
                 ViewThatFits(in: .horizontal) {
-                    inlineLayout(cardWidth: 218, compact: false)
-                    inlineLayout(cardWidth: 126, compact: true)
-                    VStack(spacing: 8) {
-                        actions()
-                        HStack(spacing: 8) {
-                            memoryCard(compact: false).frame(width: 218)
-                            Spacer(minLength: 0)
-                            threadsCard(compact: false).frame(width: 218)
-                        }
-                    }
+                    inlineLayout(minCardWidth: 126, maxCardWidth: 218, compact: false)
+                    inlineLayout(minCardWidth: 72, maxCardWidth: 126, compact: true)
+                    actionsOnlyLayout
                 }
             } else {
                 actions()
@@ -48,13 +41,22 @@ struct BottomResourceMonitorLayout<Actions: View>: View {
     }
 
     // MARK: - Inline Layout
-    private func inlineLayout(cardWidth: CGFloat, compact: Bool) -> some View {
+    private func inlineLayout(minCardWidth: CGFloat, maxCardWidth: CGFloat, compact: Bool) -> some View {
         HStack(spacing: 9) {
-            memoryCard(compact: compact).frame(width: cardWidth)
+            memoryCard(compact: compact).frame(minWidth: minCardWidth, maxWidth: maxCardWidth)
             Spacer(minLength: 0)
             actions().fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 0)
-            threadsCard(compact: compact).frame(width: cardWidth)
+            threadsCard(compact: compact).frame(minWidth: minCardWidth, maxWidth: maxCardWidth)
+        }
+    }
+
+    // MARK: - Actions Only Layout
+    private var actionsOnlyLayout: some View {
+        HStack(spacing: 9) {
+            Spacer(minLength: 0)
+            actions().fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 0)
         }
     }
 
